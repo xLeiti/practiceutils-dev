@@ -3,5 +3,4 @@
     "*.css": "panorama-css",
     "*.cfg": "cs2-cfg",
   },
-  "debug.console.closeOnEnd": true
 }

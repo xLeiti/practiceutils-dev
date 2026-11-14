@@ -1,4 +1,4 @@
-import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot } from 'cs_script/point_script';
+import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase } from 'cs_script/point_script';
 
 // ============================================================================
 // SOUNDS
@@ -22,14 +22,14 @@ const SOUNDS = {
     counter_beep_done:"sounds/ui/counter_beep_done.vsnd",
 };
 
-function PlaySound(name) {
+function PlaySound(/** @type {string} */ name) {
     if (!SETTINGS.play_sounds.value) return;
     const path = SOUNDS[name];
     if (!path) return;
     Console.ServerCommand(`play ${ResolveSoundPath(path)}`);
 }
 
-function ResolveSoundPath(path) { return path.startsWith("sounds/") ? path : `cfg/${path}`; }
+function ResolveSoundPath(/** @type {string} */ path) { return path.startsWith("sounds/") ? path : `cfg/${path}`; }
 function GetCustomSoundResources() {
     return Object.values(SOUNDS).filter(p => !p.startsWith("sounds/")).map(ResolveSoundPath);
 }
@@ -64,7 +64,7 @@ const SETTINGS = {
     exec_countdown:         { value: true,  type: "bool", desc: "Play a 3-second countdown before recording/replay starts (not loop)." },
 };
 
-function parseSettingsArgs(argStr) {
+function parseSettingsArgs(/** @type {string} */ argStr) {
     const tokens = (argStr?.toString().trim().split(/\s+/) ?? []).filter(t => t.length > 0);
     const pairs = [];
     for (let i = 0; i < tokens.length; i++) {
@@ -112,14 +112,14 @@ const THROW_TYPE_RE = /^(w|a|s|d|wa|aw|wd|dw|sa|as|sd|ds)?(stand|jump)(duck)?$/;
 
 function KillAllGrenades() { Console.ServerCommand(KILL_ALL_GRENADES_CMD); }
 
-function GrenadeDefByClass(className) { return className ? GRENADE_DEFS.find(d => className.includes(d.match)) : undefined; }
-function GrenadeDefByType(type)       { return GRENADE_DEFS.find(d => CSGrenadeType[d.typeName] === type); }
-function GrenadeTypeOf(def)           { return CSGrenadeType[def.typeName]; }
+function GrenadeDefByClass(/** @type {string} */ className) { return className ? GRENADE_DEFS.find(d => className.includes(d.match)) : undefined; }
+function GrenadeDefByType(/** @type {CSGrenadeType} */ type)       { return GRENADE_DEFS.find(d => CSGrenadeType[d.typeName] === type); }
+function GrenadeTypeOf(/** @type {{ typeName: string }} */ def)           { return CSGrenadeType[def.typeName]; }
 
-function GetGrenadeIconType(className) { return GrenadeDefByClass(className)?.key ?? "message"; }
-function GetGrenadeTypeString(type)    { return GrenadeDefByType(type)?.key ?? "last"; }
+function GetGrenadeIconType(/** @type {string} */ className) { return GrenadeDefByClass(className)?.key ?? "message"; }
+function GetGrenadeTypeString(/** @type {CSGrenadeType} */ type)    { return GrenadeDefByType(type)?.key ?? "last"; }
 
-function getIconSizeClass(iconClass) {
+function getIconSizeClass(/** @type {string} */ iconClass) {
     if (LONG_WEAPONS.includes(iconClass)) return "Long";
     if (MEDIUM_WEAPONS.includes(iconClass)) return "Medium";
     if (SHORT_WEAPONS.includes(iconClass)) return "Short";
@@ -187,7 +187,7 @@ let lastWeaponMenuRefresh = 0;
 // CHEAT COMMAND REGISTRY
 // ============================================================================
 const CheatCommandRegistry = {};
-function RegisterCommand(name, callback) {
+function RegisterCommand(/** @type {string} */ name, /** @type {(argStr: string) => void} */ callback) {
     CheatCommandRegistry[name] = callback;
     Console.RegisterCheatCommand(name, callback);
 }
@@ -390,61 +390,61 @@ function GetValidPlayers() {
 
 function GetBots() { return GetValidPlayers().filter(c => c.IsBot()); }
 
-function IsValidEnt(e)        { return !!(e && e.IsValid()); }
-function IsPawnDucking(pawn)  { return pawn.IsDucking() || pawn.IsDucked(); }
-function IsPlayableTeam(team) { return team === 2 || team === 3; }
-function NormalizeTeam(team, fallback = 2) { return IsPlayableTeam(team) ? team : fallback; }
-function TeamLabel(team, other = "-") { return team === 2 ? "T" : (team === 3 ? "CT" : other); }
-function BotAddCommand(team) { return team === 2 ? "bot_add_t" : (team === 3 ? "bot_add_ct" : "bot_add"); }
-function VecCopy(v) { return { x: v.x, y: v.y, z: v.z }; }
-function SplitArgs(argStr)    { return (argStr ?? "").toString().trim().split(/\s+/).filter(Boolean); }
-function WrapIndex(i, n)      { return ((i % n) + n) % n; }
+function IsValidEnt(/** @type {Entity | null | undefined} */ e)        { return !!(e && e.IsValid()); }
+function IsPawnDucking(/** @type {CSPlayerPawn} */ pawn)  { return pawn.IsDucking() || pawn.IsDucked(); }
+function IsPlayableTeam(/** @type {number} */ team) { return team === 2 || team === 3; }
+function NormalizeTeam(/** @type {number} */ team, /** @type {number} */ fallback = 2) { return IsPlayableTeam(team) ? team : fallback; }
+function TeamLabel(/** @type {number} */ team, /** @type {string} */ other = "-") { return team === 2 ? "T" : (team === 3 ? "CT" : other); }
+function BotAddCommand(/** @type {number} */ team) { return team === 2 ? "bot_add_t" : (team === 3 ? "bot_add_ct" : "bot_add"); }
+function VecCopy(/** @type {{ x: number, y: number, z: number }} */ v) { return { x: v.x, y: v.y, z: v.z }; }
+function SplitArgs(/** @type {string */ argStr)    { return (argStr ?? "").toString().trim().split(/\s+/).filter(Boolean); }
+function WrapIndex(/** @type {number} */ i, /** @type {number} */ n)      { return ((i % n) + n) % n; }
 // Console snippet that puts a player at `pos` looking along `ang`, ready to paste into the console.
-function SetPosCommand(pos, ang) {
+function SetPosCommand(/** @type {{ x: number, y: number, z: number }} */ pos, /** @type {{ pitch: number, yaw: number, roll: number }} */ ang) {
     return `setpos ${pos.x} ${pos.y} ${pos.z}; setang ${ang.pitch} ${ang.yaw} ${ang.roll}`;
 }
 
-function PointAhead(origin, dir, dist) {
+function PointAhead(/** @type {{ x: number, y: number, z: number }} */ origin, /** @type {{ x: number, y: number, z: number }} */ dir, /** @type {number} */ dist) {
     return { x: origin.x + dir.x * dist, y: origin.y + dir.y * dist, z: origin.z + dir.z * dist };
 }
 
-function FindPlayerByName(nameFragment) {
+function FindPlayerByName(/** @type {string} */ nameFragment) {
     if (!nameFragment) return null;
     const searchStr = nameFragment.toString().toLowerCase();
     return GetValidPlayers().find(p => p.GetPlayerName().toLowerCase().includes(searchStr));
 }
 
-function AppendIfMoved(path, pos, maxLen = Infinity) {
+function AppendIfMoved(/** @type {{ x: number, y: number, z: number }[]} */ path, /** @type {{ x: number, y: number, z: number }} */ pos, /** @type {number} */ maxLen = Infinity) {
     const last = path[path.length - 1];
     if (last && last.x === pos.x && last.y === pos.y && last.z === pos.z) return;
     if (path.length < maxLen) path.push(VecCopy(pos));
 }
 
-function GetPawnSlot(pawn) {
+function GetPawnSlot(/** @type {CSPlayerPawn} */ pawn) {
     if (!IsValidEnt(pawn)) return -1;
     const pc = pawn.GetPlayerController();
     if (!IsValidEnt(pc)) return -1;
     return pc.GetPlayerSlot();
 }
 
-function CloseBuyMenu(slot) {
+function CloseBuyMenu(/** @type {number} */ slot) {
     if (!Number.isInteger(slot) || slot < 0) return;
     waitForTicks(1).then(() => Console.ClientCommand(slot, "buymenu 0"));
 }
 
-function CloseBuyMenuForPawn(pawn) {
+function CloseBuyMenuForPawn(/** @type {CSPlayerPawn} */ pawn) {
     if (!IsValidEnt(pawn)) return;
     CloseBuyMenu(GetPawnSlot(pawn));
 }
 
-function GetFloorPosition(startPos) {
+function GetFloorPosition(/** @type {{ x: number, y: number, z: number }} */ startPos) {
     const endPos = { x: startPos.x, y: startPos.y, z: startPos.z - 3000 };
     const tr = Instance.TraceLine({ start: startPos, end: endPos, ignorePlayers: true });
     if (tr.didHit) return tr.end;
     return { x: startPos.x, y: startPos.y, z: startPos.z - 105 };
 }
 
-function GetAimTraceEnd(pawn) {
+function GetAimTraceEnd(/** @type {CSPlayerPawn} */ pawn) {
     const eye = pawn.GetEyePosition();
     const fwd = GetEyeForward(pawn);
     const far = PointAhead(eye, fwd, 100);
@@ -452,7 +452,7 @@ function GetAimTraceEnd(pawn) {
     return hit.didHit ? hit.end : far;
 }
 
-function TogglePlayerFreeze(freeze) {
+function TogglePlayerFreeze(/** @type {boolean} */ freeze) {
     const pawn = GetHostPawn();
     if (!pawn) return null;
     if (freeze && pawn.IsNoclipping()) return pawn;
@@ -460,11 +460,11 @@ function TogglePlayerFreeze(freeze) {
     return pawn;
 }
 
-function waitForTicks(n) {
+function waitForTicks(/** @type {number} */ n) {
     return new Promise(r => tickTasks.push({ ticksRemaining: n, callback: r }));
 }
 
-function WaitUntil(done, maxAttempts, initialDelay = 1) {
+function WaitUntil(/** @type {() => boolean} */ done, /** @type {number} */ maxAttempts, /** @type {number} */ initialDelay = 1) {
     return new Promise(resolve => {
         let attempts = 0;
         const poll = () => {
@@ -487,7 +487,7 @@ function runSchedulerTick() {
     }
 }
 
-function updatePlayerStateHistory(pawn) {
+function updatePlayerStateHistory(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
     playerStateHistory.push({
         eyePos: pawn.GetEyePosition(),
@@ -498,37 +498,37 @@ function updatePlayerStateHistory(pawn) {
     if (playerStateHistory.length > 15) playerStateHistory.shift();
 }
 
-function PrintToConsole(text) { Console.Log(text); }
+function PrintToConsole(/** @type {string} */ text) { Console.Log(text); }
 
-function Clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function CycleIndex(cur, d, tot) { return tot === 0 ? 0 : (cur + d + tot) % tot; }
+function Clamp(/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) { return Math.max(lo, Math.min(hi, v)); }
+function CycleIndex(/** @type {number} */ cur, /** @type {number} */ d, /** @type {number} */ tot) { return tot === 0 ? 0 : (cur + d + tot) % tot; }
 
-function GetEyeForward(pawn) { return QAngleToForward(pawn.GetEyeAngles()); }
+function GetEyeForward(/** @type {CSPlayerPawn} */ pawn) { return QAngleToForward(pawn.GetEyeAngles()); }
 
-function QAngleToForward(q) {
+function QAngleToForward(/** @type {{ pitch: number, yaw: number }} */ q) {
     const p = q.pitch * DEG2RAD, y = q.yaw * DEG2RAD;
     return { x: Math.cos(y) * Math.cos(p), y: Math.sin(y) * Math.cos(p), z: -Math.sin(p) };
 }
 
-function formatDuration(totalSeconds) {
+function formatDuration(/** @type {number} */ totalSeconds) {
     if (totalSeconds < 60) return `${totalSeconds}s`;
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = Math.floor(totalSeconds % 60);
     return `${minutes}m ${seconds}s`;
 }
 
-function ParseToggleState(argStr, currentState) {
+function ParseToggleState(/** @type {string | null | undefined} */ argStr, /** @type {boolean} */ currentState) {
     const val = argStr ? argStr.toString().trim().toLowerCase() : "";
     if (val === "") return !currentState;
     return (val === "true" || val === "1");
 }
 
-function VecSub(a, b)   { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
-function VecMag(v)      { return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-function VecNorm(v)     { const m = VecMag(v); return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m }; }
-function VecDot(a, b)   { return a.x * b.x + a.y * b.y + a.z * b.z; }
+function VecSub(/** @type {{ x: number, y: number, z: number }} */ a, /** @type {{ x: number, y: number, z: number }} */ b)   { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+function VecMag(/** @type {{ x: number, y: number, z: number }} */ v)      { return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+function VecNorm(/** @type {{ x: number, y: number, z: number }} */ v)     { const m = VecMag(v); return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m }; }
+function VecDot(/** @type {{ x: number, y: number, z: number }} */ a, /** @type {{ x: number, y: number, z: number }} */ b)   { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-function ParseThrowType(typeStr) {
+function ParseThrowType(/** @type {string | null | undefined} */ typeStr) {
     const m = (typeStr || "").match(THROW_TYPE_RE);
     if (!m) return { moveDir: "", isJump: false, isDuck: false, isStand: false, valid: false };
     return {
@@ -540,7 +540,7 @@ function ParseThrowType(typeStr) {
     };
 }
 
-function formatThrowName(typeStr, clickStr) {
+function formatThrowName(/** @type {string | null} */ typeStr, /** @type {string | null} */ clickStr) {
     const info = ParseThrowType(typeStr);
     if (!info.valid) return "Throw";
     const parts = [];
@@ -592,10 +592,10 @@ function SyncCvarsFromEngine() {
     }
 }
 
-function ApplyAutoregen(value)      { Console.SetConvar("sv_regeneration_force_on", value ? 1 : 0); }
-function ApplyPipPreview(value)     { Console.SetConvar("sv_grenade_trajectory_prac_pipreview", value ? 1 : 0); }
-function ApplyGrenadeTrails(value)  { Console.SetConvar("sv_grenade_trajectory_prac_trailtime", value ? 8 : 0); }
-function ApplyBotMimic(value)       { Console.ServerCommand(`bot_mimic ${value ? 1 : 0}`); }
+function ApplyAutoregen(/** @type {boolean | number | undefined} */ value)      { Console.SetConvar("sv_regeneration_force_on", value ? 1 : 0); }
+function ApplyPipPreview(/** @type {boolean | number | undefined} */ value)     { Console.SetConvar("sv_grenade_trajectory_prac_pipreview", value ? 1 : 0); }
+function ApplyGrenadeTrails(/** @type {boolean | number | undefined} */ value)  { Console.SetConvar("sv_grenade_trajectory_prac_trailtime", value ? 8 : 0); }
+function ApplyBotMimic(/** @type {boolean | number | undefined} */ value)       { Console.ServerCommand(`bot_mimic ${value ? 1 : 0}`); }
 function ApplyRadioRelaxation() {
     Console.SetConvar("sv_playerradio_use_allowlist", false);
     Console.SetConvar("sv_radio_throttle_window", 0);
@@ -617,7 +617,7 @@ function ClearFloatingTexts() {
     activeFloatingTexts = [];
 }
 
-function SpawnFloatingDamageText(position, damageAmount, isDucking = false) {
+function SpawnFloatingDamageText(/** @type {{ x: number, y: number, z: number }} */ position, /** @type {number} */ damageAmount, /** @type {boolean} */ isDucking = false) {
     const id = ++floatingTextCounter;
     const textName = `pu_float_dmg_${id}`;
     const heightOffset = isDucking ? 48 : 64;
@@ -684,7 +684,7 @@ function clearLayoutCache() {
     for (let i = 0; i < MAX_MESSAGES; i++) layoutCache.parts[i].fill(null);
 }
 
-function getWeaponIconClass(weapon, inflictor) {
+function getWeaponIconClass(/** @type {CSWeaponBase | null | undefined} */ weapon, /** @type {Entity | null | undefined} */ inflictor) {
     if (IsValidEnt(weapon)) {
         const cls = GetWeaponDataName(weapon) || "";
 
@@ -709,9 +709,15 @@ function getWeaponIconClass(weapon, inflictor) {
     return "IconFall";
 }
 
-function markDirtyCell(row, part) { dirtyCells.add(row + "_" + part); hudDirty = true; }
-function markDirtyRow(row) { markDirtyCell(row, -1); }
+function markDirtyCell(/** @type {number} */ row, /** @type {number} */ part) { dirtyCells.add(row + "_" + part); hudDirty = true; }
+function markDirtyRow(/** @type {number} */ row) { markDirtyCell(row, -1); }
 
+/**
+ * @param {string | (string | null)[][]} parts
+ * @param {string} type
+ * @param {{ key: string, accum?: number | null } | null} [agg]
+ * @param {string} [replaceKey]
+ */
 function AddHudMessage(parts, type, agg, replaceKey) {
     if (typeof parts === "string") parts = [[parts, "Default"]];
     const now = Instance.GetGameTime();
@@ -760,7 +766,7 @@ function AddHudMessage(parts, type, agg, replaceKey) {
     hudDirty = true;
 }
 
-function ReportGrenadeAirTime(className, spawnTime, ownerName, now) {
+function ReportGrenadeAirTime(/** @type {string | null | undefined} */ className, /** @type {number} */ spawnTime, /** @type {string} */ ownerName, /** @type {number} */ now) {
     const iconType = GetGrenadeIconType(className);
     const flightTime = now - spawnTime;
     AddHudMessage([
@@ -770,7 +776,7 @@ function ReportGrenadeAirTime(className, spawnTime, ownerName, now) {
     ], iconType);
 }
 
-function renderPart(layout, i, p, part) {
+function renderPart(/** @type {Entity} */ layout, /** @type {number} */ i, /** @type {number} */ p, /** @type {(string | null)[] | null | undefined} */ part) {
     const cached = layoutCache.parts[i][p];
     const hasImgPanel = (p === MSG_ICON_SLOT);
     const rawIsIcon = !!(part && part[2]);
@@ -817,7 +823,7 @@ function renderPart(layout, i, p, part) {
     }
 }
 
-function renderRow(layout, i) {
+function renderRow(/** @type {Entity} */ layout, /** @type {number} */ i) {
     const msg = hudMessages[hudMessages.length - 1 - i];
     const rowId = `pu_msg_${i}`;
     if (!msg) {
@@ -897,7 +903,7 @@ function UpdateHudMessages() {
 // ============================================================================
 // HUD HELPERS
 // ============================================================================
-function RefreshHud(name, msg) {
+function RefreshHud(/** @type {string} */ name, /** @type {string} */ msg) {
     const lines = msg.split('\n');
     const maxLen = lines.reduce((max, line) => Math.max(max, line.length), 0);
     const paddedLines = lines.map(line => {
@@ -915,12 +921,12 @@ function RefreshHud(name, msg) {
     });
 }
 
-function CloseHud(name) {
+function CloseHud(/** @type {string} */ name) {
     Console.ServerCommand(`ent_fire ${name} HideHudHint`);
     Console.ServerCommand(`ent_fire_delay ${name} kill 1`);
 }
 
-function ShowWelcomeText(slot) {
+function ShowWelcomeText(/** @type {number} */ slot) {
     const layout = GetHudLayout();
     if (!layout) return;
     layout.SetHasClassForPlayer(slot, "pu_welcome", "Show", true);
@@ -933,12 +939,12 @@ function ShowWelcomeText(slot) {
 // ============================================================================
 // BOT DUCK + SHOOT + ATTACK2 STATE
 // ============================================================================
-function CreateBotAnchorState(prefix, entityClass) {
+function CreateBotAnchorState(/** @type {string} */ prefix, /** @type {string} */ entityClass) {
     const anchors = new Map();
     return {
         prefix,
         anchors,
-        set(pawn, controller, enabled) {
+        set(/** @type {CSPlayerPawn} */ pawn, /** @type {CSPlayerController} */ controller, /** @type {boolean | number} */ enabled) {
             if (!IsValidEnt(pawn) || !IsValidEnt(controller)) return;
             const slot = controller.GetPlayerSlot();
             const anchorName = `${prefix}_${slot}`;
@@ -951,12 +957,12 @@ function CreateBotAnchorState(prefix, entityClass) {
             );
             anchors.set(slot, anchorName);
         },
-        clear(slot) {
+        clear(/** @type {number} */ slot) {
             if (!anchors.has(slot)) return;
             Instance.EntFireAtName({ name: anchors.get(slot), input: "Kill" });
             anchors.delete(slot);
         },
-        isActive(controller) {
+        isActive(/** @type {CSPlayerController} */ controller) {
             if (!IsValidEnt(controller)) return false;
             const slot = controller.GetPlayerSlot();
             if (!anchors.has(slot)) return false;
@@ -974,12 +980,12 @@ const BotAnchors = {
 };
 const ALL_BOT_ANCHORS = [BotAnchors.duck, BotAnchors.shoot, BotAnchors.attack2];
 
-function ClearBotStatesForSlot(slot) { for (const a of ALL_BOT_ANCHORS) a.clear(slot); }
+function ClearBotStatesForSlot(/** @type {number} */ slot) { for (const a of ALL_BOT_ANCHORS) a.clear(slot); }
 function ClearAllBotStates() {
     for (const a of ALL_BOT_ANCHORS) for (const slot of Array.from(a.anchors.keys())) a.clear(slot);
 }
 
-function DoOneShotAttack2(pawn, controller) {
+function DoOneShotAttack2(/** @type {CSPlayerPawn} */ pawn, /** @type {CSPlayerController} */ controller) {
     if (!IsValidEnt(pawn) || !IsValidEnt(controller)) return;
     BotAnchors.attack2.set(pawn, controller, true);
     const slot = controller.GetPlayerSlot();
@@ -996,7 +1002,7 @@ function DoOneShotAttack2(pawn, controller) {
     waitForTicks(1).then(poll);
 }
 
-function BotHoldingGrenade(pawn) {
+function BotHoldingGrenade(/** @type {CSPlayerPawn} */ pawn) {
     if (!IsValidEnt(pawn)) return false;
     const active = pawn.GetActiveWeapon();
     if (!IsValidEnt(active)) return false;
@@ -1007,7 +1013,7 @@ function BotHoldingGrenade(pawn) {
     } catch (e) { return false; }
 }
 
-function ShowDuckHint(pawn) {
+function ShowDuckHint(/** @type {CSPlayerPawn} */ pawn) {
     if (!IsValidEnt(pawn)) return;
     Instance.EntFireAtName({ name: "pu_duck_hint", input: "ShowHudHint", activator: pawn });
     const token = ++duckHintToken;
@@ -1019,7 +1025,7 @@ function ShowDuckHint(pawn) {
 // ============================================================================
 // BOT / WEAPON HELPERS
 // ============================================================================
-function FindAimedPlayer(pawn, maxDistance = 8192) {
+function FindAimedPlayer(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ maxDistance = 8192) {
     if (!IsValidEnt(pawn)) return null;
     const eyePos = pawn.GetEyePosition();
     const end = PointAhead(eyePos, GetEyeForward(pawn), maxDistance);
@@ -1029,30 +1035,30 @@ function FindAimedPlayer(pawn, maxDistance = 8192) {
     return GetValidPlayers().find(c => c.GetPlayerPawn() === hitPawn) || null;
 }
 
-function FindAimedBot(pawn, maxDistance = 8192) {
+function FindAimedBot(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ maxDistance = 8192) {
     const controller = FindAimedPlayer(pawn, maxDistance);
     return controller && controller.IsBot() ? controller : null;
 }
 
-function FindBotByName(nameFragment) {
+function FindBotByName(/** @type {string | null | undefined} */ nameFragment) {
     if (!nameFragment) return null;
     const searchStr = nameFragment.toString().toLowerCase();
     return GetValidPlayers().find(p => p.IsBot() && p.GetPlayerName().toLowerCase().includes(searchStr)) || null;
 }
 
-function FindAimedBotOrReport(hostPawn) {
+function FindAimedBotOrReport(/** @type {CSPlayerPawn} */ hostPawn) {
     const controller = FindAimedBot(hostPawn);
     if (!controller) { PrintToConsole("> No bot in crosshair."); PlaySound("error"); }
     return controller;
 }
 
-function FindBotByNameOrReport(name) {
+function FindBotByNameOrReport(/** @type {string | null | undefined} */ name) {
     const controller = FindBotByName(name);
     if (!controller) { PrintToConsole(`> No bot named '${name}'.`); PlaySound("error"); }
     return controller;
 }
 
-function GetWeaponDataName(weapon) {
+function GetWeaponDataName(/** @type {CSWeaponBase | null | undefined} */ weapon) {
     if (!IsValidEnt(weapon)) return null;
     try {
         const data = weapon.GetData();
@@ -1081,8 +1087,8 @@ const SECONDARY_WEAPON_NAMES = new Set([
 
 const MOLOTOV_NAMES = new Set(["weapon_molotov", "weapon_incgrenade"]);
 
-function ClearSameSlotFor(pawn, fullName) {
-    const destroy = (w) => {
+function ClearSameSlotFor(/** @type {CSPlayerPawn} */ pawn, /** @type {string} */ fullName) {
+    const destroy = (/** @type {CSWeaponBase | null | undefined} */ w) => {
         if (IsValidEnt(w)) {
             try { pawn.DestroyWeapon(w); } catch (e) {}
         }
@@ -1098,7 +1104,7 @@ function ClearSameSlotFor(pawn, fullName) {
 }
 
 // Gives the pawn an entity name (needed for parentname lookups) if it has none yet.
-function EnsurePawnName(pawn, slot, prefix = "pu_botpawn") {
+function EnsurePawnName(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ slot, /** @type {string} */ prefix = "pu_botpawn") {
     let pawnName = pawn.GetEntityName();
     if (!pawnName || pawnName === "") {
         pawnName = `${prefix}_${slot}`;
@@ -1107,20 +1113,20 @@ function EnsurePawnName(pawn, slot, prefix = "pu_botpawn") {
     return pawnName;
 }
 
-function SwitchToWeaponSafe(pawn, weapon) {
+function SwitchToWeaponSafe(/** @type {CSPlayerPawn} */ pawn, /** @type {CSWeaponBase | null | undefined} */ weapon) {
     if (!IsValidEnt(weapon)) return;
     try { pawn.SwitchToWeapon(weapon); } catch (e) {}
 }
 
 // Freshly created weapons only exist on the next tick, so the switch has to wait for it.
-function SwitchToKnifeNextTick(pawn) {
+function SwitchToKnifeNextTick(/** @type {CSPlayerPawn} */ pawn) {
     waitForTicks(1).then(() => {
         if (!IsValidEnt(pawn)) return;
         SwitchToWeaponSafe(pawn, pawn.FindWeaponBySlot(CSGearSlot.KNIFE));
     });
 }
 
-function EquipWeaponOnPawn(pawn, weaponName) {
+function EquipWeaponOnPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string | null | undefined} */ weaponName) {
     if (!IsValidEnt(pawn) || !weaponName) return false;
     const fullName = weaponName.startsWith("weapon_") ? weaponName : `weapon_${weaponName}`;
 
@@ -1142,7 +1148,7 @@ function EquipWeaponOnPawn(pawn, weaponName) {
     }
 }
 
-function EquipKnifeForPawn(pawn, fullName) {
+function EquipKnifeForPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string} */ fullName) {
     if (!IsValidEnt(pawn)) return false;
     const controller = pawn.GetPlayerController();
     if (!IsValidEnt(controller)) return false;
@@ -1185,11 +1191,11 @@ function EquipKnifeForPawn(pawn, fullName) {
 // ============================================================================
 // RENDERING
 // ============================================================================
-function DrawLine(v1, v2, r, g, b, dur = 0.05) {
+function DrawLine(/** @type {{ x: number, y: number, z: number }} */ v1, /** @type {{ x: number, y: number, z: number }} */ v2, /** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b, /** @type {number} */ dur = 0.05) {
     Instance.DebugLine({ start: v1, end: v2, duration: dur, color: { r, g, b } });
 }
 
-function DrawBoxEdges(mn, mx, r, g, b) {
+function DrawBoxEdges(/** @type {{ x: number, y: number, z: number }} */ mn, /** @type {{ x: number, y: number, z: number }} */ mx, /** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b) {
     const c = [
         {x:mn.x,y:mn.y,z:mn.z}, {x:mx.x,y:mn.y,z:mn.z},
         {x:mx.x,y:mx.y,z:mn.z}, {x:mn.x,y:mx.y,z:mn.z},
@@ -1220,21 +1226,21 @@ const ARM_REACH_DISTANCE  = 16.0;
 const GRENADE_MAX_LIFETIME_G = 15.0;
 const MAX_SCAN_TICKS         = 800;
 
-function GetThrowArmSpeed(click) {
+function GetThrowArmSpeed(/** @type {string} */ click) {
     return click === "right" ? THROW_SPEED_RIGHT : click === "middle" ? THROW_SPEED_BOTH : THROW_SPEED_LEFT;
 }
 
 // ============================================================================
 // LINEUP: PHYSICS HELPERS
 // ============================================================================
-function getAdjustedForward(pitch, yaw) {
+function getAdjustedForward(/** @type {number} */ pitch, /** @type {number} */ yaw) {
     let p = pitch;
     if (p <= 90.0) { if (p < -90.0) p += 360.0; } else { p -= 360.0; }
     p -= (90.0 - Math.abs(p)) * 10.0 / 90.0;
     return QAngleToForward({ pitch: p, yaw });
 }
 
-function moveDirToYawOffset(moveDir) {
+function moveDirToYawOffset(/** @type {string} */ moveDir) {
     switch (moveDir) {
         case "wa": case "aw": return   45;
         case "wd": case "dw": return  -45;
@@ -1248,7 +1254,7 @@ function moveDirToYawOffset(moveDir) {
     }
 }
 
-function buildThrow(targetAngles, eyePos) {
+function buildThrow(/** @type {{ pitch: number, yaw: number }} */ targetAngles, /** @type {{ x: number, y: number, z: number }} */ eyePos) {
     const fwd    = getAdjustedForward(targetAngles.pitch, targetAngles.yaw);
     const info   = ParseThrowType(throwType);
     const isJump = info.isJump;
@@ -1299,7 +1305,7 @@ function buildThrow(targetAngles, eyePos) {
 // ============================================================================
 // LINEUP: GRENADE HELPERS
 // ============================================================================
-function GrenadeClassToType(className) {
+function GrenadeClassToType(/** @type {string} */ className) {
     const def = GrenadeDefByClass(className);
     return def ? GrenadeTypeOf(def) : CSGrenadeType.SMOKE;
 }
@@ -1373,7 +1379,7 @@ async function RestoreScanPreState() {
     }
     await waitForTicks(2);
 
-    const placePawn = (pawn, snap, pos = snap) => {
+    const placePawn = (/** @type {CSPlayerPawn} */ pawn, /** @type {{ slot: number, isBot: boolean, team: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking: boolean, weapon: string | null }} */ snap, /** @type {{ x: number, y: number, z: number }} */ pos = snap) => {
         DoTeleport(pawn, {
             x: pos.x, y: pos.y, z: pos.z,
             pitch: snap.pitch, yaw: snap.yaw, roll: snap.roll,
@@ -1391,7 +1397,7 @@ async function RestoreScanPreState() {
     }
 
     const allBots = GetBots();
-    const placeBots = (team, snaps) => {
+    const placeBots = (/** @type {number} */ team, /** @type {{ slot: number, isBot: boolean, team: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking: boolean, weapon: string | null }[]} */ snaps) => {
         const ctrls = allBots.filter(b => b.GetTeamNumber() === team);
         for (let i = 0; i < snaps.length && i < ctrls.length; i++) {
             const ctrl = ctrls[i];
@@ -1411,7 +1417,7 @@ async function RestoreScanPreState() {
 // ============================================================================
 // LINEUP: SCAN ENGINE
 // ============================================================================
-function startScanExecution(params) {
+function startScanExecution(/** @type {{ yawRange: number, pitchRange: number, stepSize: number }} */ params) {
     const pawn = GetHostPawn();
     if (!pawn) return;
 
@@ -1453,7 +1459,7 @@ function startScanExecution(params) {
     UpdatePersistentOverlay();
 }
 
-async function FinalizeScan(wasAborted) {
+async function FinalizeScan(/** @type {boolean} */ wasAborted) {
     for (const p of activeProjectiles) {
         const e = Instance.FindEntityByName(p.id);
         if (IsValidEnt(e)) e.Kill();
@@ -1494,7 +1500,7 @@ async function FinalizeScan(wasAborted) {
     PlaySound(wasAborted && foundLineups.length === 0 ? "error" : "success");
 }
 
-function processScanPhysics(now) {
+function processScanPhysics(/** @type {number} */ now) {
     if (!isScanning) return;
     scanTicksElapsed++;
     UpdateScanProgressPanel();
@@ -1560,7 +1566,7 @@ function processScanPhysics(now) {
     if (scanQueue.length === 0 && activeProjectiles.length === 0) FinalizeScan(false);
 }
 
-function checkAndAddLineup(item, pos, now) {
+function checkAndAddLineup(/** @type {{ id: string, ent: Entity, pitch: number, yaw: number, vx: number, vy: number, vz: number, age: number, spawnGameTime: number | null, path: { x: number, y: number, z: number }[] }} */ item, /** @type {{ x: number, y: number, z: number }} */ pos, /** @type {number} */ now) {
     for (let i = 0; i < MAX_ZONES; i++) {
         const z = zones[i];
         if (!z.min || !z.max) continue;
@@ -1577,7 +1583,7 @@ function checkAndAddLineup(item, pos, now) {
 // ============================================================================
 // LINEUP: ZONE RENDERING
 // ============================================================================
-function drawTargetZone(pawn) {
+function drawTargetZone(/** @type {CSPlayerPawn} */ pawn) {
     const focusIdx = (LU_UI.targetOpen && LU_UI.targetRow === 1) ? LU_UI.targetZoneIdx : activeZoneIndex;
     for (let i = 0; i < MAX_ZONES; i++) {
         const z = zones[i];
@@ -1615,7 +1621,7 @@ function NewThrowInputState() {
 }
 const DEFAULT_THROW_INPUT = Object.freeze({ ...NewThrowInputState(), leftclick: true });
 
-function CaptureThrowInputs(pawn, state) {
+function CaptureThrowInputs(/** @type {CSPlayerPawn} */ pawn, /** @type {{ leftclick: boolean, rightclick: boolean, forward: boolean, backward: boolean, left: boolean, right: boolean, duck: boolean, jump: boolean } | null | undefined} */ state) {
     const throwing = pawn.WasInputJustReleased(CSInputs.ATTACK) || pawn.WasInputJustReleased(CSInputs.ATTACK2) ||
                      pawn.IsInputPressed(CSInputs.ATTACK)       || pawn.IsInputPressed(CSInputs.ATTACK2);
     if (!throwing) return state;
@@ -1631,7 +1637,7 @@ function CaptureThrowInputs(pawn, state) {
     return s;
 }
 
-function ThrowInputMoveString(s) {
+function ThrowInputMoveString(/** @type {NonNullable<Parameters<typeof CaptureThrowInputs>[1]>} */ s) {
     const yAxis = (s.forward ? 1 : 0) - (s.backward ? 1 : 0);
     const xAxis = (s.left    ? 1 : 0) - (s.right    ? 1 : 0);
     let moveStr = "";
@@ -1640,7 +1646,7 @@ function ThrowInputMoveString(s) {
     return moveStr;
 }
 
-function DetermineThrowTypeFromState(state) {
+function DetermineThrowTypeFromState(/** @type {Parameters<typeof CaptureThrowInputs>[1]} */ state) {
     if (!state) return { typeStr: null, clickStr: null, valid: false };
     const moveStr = ThrowInputMoveString(state);
     if (moveStr !== "" && !state.jump) return { typeStr: null, clickStr: null, valid: false };
@@ -1670,7 +1676,7 @@ function FindNewGrenadeProjectile() {
     return null;
 }
 
-function TrackAndCatchReferenceThrow(pawn) {
+function TrackAndCatchReferenceThrow(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
     capturedRefState = CaptureThrowInputs(pawn, capturedRefState);
 
@@ -1757,7 +1763,7 @@ function drawLineupOverlay() {
     }
 }
 
-function pruneDeadEntities(now) {
+function pruneDeadEntities(/** @type {number} */ now) {
     if (Math.floor(now * 640) % 10 === 0) {
         const dead = [];
         for (const e of knownProjectileEntities) if (!e.IsValid()) dead.push(e);
@@ -1768,7 +1774,7 @@ function pruneDeadEntities(now) {
 // ============================================================================
 // AUTOSAVE STATE
 // ============================================================================
-function UpdateAutosaveState(pawn) {
+function UpdateAutosaveState(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.autosave_lineups.value) return;
     if (isScanning) return;
     if (!pawn) return;
@@ -1796,7 +1802,7 @@ function UpdateNoblindState() {
 // ============================================================================
 // RECORDING / PLAYBACK
 // ============================================================================
-function SpawnRecordedGrenade(pawn, g) {
+function SpawnRecordedGrenade(/** @type {CSPlayerPawn} */ pawn, /** @type {{ type: CSGrenadeType, position: { x: number, y: number, z: number }, angles: { pitch: number, yaw: number, roll: number }, velocity: { x: number, y: number, z: number }, angularVelocity: { x: number, y: number, z: number } }} */ g) {
     scriptGrenadeSuppressUntil = Instance.GetGameTime() + 0.2;
     Instance.SpawnGrenadeProjectile({
         type: g.type,
@@ -1808,14 +1814,14 @@ function SpawnRecordedGrenade(pawn, g) {
     });
 }
 
-function SpawnGrenadeWithRadio(pawn, g, forceVoice = false) {
+function SpawnGrenadeWithRadio(/** @type {CSPlayerPawn} */ pawn, /** @type {Parameters<typeof SpawnRecordedGrenade>[1]} */ g, /** @type {boolean} */ forceVoice = false) {
     SpawnRecordedGrenade(pawn, g);
     if (executeMode === "bot" && !forceVoice) return;
     const def = GrenadeDefByType(g.type);
     if (def) PlaySound(def.voice);
 }
 
-function DoRethrow(pawn, typeStr) {
+function DoRethrow(/** @type {CSPlayerPawn} */ pawn, /** @type {string | null | undefined} */ typeStr) {
     if (!pawn) return;
     const key = typeStr ? typeStr.toLowerCase().trim() : "last";
     const rec = lastGrenades[key];
@@ -1825,13 +1831,13 @@ function DoRethrow(pawn, typeStr) {
 }
 
 const uiCache = new Map();
-function SetCachedText(layout, panelId, varName, text) {
+function SetCachedText(/** @type {Entity} */ layout, /** @type {string} */ panelId, /** @type {string} */ varName, /** @type {string} */ text) {
     const key = `${panelId}|${varName}`;
     if (uiCache.get(key) === text) return;
     layout.SetDialogVariableString(panelId, varName, text);
     uiCache.set(key, text);
 }
-function SetCachedClass(layout, panelId, cls, on) {
+function SetCachedClass(/** @type {Entity} */ layout, /** @type {string} */ panelId, /** @type {string} */ cls, /** @type {boolean} */ on) {
     const key = `${panelId}|.${cls}`;
     if (uiCache.get(key) === on) return;
     layout.SetHasClass(panelId, cls, on);
@@ -1953,7 +1959,7 @@ function HandleRecordAction() {
     }
 }
 
-function SetPlaybackIndicator(mode) {
+function SetPlaybackIndicator(/** @type {string | null} */ mode) {
     const layout = GetHudLayout();
     if (!layout) return;
     layout.SetHasClass("pu_replay_status", "Hidden", mode !== "replay");
@@ -1977,7 +1983,7 @@ function PrepareUtilPlayback() {
     return true;
 }
 
-function PrimeBotsForPlayback(recordings) {
+function PrimeBotsForPlayback(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings) {
     const botRecordings = recordings.filter(r => r.frames.length > 0);
     if (botRecordings.length === 0) return Promise.resolve(false);
 
@@ -1989,7 +1995,7 @@ function PrimeBotsForPlayback(recordings) {
     });
 }
 
-function PrimeBotSession(session) {
+function PrimeBotSession(/** @type {ReturnType<typeof CreateBotSession>} */ session) {
     const pawn = session.botPawn;
     const rec = session.recording;
     if (!IsValidEnt(pawn) || !pawn.IsAlive() || rec.frames.length === 0) return false;
@@ -2017,7 +2023,7 @@ function PrimeBotSession(session) {
     return true;
 }
 
-function StartBotExecutes(loopMode, verb) {
+function StartBotExecutes(/** @type {boolean} */ loopMode, /** @type {string} */ verb) {
     const botRecordings = GetExecuteRecordings().filter(r => r.frames.length > 0);
     if (botRecordings.length === 0) {
         PrintToConsole(`> No frame data to ${verb}.`);
@@ -2122,7 +2128,7 @@ function HandleClearAllAction() {
 // ============================================================================
 // COUNTDOWN
 // ============================================================================
-function SetupCountdownIndicator(options) {
+function SetupCountdownIndicator(/** @type {{ showIndicator?: string, maxDuration?: number }} */ options) {
     const layout = GetHudLayout();
     if (!layout) return;
     if (options.showIndicator === "rec") {
@@ -2135,7 +2141,7 @@ function SetupCountdownIndicator(options) {
     }
 }
 
-function StartCountdownThen(onComplete, options = {}) {
+function StartCountdownThen(/** @type {() => void} */ onComplete, /** @type {{ showIndicator?: string, maxDuration?: number }} */ options = {}) {
     if (!SETTINGS.exec_countdown.value) {
         onComplete();
         return;
@@ -2152,7 +2158,7 @@ function StartCountdownThen(onComplete, options = {}) {
     UpdateCountdownVisuals();
 }
 
-function StopCountdown({ finished = false } = {}) {
+function StopCountdown(/** @type {{ finished?: boolean }} */ { finished = false } = {}) {
     if (!COUNTDOWN_STATE.active) return null;
     const onComplete = COUNTDOWN_STATE.onComplete;
     COUNTDOWN_STATE.active = false;
@@ -2177,7 +2183,7 @@ function UpdateCountdownVisuals() {
     layout.SetHasClass("pu_countdown", "Show", true);
 }
 
-function UpdateCountdown(now) {
+function UpdateCountdown(/** @type {number} */ now) {
     if (!COUNTDOWN_STATE.active) return;
     const elapsed = now - COUNTDOWN_STATE.startTime;
     const remaining = COUNTDOWN_STATE.duration - elapsed;
@@ -2199,7 +2205,7 @@ function UpdateCountdown(now) {
 // ============================================================================
 // BOT-MODE RECORDING HELPERS
 // ============================================================================
-function CreateBotSession(recording, controller, pawn) {
+function CreateBotSession(/** @type {{ grenades: ({ type: CSGrenadeType, position: { x: number, y: number, z: number }, angles: { pitch: number, yaw: number, roll: number }, velocity: { x: number, y: number, z: number }, angularVelocity: { x: number, y: number, z: number } } & { time: number })[], weaponChanges: { time: number, weapon: string | null }[], frames: { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number }[], shots: unknown[], team: number, duration: number }} */ recording, /** @type {CSPlayerController} */ controller, /** @type {CSPlayerPawn} */ pawn) {
     return {
         recording, botController: controller, botPawn: pawn,
         frameIdx: 0, weaponIdx: 0, grenadeIdx: 0,
@@ -2209,14 +2215,14 @@ function CreateBotSession(recording, controller, pawn) {
     };
 }
 
-function ResetBotSessionFlags(session) {
+function ResetBotSessionFlags(/** @type {ReturnType<typeof CreateBotSession>} */ session) {
     session.initialized = false;
     session.lastDuckState = false;
     session.lastShootState = false;
     session.lastAttack2State = false;
 }
 
-function BuildBotSessions(recordings, { fallbackToFirstBot = false } = {}) {
+function BuildBotSessions(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings, /** @type {{ fallbackToFirstBot?: boolean }} */ { fallbackToFirstBot = false } = {}) {
     const allBots = GetBots();
     const used = new Set();
     const sessions = [];
@@ -2237,7 +2243,7 @@ function BuildBotSessions(recordings, { fallbackToFirstBot = false } = {}) {
 }
 
 
-function StartRecordingBotPlayback(recordings) {
+function StartRecordingBotPlayback(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings) {
     StopRecordingBotPlayback();
     if (recordings.length === 0) return;
 
@@ -2258,7 +2264,7 @@ function StartRecordingBotPlayback(recordings) {
 }
 
 // Frees every bot driven by `playback` (a bot-playback state object) and resets its timing.
-function ReleasePlaybackSessions(playback) {
+function ReleasePlaybackSessions(/** @type {{ sessions: ReturnType<typeof CreateBotSession>[], startTime: number, maxDuration: number }} */ playback) {
     for (const session of playback.sessions) {
         const ctrl = session.botController;
         if (IsValidEnt(ctrl)) ClearBotStatesForSlot(ctrl.GetPlayerSlot());
@@ -2275,14 +2281,14 @@ function StopRecordingBotPlayback() {
 // ============================================================================
 // BOT-MODE EXECUTE PLAYBACK
 // ============================================================================
-function EnsureBotsForPlayback(recordings) {
+function EnsureBotsForPlayback(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings) {
     const neededByTeam = new Map();
     for (const rec of recordings) {
         const team = NormalizeTeam(rec.team);
         neededByTeam.set(team, (neededByTeam.get(team) || 0) + 1);
     }
 
-    const missingFor = (team, needed) =>
+    const missingFor = (/** @type {number} */ team, /** @type {number} */ needed) =>
         Math.max(0, needed - GetBots().filter(b => b.GetTeamNumber() === team).length);
     const countMissing = () => {
         let missing = 0;
@@ -2300,7 +2306,7 @@ function EnsureBotsForPlayback(recordings) {
     return WaitUntil(() => countMissing() === 0, 90, 2);
 }
 
-function StartBotPlayback(recordings, loopMode) {
+function StartBotPlayback(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings, /** @type {boolean} */ loopMode) {
     StopBotPlayback();
     KillAllGrenades();
 
@@ -2314,7 +2320,7 @@ function StartBotPlayback(recordings, loopMode) {
     });
 }
 
-function FinalizeStartBotPlayback(recordings, loopMode) {
+function FinalizeStartBotPlayback(/** @type {Parameters<typeof CreateBotSession>[0][]} */ recordings, /** @type {boolean} */ loopMode) {
     const { sessions, maxDuration } = BuildBotSessions(recordings, { fallbackToFirstBot: true });
 
     if (sessions.length === 0) {
@@ -2357,7 +2363,7 @@ function StopBotPlayback() {
     UpdateExecuteUI();
 }
 
-function UpdateBotPlayback(now) {
+function UpdateBotPlayback(/** @type {number} */ now) {
     if (!botPlaybackState.active) return;
     const elapsed = now - botPlaybackState.startTime;
 
@@ -2390,7 +2396,7 @@ function UpdateBotPlayback(now) {
     }
 }
 
-function UpdateBotSession(session, elapsed, playSounds = false) {
+function UpdateBotSession(/** @type {ReturnType<typeof CreateBotSession>} */ session, /** @type {number} */ elapsed, /** @type {boolean} */ playSounds = false) {
     const rec = session.recording;
 
     if (session.dead) return;
@@ -2474,20 +2480,20 @@ function UpdateBotSession(session, elapsed, playSounds = false) {
     session.frameIdx = frameIdx;
 }
 
-function GetReplayTime(now) {
+function GetReplayTime(/** @type {number} */ now) {
     if (botPlaybackState.active) return now - botPlaybackState.startTime;
     if (playbackGrenades.length > 0 && now >= playbackStartTime) return now - playbackStartTime;
     return null;
 }
 
-function SetPlaybackTimer(layout, isLoop, elapsed, maxLen) {
+function SetPlaybackTimer(/** @type {Entity} */ layout, /** @type {boolean} */ isLoop, /** @type {number} */ elapsed, /** @type {number} */ maxLen) {
     layout.SetDialogVariableString(
         isLoop ? "pu_loop_timer" : "pu_replay_timer",
         isLoop ? "loop_timer"    : "replay_timer",
         `${elapsed.toFixed(1)} / ${maxLen.toFixed(1)}`);
 }
 
-function FramesEqual(a, b) {
+function FramesEqual(/** @type {Parameters<typeof CreateBotSession>[0]['frames'][number] | undefined} */ a, /** @type {Parameters<typeof CreateBotSession>[0]['frames'][number] | undefined} */ b) {
     if (!a || !b) return false;
     return Math.abs(a.x - b.x) < 0.0001 &&
            Math.abs(a.y - b.y) < 0.0001 &&
@@ -2503,7 +2509,7 @@ function FramesEqual(a, b) {
            a.attacking2 === b.attacking2;
 }
 
-function CaptureRecordingFrame(pawn, rec, elapsed) {
+function CaptureRecordingFrame(/** @type {CSPlayerPawn} */ pawn, /** @type {Parameters<typeof CreateBotSession>[0]} */ rec, /** @type {number} */ elapsed) {
     const pos = pawn.GetAbsOrigin();
     const ang = pawn.GetEyeAngles();
     const vel = pawn.GetAbsVelocity();
@@ -2529,7 +2535,7 @@ function CaptureRecordingFrame(pawn, rec, elapsed) {
     }
 }
 
-function PlayRecordingPreviews(pawn, now) {
+function PlayRecordingPreviews(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now) {
     if (executeMode === "util" && timingPlaybackIndex < timingPlaybackGrenades.length) {
         const targetElapsed = now - timingPlaybackStartTime;
         while (timingPlaybackIndex < timingPlaybackGrenades.length &&
@@ -2545,7 +2551,7 @@ function PlayRecordingPreviews(pawn, now) {
     }
 }
 
-function UpdateRecording(pawn, now, layout) {
+function UpdateRecording(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now, /** @type {Entity} */ layout) {
     const elapsed = now - recordStartTime;
     const rec = executeRecordings[activeRecordSlot];
 
@@ -2562,7 +2568,7 @@ function UpdateRecording(pawn, now, layout) {
     PlayRecordingPreviews(pawn, now);
 }
 
-function UpdateUtilPlayback(pawn, now, layout) {
+function UpdateUtilPlayback(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now, /** @type {Entity} */ layout) {
     const elapsed = now - playbackStartTime;
     const maxLen = playbackEndTime;
     SetPlaybackTimer(layout, loopPlaybackActive, elapsed, maxLen);
@@ -2585,7 +2591,7 @@ function UpdateUtilPlayback(pawn, now, layout) {
     }
 }
 
-function UpdateExecuteState(pawn, now) {
+function UpdateExecuteState(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now) {
     if (!pawn) return;
 
     activeReplayTime = GetReplayTime(now);
@@ -2601,7 +2607,7 @@ function UpdateExecuteState(pawn, now) {
 // ============================================================================
 // GRENADE PROCESSING
 // ============================================================================
-function processGrenades(pawn, now) {
+function processGrenades(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now) {
     if (!pawn) return;
     if (isScanning) return;
 
@@ -2671,7 +2677,7 @@ function processGrenades(pawn, now) {
 // ============================================================================
 // GRENADE HISTORY
 // ============================================================================
-function AddGrenadeToHistory(projectile, thrower) {
+function AddGrenadeToHistory(/** @type {Parameters<Parameters<typeof Instance.OnGrenadeThrow>[0]>[0]['projectile']} */ projectile, /** @type {CSPlayerPawn} */ thrower) {
     const type = projectile.GetGrenadeType();
     const def  = GrenadeDefByType(type);
     if (!def) return;
@@ -2809,7 +2815,7 @@ function UpdateGrenadeHistoryVisuals() {
     UpdateGrenadeHistoryTime();
 }
 
-function GrenadeHistoryNavigate(dir) {
+function GrenadeHistoryNavigate(/** @type {number} */ dir) {
     if (grenadeHistory.length <= 1) return;
     GH_UI.index = CycleIndex(GH_UI.index, dir, grenadeHistory.length);
     UpdateGrenadeHistoryVisuals();
@@ -2817,7 +2823,7 @@ function GrenadeHistoryNavigate(dir) {
     PlaySound("click");
 }
 
-function GrenadeHistoryInput(pawn) {
+function GrenadeHistoryInput(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
 
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
@@ -2898,7 +2904,7 @@ function GenerateSpawnsFromEntities() {
     return result;
 }
 
-function RecordPosition(origin, angles, ducking = false) {
+function RecordPosition(/** @type {{ x: number, y: number, z: number }} */ origin, /** @type {{ pitch: number, yaw: number, roll: number }} */ angles, /** @type {boolean} */ ducking = false) {
     const masterData = ReadMasterData();
     const map = Instance.GetMapName();
     if (!masterData[map]) masterData[map] = { history: [] };
@@ -2958,7 +2964,7 @@ function RenderPosBalloons() {
             if (!balloon) return;
             const keepAngle = SETTINGS.posballoons_keepangle.value;
             balloonData.set(balloon, { type: 'pos', entry, keepAngle });
-            const triggerTeleport = (activator) => {
+            const triggerTeleport = (/** @type {CSPlayerPawn | undefined} */ activator) => {
                 if (!IsValidEnt(activator)) return;
                 if (TP_STATE.open) return;
                 const stored = balloonData.get(balloon);
@@ -3001,7 +3007,7 @@ function ApplySpawnSquareVisibility() {
     }
 }
 
-function CreateSpawnSquareEntities(spawn, idx) {
+function CreateSpawnSquareEntities(/** @type {{ label: string, id?: number, pos: { x: number, y: number, z: number }, ang: { pitch: number, yaw: number, roll?: number }, color: { r: number, g: number, b: number, a: number }, idAng?: { pitch: number, yaw: number, roll: number }, idColor?: { r: number, g: number, b: number, a: number }, ducking?: boolean }} */ spawn, /** @type {number} */ idx) {
     const center = { x: spawn.pos.x, y: spawn.pos.y, z: spawn.pos.z + SQUARE_HEIGHT_OFFSET };
     const half = SQUARE_SIZE / 2;
     const corners = [
@@ -3061,7 +3067,7 @@ function ResetSpawnSquareState() {
     spawnSquareVisibilityPending = false;
 }
 
-function BuildSpawnSquare(spawn, idx) {
+function BuildSpawnSquare(/** @type {Parameters<typeof CreateSpawnSquareEntities>[0]} */ spawn, /** @type {number} */ idx) {
     const data = CreateSpawnSquareEntities(spawn, idx);
     return { spawn, center: data.center, hintName: data.hintName, beamNames: data.beamNames };
 }
@@ -3077,7 +3083,7 @@ function RenderSpawnSquares() {
     spawnSquareVisibilityPending = true;
 }
 
-function UpdateSpawnSquare(spawn, idx) {
+function UpdateSpawnSquare(/** @type {Parameters<typeof CreateSpawnSquareEntities>[0]} */ spawn, /** @type {number} */ idx) {
     if (spawnSquareData[idx]) {
         const old = spawnSquareData[idx];
         if (old.hintName) Instance.EntFireAtName({ name: old.hintName, input: "Kill" });
@@ -3119,7 +3125,7 @@ function ProcessSpawnSquareQueue() {
     }
 }
 
-function FindAimedSpawnSquare(pawn) {
+function FindAimedSpawnSquare(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.spawnsquares.value) return null;
     if (!pawn || spawnSquareData.length === 0) return null;
     const eyePos  = pawn.GetEyePosition();
@@ -3141,7 +3147,7 @@ function FindAimedSpawnSquare(pawn) {
     return null;
 }
 
-function FindAimedPosBalloon(pawn) {
+function FindAimedPosBalloon(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.posballoons.value) return null;
     if (!pawn || balloonData.size === 0) return null;
     const eyePos  = pawn.GetEyePosition();
@@ -3206,17 +3212,17 @@ function ProcessBotWeaponEquip() {
 // ============================================================================
 // PRACTICE: TELEPORT HELPER
 // ============================================================================
-function PawnToTeleportEntry(pawn) {
+function PawnToTeleportEntry(/** @type {CSPlayerPawn} */ pawn) {
     const p = pawn.GetAbsOrigin();
     const a = pawn.GetEyeAngles();
     return { x: p.x, y: p.y, z: p.z, pitch: a.pitch, yaw: a.yaw, roll: a.roll, ducking: IsPawnDucking(pawn) };
 }
 
-function ReseatFloatingBot(pawn, entry) {
+function ReseatFloatingBot(/** @type {CSPlayerPawn} */ pawn, /** @type {Parameters<typeof DoTeleport>[1]} */ entry) {
     waitForTicks(4).then(() => {
         if (pawn.GetGroundEntity() !== undefined) return;
         Console.Log(`${pawn.GetPlayerController().GetPlayerName()} is floating`);
-        const forceMove = (ticksLeft) => {
+        const forceMove = (/** @type {number} */ ticksLeft) => {
             if (ticksLeft <= 0 || !pawn.IsValid()) return;
             const z = ticksLeft > 1 ? entry.z + 2 : entry.z;
             pawn.Move({ position: { x: entry.x, y: entry.y, z } });
@@ -3226,7 +3232,7 @@ function ReseatFloatingBot(pawn, entry) {
     });
 }
 
-function DoTeleport(targetPawn, entry, keepAngle) {
+function DoTeleport(/** @type {CSPlayerPawn} */ targetPawn, /** @type {{ x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking?: boolean, weapon?: string | null, team?: number }} */ entry, /** @type {boolean} */ keepAngle) {
     if (!targetPawn || !entry) return;
     const oldVelocity = targetPawn.GetAbsAngularVelocity();
     const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: entry.roll };
@@ -3255,13 +3261,13 @@ function DoTeleport(targetPawn, entry, keepAngle) {
 // ============================================================================
 // PRACTICE: GLOW SYSTEM
 // ============================================================================
-function GetGlowIds(controller) {
+function GetGlowIds(/** @type {CSPlayerController} */ controller) {
     const safeName = controller.GetPlayerName().replace(/[^a-zA-Z0-9]/g, "_");
     const uniqueId = safeName + "_" + controller.GetPlayerSlot();
     return { uniqueId, bridgeName: "#bridge_" + uniqueId, proxyName: "#glowproxy_" + uniqueId };
 }
 
-function UpdatePawnGlow(controller, forceRebuild = false) {
+function UpdatePawnGlow(/** @type {CSPlayerController} */ controller, /** @type {boolean} */ forceRebuild = false) {
     if (!IsValidEnt(controller)) return;
     const { uniqueId, bridgeName, proxyName } = GetGlowIds(controller);
     if (forceRebuild) {
@@ -3294,14 +3300,14 @@ function UpdatePawnGlow(controller, forceRebuild = false) {
     }
 }
 
-function UpdateAllGlows(forceRebuild = false) {
+function UpdateAllGlows(/** @type {boolean} */ forceRebuild = false) {
     GetValidPlayers().forEach(controller => UpdatePawnGlow(controller, forceRebuild));
 }
 
 // ============================================================================
 // PRACTICE: FLASHBANG TRACKING
 // ============================================================================
-function GetSeverityColor(value, min, max, invert = false) {
+function GetSeverityColor(/** @type {number} */ value, /** @type {number} */ min, /** @type {number} */ max, /** @type {boolean} */ invert = false) {
     let t = Clamp((value - min) / (max - min), 0, 1);
     if (invert) t = 1.0 - t;
     if (t >= 0.75) return "Green";
@@ -3310,7 +3316,7 @@ function GetSeverityColor(value, min, max, invert = false) {
     return "Red";
 }
 
-function CheckFlashLineOfSight(startPos, endPos) {
+function CheckFlashLineOfSight(/** @type {{ x: number, y: number, z: number }} */ startPos, /** @type {{ x: number, y: number, z: number }} */ endPos) {
     const ignoredEntities = [];
     for (let i = 0; i < 5; i++) {
         const tr = Instance.TraceLine({ start: startPos, end: endPos, ignorePlayers: true, ignoreEntity: ignoredEntities });
@@ -3328,7 +3334,7 @@ function CheckFlashLineOfSight(startPos, endPos) {
     return false;
 }
 
-function EvaluateFlashbang(flashPos) {
+function EvaluateFlashbang(/** @type {{ x: number, y: number, z: number }} */ flashPos) {
     GetValidPlayers().forEach(controller => {
         const pawn = controller.GetPlayerPawn();
         if (!IsValidEnt(pawn)) return;
@@ -3451,7 +3457,7 @@ const SPOTTED_POINTS_STAND = [
     [-11,   10.9,   3,    false],
 ];
 
-function CanSeePawn(viewerPawn, targetPawn) {
+function CanSeePawn(/** @type {CSPlayerPawn} */ viewerPawn, /** @type {CSPlayerPawn} */ targetPawn) {
     if (!viewerPawn?.IsValid() || !targetPawn?.IsValid()) return false;
     if (viewerPawn === targetPawn) return false;
     if (!viewerPawn.IsAlive() || !targetPawn.IsAlive()) return false;
@@ -3533,11 +3539,11 @@ function CanSeePawn(viewerPawn, targetPawn) {
     return anyHit;
 }
 
-function KeepSpottedAlive(key, now) {
+function KeepSpottedAlive(/** @type {string} */ key, /** @type {number} */ now) {
     if (spottedState.get(key)) spottedLastSeen.set(key, now);
 }
 
-function UpdateSpottedDetection(now) {
+function UpdateSpottedDetection(/** @type {number} */ now) {
     if (!SETTINGS.print_spotted.value && !SETTINGS.debugmode.value) {
         for (const map of [spottedLastSeen, spottedState, pawnStates, pairData]) map.clear();
         return;
@@ -3662,7 +3668,7 @@ function UpdateSpottedDetection(now) {
     }
 }
 
-function ClearSpottedForSlot(slot) {
+function ClearSpottedForSlot(/** @type {number} */ slot) {
     const prefix = `${slot}|`;
     const suffix = `|${slot}`;
     for (const map of [spottedLastSeen, spottedState, pairData]) {
@@ -3696,7 +3702,7 @@ function GetTeleportDestinations() {
     }
 }
 
-function TruncateName(name, max = 16) {
+function TruncateName(/** @type {string | null | undefined} */ name, /** @type {number} */ max = 16) {
     if (!name) return "";
     return name.length > max ? name.slice(0, max - 1) + "…" : name;
 }
@@ -3742,7 +3748,8 @@ function UpdateTeleportPositionVisualizer() {
     Instance.EntFireAtTarget({ target: vis, input: "TurnOff" });
 }
 
-function FillCarouselTrack(layout, trackId, varPrefix, items, selectedIndex, getName, maxLen) {
+/** @template T */
+function FillCarouselTrack(/** @type {Entity} */ layout, /** @type {string} */ trackId, /** @type {string} */ varPrefix, /** @type {T[]} */ items, /** @type {number} */ selectedIndex, /** @type {(item: T) => string} */ getName, /** @type {number} */ maxLen) {
     let idx = selectedIndex;
     if (items.length > 0) {
         idx = WrapIndex(selectedIndex, items.length);
@@ -3775,23 +3782,29 @@ function UpdateTeleportVisuals() {
     UpdateTeleportPositionVisualizer();
 }
 
-function GetCarouselDisplay(items, selectedIndex) {
+/** @template T */
+function GetCarouselDisplay(/** @type {T[]} */ items, /** @type {number} */ selectedIndex) {
     const total = items.length;
     if (total === 0) return [null, null, null, null, null, null, null];
     if (total === 1) return [null, null, null, items[0], null, null, null];
-    const getItem = (offset) => {
+    const getItem = (/** @type {number} */ offset) => {
         const idx = WrapIndex(selectedIndex + offset, total);
         return items[idx];
     };
     return [getItem(-3), getItem(-2), getItem(-1), getItem(0), getItem(1), getItem(2), getItem(3)];
 }
 
-function ResetCarouselShift(layout, trackId) {
+function ResetCarouselShift(/** @type {Entity} */ layout, /** @type {string} */ trackId) {
     layout.SetHasClass(trackId, "NoTransition", true);
     layout.SetHasClass(trackId, "ShiftLeft", false);
     layout.SetHasClass(trackId, "ShiftRight", false);
 }
 
+/**
+ * @param {string} trackId
+ * @param {number} dir
+ * @param {() => void} [onComplete]
+ */
 function AnimateCarousel(trackId, dir, onComplete) {
     const layout = GetHudLayout();
     if (!layout) { if (onComplete) onComplete(); return; }
@@ -3865,7 +3878,7 @@ function CloseTeleportMenu(reopenToolbar) {
     PlaySound("click");
 }
 
-function MoveTeleportSelection(dir) {
+function MoveTeleportSelection(/** @type {number} */ dir) {
     if (!TP_STATE.open || tpAnimating) return;
     if (TP_STATE.phase === 0) {
         const sources = GetTeleportSources();
@@ -3953,7 +3966,7 @@ function HideToolbarForMenu() {
 
 function IsModalOpen() { return TP_STATE.open || PU_STATE.settingsOpen || PU_STATE.weaponMenuOpen; }
 
-function ReopenToolbarAtCategory(catIdx, subIdx = 0) {
+function ReopenToolbarAtCategory(/** @type {number} */ catIdx, /** @type {number} */ subIdx = 0) {
     PU_STATE.toolbarOpen = true;
     PU_STATE.selectedCategoryIndex = catIdx;
     PU_STATE.selectedSubIndex = subIdx;
@@ -3969,10 +3982,13 @@ function ReopenToolbarAtCategory(catIdx, subIdx = 0) {
     UpdatePersistentOverlay();
 }
 
-function ReopenToolbarAtLineup(subIdx)  { ReopenToolbarAtCategory(5, subIdx); }
-function ReopenToolbarAtRethrow(subIdx = 6) { ReopenToolbarAtCategory(3, subIdx); }
-function ReopenToolbarAtExecute(subIdx) { ReopenToolbarAtCategory(4, subIdx); }
+function ReopenToolbarAtLineup(/** @type {number} */ subIdx)  { ReopenToolbarAtCategory(5, subIdx); }
+function ReopenToolbarAtRethrow(/** @type {number} */ subIdx = 6) { ReopenToolbarAtCategory(3, subIdx); }
+function ReopenToolbarAtExecute(/** @type {number} */ subIdx) { ReopenToolbarAtCategory(4, subIdx); }
 
+/**
+ * @param {number} [preferredZoneIdx]
+ */
 function OpenTargetMenu(preferredZoneIdx) {
     if (IsModalOpen() || GH_UI.open) return;
     LU_UI.targetReopenToolbar = HideToolbarForMenu();
@@ -4011,7 +4027,7 @@ function UpdateTargetMenuVisuals() {
     SetFocusedRow(layout, "pu_lt_row_", 2, LU_UI.targetRow);
 }
 
-function TargetMenuNavigate(dir) {
+function TargetMenuNavigate(/** @type {number} */ dir) {
     if (LU_UI.targetRow !== 0) return;
     if (tpAnimating) return;
     LU_UI.targetZoneIdx = CycleIndex(LU_UI.targetZoneIdx, dir, MAX_ZONES);
@@ -4021,7 +4037,7 @@ function TargetMenuNavigate(dir) {
     });
 }
 
-function TargetMenuInput(pawn) {
+function TargetMenuInput(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
 
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
@@ -4108,7 +4124,7 @@ function OpenScanSetupMenu() {
     PlaySound("click");
 }
 
-function CloseScanSetupMenu(reopen) {
+function CloseScanSetupMenu(/** @type {boolean} */ reopen) {
     if (!LU_UI.scanSetupOpen) return;
     LU_UI.scanSetupOpen = false;
     isWaitingForReference = false;
@@ -4128,7 +4144,7 @@ function UpdateScanSetupVisuals() {
     SetFocusedRow(layout, "pu_ls_row_", 3, LU_UI.scanRow);
 }
 
-function ScanSetupMenuNavigate(dir) {
+function ScanSetupMenuNavigate(/** @type {number} */ dir) {
     if (LU_UI.scanRow === 0) {
         LU_UI.scanYawRange = Clamp(LU_UI.scanYawRange + dir * SCAN_YAW_STEP, SCAN_YAW_MIN, SCAN_YAW_MAX);
     } else if (LU_UI.scanRow === 1) {
@@ -4141,7 +4157,7 @@ function ScanSetupMenuNavigate(dir) {
     PlaySound("click");
 }
 
-function ScanSetupMenuInput(pawn) {
+function ScanSetupMenuInput(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
         if (LU_UI.scanRow === 0) {
@@ -4163,7 +4179,7 @@ function ScanSetupMenuInput(pawn) {
     }
 }
 
-function OpenResultMenu(reopenSubIdx) {
+function OpenResultMenu(/** @type {number} */ reopenSubIdx) {
     if (foundLineups.length === 0) return;
     LU_UI.resultOpen = true;
     LU_UI.resultIndex = 0;
@@ -4201,7 +4217,7 @@ function UpdateResultMenuVisuals() {
     layout.SetDialogVariableString("pu_lr_row_2", "lr_pitch", `${lu.pitch.toFixed(3)}°`);
 }
 
-function ResultMenuNavigate(dir) {
+function ResultMenuNavigate(/** @type {number} */ dir) {
     if (foundLineups.length <= 1) return;
     LU_UI.resultIndex = CycleIndex(LU_UI.resultIndex, dir, foundLineups.length);
     UpdateResultMenuVisuals();
@@ -4209,7 +4225,7 @@ function ResultMenuNavigate(dir) {
     PlaySound("click");
 }
 
-function ResultMenuInput(pawn) {
+function ResultMenuInput(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) { CloseResultMenu(); return; }
     if (pawn.WasInputJustPressed(CSInputs.USE)) {
@@ -4361,15 +4377,15 @@ function EnsureHudLayout() {
     }
 }
 
-function BoolText(v) { return v ? "On" : "Off"; }
+function BoolText(/** @type {boolean} */ v) { return v ? "On" : "Off"; }
 
-function SetHudClass(panelId, cls, on) {
+function SetHudClass(/** @type {string} */ panelId, /** @type {string} */ cls, /** @type {boolean} */ on) {
     const layout = GetHudLayout();
     if (layout) layout.SetHasClass(panelId, cls, on);
 }
 
 // Marks exactly one of the numbered rows `${rowPrefix}0..N-1` as "Focused".
-function SetFocusedRow(layout, rowPrefix, rowCount, focusedRow) {
+function SetFocusedRow(/** @type {Entity} */ layout, /** @type {string} */ rowPrefix, /** @type {number} */ rowCount, /** @type {number} */ focusedRow) {
     for (let row = 0; row < rowCount; row++) layout.SetHasClass(`${rowPrefix}${row}`, "Focused", focusedRow === row);
 }
 
@@ -4378,7 +4394,7 @@ const ARROW_BLINK_TICKS = 20;
 
 const BUTTON_FLASH_TICKS = 14;
 
-function FlashHudElement(elementId, ticks) {
+function FlashHudElement(/** @type {string} */ elementId, /** @type {number} */ ticks) {
     const layout = GetHudLayout();
     if (!layout) return;
     layout.SetHasClass(elementId, "Activated", true);
@@ -4413,7 +4429,7 @@ function UpdateToolbarSelection() {
     });
 }
 
-function NavigateOpenMenu(dir) {
+function NavigateOpenMenu(/** @type {number} */ dir) {
     if (LU_UI.targetOpen)    { TargetMenuNavigate(dir);     return true; }
     if (LU_UI.scanSetupOpen) { ScanSetupMenuNavigate(dir); return true; }
     if (LU_UI.resultOpen)    { ResultMenuNavigate(dir);     return true; }
@@ -4421,7 +4437,7 @@ function NavigateOpenMenu(dir) {
     return false;
 }
 
-function MoveToolbarSelection(dir) {
+function MoveToolbarSelection(/** @type {number} */ dir) {
     if (TP_STATE.open) { MoveTeleportSelection(dir); return; }
     if (NavigateOpenMenu(dir)) return;
     if (!PU_STATE.toolbarOpen || PU_STATE.settingsOpen) return;
@@ -4497,7 +4513,7 @@ function ToggleToolbar() {
     if (PU_STATE.toolbarOpen) CloseToolbar(); else OpenToolbar();
 }
 
-function IsToolbarInputBlocked(pawn) {
+function IsToolbarInputBlocked(/** @type {CSPlayerPawn} */ pawn) {
     if (AnyLineupMenuOpen()) return true;
     if (GH_UI.open) return true;
     if (FindAimedSpawnSquare(pawn)) return true;
@@ -4540,7 +4556,7 @@ function UpdatePersistentOverlay() {
     UpdateMenuNav();
 }
 
-function SetOverlayPanel(stateKey, panelId, open, { before, after } = {}) {
+function SetOverlayPanel(/** @type {'settingsOpen' | 'toolbarOpen' | 'weaponMenuOpen'} */ stateKey, /** @type {string} */ panelId, /** @type {boolean} */ open, /** @type {{ before?: () => void, after?: () => void }} */ { before, after } = {}) {
     PU_STATE[stateKey] = open;
     const layout = GetHudLayout();
     if (!layout) return;
@@ -4554,7 +4570,7 @@ function SetOverlayPanel(stateKey, panelId, open, { before, after } = {}) {
 // ============================================================================
 // HUD UI: SETTINGS WINDOW
 // ============================================================================
-function FormatNum(name) {
+function FormatNum(/** @type {string} */ name) {
     const s = SETTINGS[name];
     if (!s) return "";
     if (s.type === "int") return String(s.value);
@@ -4587,7 +4603,7 @@ function UpdateSettingsLayout() {
     }
 }
 
-function SetSettingsTab(pageId) {
+function SetSettingsTab(/** @type {string} */ pageId) {
     if (!PU_SETTINGS_PAGES.includes(pageId)) return;
     PU_STATE.activeTab = pageId;
     const layout = GetHudLayout();
@@ -4609,7 +4625,7 @@ function CloseSettingsMenu() { SetOverlayPanel("settingsOpen", "pu_settings", fa
 
 function ToggleSettingsMenu() { if (PU_STATE.settingsOpen) CloseSettingsMenu(); else OpenSettingsMenu(); }
 
-function ApplySettingEffect(name, value) {
+function ApplySettingEffect(/** @type {string} */ name, /** @type {boolean | number | undefined} */ value) {
     if (name === "xray") UpdateAllGlows();
     if (name === "posballoons" || name === "posballoons_keepangle") RenderPosBalloons();
     if (name === "spawnsquares") ApplySpawnSquareVisibility();
@@ -4625,7 +4641,7 @@ function ApplySettingEffect(name, value) {
     }
 }
 
-function HandleToggleSetting(name) {
+function HandleToggleSetting(/** @type {string} */ name) {
     const s = SETTINGS[name];
     if (!s || s.type !== "bool") return;
     s.value = !s.value;
@@ -4634,7 +4650,7 @@ function HandleToggleSetting(name) {
     UpdateSettingsLayout(); PlaySound("click");
 }
 
-function HandleStepSetting(name, direction) {
+function HandleStepSetting(/** @type {string} */ name, /** @type {number} */ direction) {
     const s = SETTINGS[name];
     if (!s || (s.type !== "int" && s.type !== "float")) return;
     const step = s.type === "int" ? 1 : 1.0;
@@ -4703,7 +4719,7 @@ function RefreshWeaponMenuState() {
     }
 }
 
-function HandleWeaponMenuClick(itemKey) {
+function HandleWeaponMenuClick(/** @type {string} */ itemKey) {
     const pawn = GetHostPawn();
     if (!IsValidEnt(pawn)) return;
     try {
@@ -4736,12 +4752,12 @@ function HandleWeaponMenuClick(itemKey) {
 // ============================================================================
 // HUD UI: TOOLBAR BUTTON ACTIONS
 // ============================================================================
-function InvokeCommand(name, arg = "") {
+function InvokeCommand(/** @type {string} */ name, /** @type {string} */ arg = "") {
     const handler = CheatCommandRegistry[name];
     if (handler) handler(arg);
 }
 
-function SavePawnPosition(pawn) {
+function SavePawnPosition(/** @type {CSPlayerPawn} */ pawn) {
     RecordPosition(pawn.GetAbsOrigin(), pawn.GetEyeAngles(), IsPawnDucking(pawn));
     PlaySound("saved_position");
 }
@@ -4808,7 +4824,7 @@ const TOOLBAR_ACTION_BUTTONS = new Map([
     }],
 ]);
 
-function HandleToolbarAction(buttonId) {
+function HandleToolbarAction(/** @type {string} */ buttonId) {
     const cmd = TOOLBAR_COMMAND_BUTTONS.get(buttonId);
     if (cmd) { InvokeCommand(cmd[0], cmd[1]); return; }
     const action = TOOLBAR_ACTION_BUTTONS.get(buttonId);
@@ -4866,7 +4882,7 @@ function CloseLineupAndHistoryMenus() {
     if (GH_UI.open) CloseGrenadeHistoryMenu();
 }
 
-function dispatchMenuInput(pawn) {
+function dispatchMenuInput(/** @type {CSPlayerPawn} */ pawn) {
     if (!pawn) return;
 
     const playerSlot = GetPawnSlot(pawn);
@@ -5016,7 +5032,7 @@ RegisterCommand("loadpos", (argStr) => {
     PlaySound("teleported");
 });
 
-function RegisterToggleCommand(cmdName, settingKey, label, { feedback = false } = {}) {
+function RegisterToggleCommand(/** @type {string} */ cmdName, /** @type {string} */ settingKey, /** @type {string} */ label, /** @type {{ feedback?: boolean }} */ { feedback = false } = {}) {
     RegisterCommand(cmdName, (argStr) => {
         const s = SETTINGS[settingKey];
         s.value = ParseToggleState(argStr, s.value);
@@ -5026,7 +5042,7 @@ function RegisterToggleCommand(cmdName, settingKey, label, { feedback = false } 
     });
 }
 
-function RegisterMarkerToggleCommand(cmdName, settingKey, keepAngleKey, label, refresh) {
+function RegisterMarkerToggleCommand(/** @type {string} */ cmdName, /** @type {string} */ settingKey, /** @type {string} */ keepAngleKey, /** @type {string} */ label, /** @type {() => void} */ refresh) {
     RegisterCommand(cmdName, (argStr) => {
         const setting = SETTINGS[settingKey];
         const args = SplitArgs(argStr);
@@ -5156,7 +5172,7 @@ RegisterCommand("clearpos", (argStr) => {
     RenderPosBalloons();
 });
 
-function placeBotsOnHistory(history, teamFilter) {
+function placeBotsOnHistory(/** @type {Parameters<typeof DoTeleport>[1][]} */ history, /** @type {number | null} */ teamFilter) {
     const allBots = GetBots();
     if (allBots.length === 0) { PrintToConsole("> No bots available to place."); return; }
     const used = new Set();
@@ -5197,7 +5213,7 @@ RegisterCommand("placebots", (argStr) => {
     } else placeBotsOnHistory(history, teamFilter);
 });
 
-function ResolveBotFlagTarget(argStr) {
+function ResolveBotFlagTarget(/** @type {string} */ argStr) {
     const args = SplitArgs(argStr);
     const hostPawn = GetHostPawn();
     if (!hostPawn) return null;
@@ -5217,7 +5233,7 @@ function ResolveBotFlagTarget(argStr) {
     return { controller, pawn, flag };
 }
 
-function RegisterBotStateCommand(name, anchorState, onText, offText) {
+function RegisterBotStateCommand(/** @type {string} */ name, /** @type {ReturnType<typeof CreateBotAnchorState>} */ anchorState, /** @type {string} */ onText, /** @type {string} */ offText) {
     RegisterCommand(name, (argStr) => {
         const t = ResolveBotFlagTarget(argStr);
         if (!t) return;
@@ -5344,12 +5360,12 @@ const EXECUTE_COMMANDS = {
 };
 for (const [name, fn] of Object.entries(EXECUTE_COMMANDS)) RegisterCommand(name, () => fn());
 
-function ParseNumberList(str, count, parseFn = parseFloat) {
+function ParseNumberList(/** @type {string} */ str, /** @type {number} */ count, /** @type {(s: string) => number} */ parseFn = parseFloat) {
     const parts = str.trim().split(/\s+/);
     return parts.length === count ? parts.map(p => parseFn(p)) : null;
 }
 
-function parseAddSpawnArgs(argStr) {
+function parseAddSpawnArgs(/** @type {string} */ argStr) {
     const start = argStr.indexOf('{'); const end = argStr.lastIndexOf('}');
     if (start === -1 || end === -1 || end <= start) return null;
     const content = argStr.substring(start+1, end).trim();
@@ -5369,7 +5385,7 @@ function parseAddSpawnArgs(argStr) {
     return result;
 }
 
-function HandleAddSpawn(argStr) {
+function HandleAddSpawn(/** @type {string} */ argStr) {
     const parsed = parseAddSpawnArgs(argStr);
     if (!parsed) { PrintToConsole("> Usage: settings --addspawn { label \"...\" id \"...\" origin \"x y z\" angles \"pitch yaw roll\" color \"r g b a\" [idangle \"pitch yaw roll\"] [idcolor \"r g b a\"] }"); return; }
     const { label, id, origin: originStr, angles: anglesStr, color: colorStr } = parsed;
@@ -5411,7 +5427,7 @@ function PrintSettingsHelp() {
     PrintToConsole(`>           settings --clearspawns`);
 }
 
-function ParseSettingValue(canonical, s, raw) {
+function ParseSettingValue(/** @type {string} */ canonical, /** @type {{ type: string, min?: number, max?: number }} */ s, /** @type {string | undefined} */ raw) {
     if (s.type === "bool") {
         if (raw === undefined) return { value: true };
         if (/^(true|1|on|yes)$/i.test(raw)) return { value: true };
