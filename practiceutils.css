@@ -1,0 +1,1615 @@
+/* ==========================================================================
+   PracticeUtils – Custom HUD layout
+   ========================================================================== */
+
+/* ==========================================================================
+   1. DESIGN TOKENS
+   ========================================================================== */
+@define pu-gold:        #f5c841;
+@define pu-gold-light:  #ffe0a0;
+@define pu-gold-glow:   #f5c84188;
+@define pu-gold-10:     #f5c8411a;
+@define pu-gold-12:     #f5c8411f;
+@define pu-gold-15:     #f5c84126;
+@define pu-gold-35:     #f5c84159;
+@define pu-gold-40:     #f5c84166;
+@define pu-gold-50:     #f5c84180;
+@define pu-gold-60:     #f5c84199;
+@define pu-gold-70:     #f5c841b3;
+
+@define pu-cyan:                #82d8ff;
+@define pu-cyan-hover-border:   #82d8ff88;
+@define pu-cyan-hover-bg:       #82d8ff22;
+@define pu-cyan-selected-bg:    #82d8ff2b;
+@define pu-equipped-border:     #82d8ff8c;
+@define pu-equipped-bg:         #82d8ff14;
+
+@define pu-red:     #ff3333;
+@define pu-pink:    #ff3366;
+
+@define pu-white:       #ffffff;
+@define pu-text-title:  #e6e6e6;
+@define pu-text:        #ffffffcc;
+@define pu-text-soft:   #ffffffb0;
+@define pu-text-muted:  #ffffff80;
+@define pu-text-dim:    #ffffff50;
+@define pu-arrow:       #ffffff66;
+
+@define pu-bg-window:       #000000e0;
+@define pu-bg-status:       #000000bf;
+@define pu-bg-row:          #00000099;
+@define pu-bg-panel:        #00000080;
+@define pu-bg-tile:         #0000004d;
+@define pu-bg-tabbar:       #00000026;
+@define pu-line:            #ffffff0f;
+@define pu-spacer:          #ffffff1f;
+@define pu-hover-bg:        #ffffff1a;
+@define pu-control-bg:      #ffffff0a;
+@define pu-control-border:  #ffffff22;
+
+@define pu-shadow:      #000000d2;
+@define pu-shadow-soft: #000000aa;
+@define pu-shadow-deep: #000000cc;
+
+@define pu-msg-default:     #cccccc;
+@define pu-msg-grey:        #a0a0a0;
+@define pu-msg-darkgrey:    #666666;
+@define pu-msg-lightgrey:   #d4d4d4;
+@define pu-msg-green:       #82d966;
+@define pu-msg-lime:        #9be87d;
+@define pu-msg-gold:        #f0d060;
+@define pu-msg-yellow:      #f2e055;
+@define pu-msg-orange:      #f5a642;
+@define pu-msg-lred:        #f77979;
+@define pu-msg-red:         #eb5e5e;
+@define pu-msg-olive:       #bcda55;
+@define pu-msg-iceblue:     #a4d0f7;
+@define pu-msg-skyblue:     #79baf7;
+@define pu-msg-blue:        #5494f0;
+@define pu-msg-periwinkle:  #85a5f7;
+
+@define pu-t-quick: 0.12s;
+@define pu-t-fast:  0.15s;
+@define pu-t-press: 0.20s;
+@define pu-t-slide: 0.25s;
+@define pu-t-menu:  0.28s;
+
+@define pu-menu-bottom:     85px;
+@define pu-menu-width:      700px;
+@define pu-carousel-width:  699px;
+@define pu-row-height:      34px;
+@define pu-item-width:      91px;
+@define pu-item-height:     26px;
+
+
+/* ==========================================================================
+   2. SHARED BUILDING BLOCKS
+   ========================================================================== */
+.PuRoot { width: 100%; height: 100%; }
+
+.PuRecStatus,
+.PuWindow,
+.PuToolbar__Body,
+.PuTeleport__Body,
+.PuLineup__Body
+{
+    background-image: url("s2r://panorama/images/backgrounds/bluedots_large_png.vtex");
+    background-size: 360px 360px;
+    background-img-opacity: 0.04;
+}
+
+
+/* ==========================================================================
+   3. HUD OVERLAYS
+   ========================================================================== */
+.PuWatermark
+{
+    horizontal-align: left;
+    vertical-align: top;
+    margin-top: 2px;
+    margin-left: 4px;
+    flow-children: right;
+    opacity: 1;
+}
+
+.PuWatermarkTitle,
+.PuWatermarkSub
+{
+    vertical-align: bottom;
+    line-height: 22px;
+    color: pu-text-soft;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+}
+.PuWatermarkTitle { font-size: 20px; }
+.PuWatermarkSub
+{
+    font-size: 14px;
+    margin-left: 2px;
+}
+
+.PuOpenHint
+{
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 1px;
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: pu-gold;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 0.18s;
+}
+.PuOpenHint.Hidden { opacity: 0; }
+
+.PuWelcomeText
+{
+    horizontal-align: center;
+    vertical-align: center;
+    margin-bottom: 100px;
+    font-size: 64px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    text-transform: uppercase;
+    color: pu-gold;
+    text-shadow: 0px 0px 20px pu-shadow-deep, 0px 0px 10px pu-gold-glow;
+    opacity: 0;
+    transform: scale3d(0.9, 0.9, 1);
+    transition-property: opacity, transform;
+    transition-duration: 0.5s;
+}
+
+.PuCountdown
+{
+    horizontal-align: center;
+    vertical-align: center;
+    margin-top: 100px;
+    font-size: 100px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-red;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+    opacity: 0;
+    transform: scale3d(1.15, 1.15, 1);
+    transition-property: opacity, transform;
+    transition-duration: pu-t-fast;
+}
+
+.PuWelcomeText.Show,
+.PuCountdown.Show
+{
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+}
+
+
+/* ==========================================================================
+   4. MESSAGE FEED
+   ========================================================================== */
+.PuMessageContainer
+{
+    horizontal-align: left;
+    vertical-align: bottom;
+    margin-bottom: 400px;
+    margin-left: 8px;
+    flow-children: up;
+    width: 750px;
+    height: fit-children;
+}
+
+.PuMessageRow
+{
+    flow-children: right;
+    height: 18px;
+    visibility: collapse;
+}
+.PuMessageRow.Visible { visibility: visible; }
+
+.PuMessageIcon,
+.PuMessageInlineIcon
+{
+    vertical-align: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.PuMessageIcon
+{
+    width: 14px;
+    height: 14px;
+    margin-right: 3px;
+}
+.PuMessageIcon.Spotted  { background-image: url("s2r://panorama/images/icons/ui/watch.vsvg"); }
+.PuMessageIcon.Damage   { background-image: url("s2r://panorama/images/icons/ui/health.vsvg"); }
+.PuMessageIcon.FlashHit { background-image: url("s2r://panorama/images/hud/deathnotice/blind_kill.vsvg"); }
+.PuMessageIcon.Smoke    { background-image: url("s2r://panorama/images/icons/equipment/smokegrenade.vsvg"); }
+.PuMessageIcon.Flash    { background-image: url("s2r://panorama/images/icons/equipment/flashbang.vsvg"); }
+.PuMessageIcon.HE       { background-image: url("s2r://panorama/images/icons/equipment/hegrenade.vsvg"); }
+.PuMessageIcon.Molotov  { background-image: url("s2r://panorama/images/icons/equipment/molotov.vsvg"); }
+.PuMessageIcon.Decoy    { background-image: url("s2r://panorama/images/icons/equipment/decoy.vsvg"); }
+
+.PuMessageText,
+.PuMessageTime
+{
+    padding-bottom: 1px;
+    vertical-align: center;
+    font-size: 13px;
+    font-family: Stratum2 Medium TF, 'Arial Unicode MS';
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+    brightness: 0.85;
+}
+
+.PuMessageText { color: pu-msg-default; }
+
+.PuMessageText.Default   { color: pu-msg-default; }
+.PuMessageText.Grey      { color: pu-msg-grey; }
+.PuMessageText.DarkGrey  { color: pu-msg-darkgrey; }
+.PuMessageText.LightGrey { color: pu-msg-lightgrey; }
+.PuMessageText.Green     { color: pu-msg-green; }
+.PuMessageText.Lime      { color: pu-msg-lime; }
+.PuMessageText.Gold      { color: pu-msg-gold; }
+.PuMessageText.Yellow    { color: pu-msg-yellow; }
+.PuMessageText.Orange    { color: pu-msg-orange; }
+.PuMessageText.LRed      { color: pu-msg-lred; }
+.PuMessageText.Red       { color: pu-msg-red; }
+.PuMessageText.Olive     { color: pu-msg-olive; }
+.PuMessageText.IceBlue    { color: pu-msg-iceblue; }
+.PuMessageText.SkyBlue    { color: pu-msg-skyblue; }
+.PuMessageText.Blue       { color: pu-msg-blue; }
+.PuMessageText.Periwinkle { color: pu-msg-periwinkle; }
+.PuMessageText.Hidden    { visibility: collapse; }
+
+.PuMessageTime
+{
+    min-width: 38px;
+    margin-right: 4px;
+    text-align: right;
+    color: pu-msg-blue;
+}
+.PuMessageTime.Hidden { visibility: collapse; }
+
+.PuMessageInlineIcon
+{
+    height: 14px;
+    margin: 0px 2px;
+    brightness: 0.85;
+    visibility: collapse;
+}
+.PuMessageInlineIcon.Visible { visibility: visible; }
+
+.PuMessageInlineIcon.Long   { width: 40px; }
+.PuMessageInlineIcon.Medium { width: 28px; }
+.PuMessageInlineIcon.Short  { width: 18px; }
+.PuMessageInlineIcon.Square { width: 14px; }
+
+.PuMessageInlineIcon.IconAk47             { background-image: url("s2r://panorama/images/icons/equipment/ak47.vsvg"); }
+.PuMessageInlineIcon.IconAug              { background-image: url("s2r://panorama/images/icons/equipment/aug.vsvg"); }
+.PuMessageInlineIcon.IconAwp              { background-image: url("s2r://panorama/images/icons/equipment/awp.vsvg"); }
+.PuMessageInlineIcon.IconBizon            { background-image: url("s2r://panorama/images/icons/equipment/bizon.vsvg"); }
+.PuMessageInlineIcon.IconCz75a            { background-image: url("s2r://panorama/images/icons/equipment/cz75a.vsvg"); }
+.PuMessageInlineIcon.IconDeagle           { background-image: url("s2r://panorama/images/icons/equipment/deagle.vsvg"); }
+.PuMessageInlineIcon.IconElite            { background-image: url("s2r://panorama/images/icons/equipment/elite.vsvg"); }
+.PuMessageInlineIcon.IconFamas            { background-image: url("s2r://panorama/images/icons/equipment/famas.vsvg"); }
+.PuMessageInlineIcon.IconFiveseven        { background-image: url("s2r://panorama/images/icons/equipment/fiveseven.vsvg"); }
+.PuMessageInlineIcon.IconG3sg1            { background-image: url("s2r://panorama/images/icons/equipment/g3sg1.vsvg"); }
+.PuMessageInlineIcon.IconGalilar          { background-image: url("s2r://panorama/images/icons/equipment/galilar.vsvg"); }
+.PuMessageInlineIcon.IconGlock            { background-image: url("s2r://panorama/images/icons/equipment/glock.vsvg"); }
+.PuMessageInlineIcon.IconHkp2000          { background-image: url("s2r://panorama/images/icons/equipment/hkp2000.vsvg"); }
+.PuMessageInlineIcon.IconM249             { background-image: url("s2r://panorama/images/icons/equipment/m249.vsvg"); }
+.PuMessageInlineIcon.IconM4a1             { background-image: url("s2r://panorama/images/icons/equipment/m4a1.vsvg"); }
+.PuMessageInlineIcon.IconM4a1Silencer     { background-image: url("s2r://panorama/images/icons/equipment/m4a1_silencer.vsvg"); }
+.PuMessageInlineIcon.IconM4a1SilencerOff  { background-image: url("s2r://panorama/images/icons/equipment/m4a1_silencer_off.vsvg"); }
+.PuMessageInlineIcon.IconMac10            { background-image: url("s2r://panorama/images/icons/equipment/mac10.vsvg"); }
+.PuMessageInlineIcon.IconMag7             { background-image: url("s2r://panorama/images/icons/equipment/mag7.vsvg"); }
+.PuMessageInlineIcon.IconMelee            { background-image: url("s2r://panorama/images/icons/equipment/melee.vsvg"); }
+.PuMessageInlineIcon.IconMp5sd            { background-image: url("s2r://panorama/images/icons/equipment/mp5sd.vsvg"); }
+.PuMessageInlineIcon.IconMp7              { background-image: url("s2r://panorama/images/icons/equipment/mp7.vsvg"); }
+.PuMessageInlineIcon.IconMp9              { background-image: url("s2r://panorama/images/icons/equipment/mp9.vsvg"); }
+.PuMessageInlineIcon.IconNegev            { background-image: url("s2r://panorama/images/icons/equipment/negev.vsvg"); }
+.PuMessageInlineIcon.IconNova             { background-image: url("s2r://panorama/images/icons/equipment/nova.vsvg"); }
+.PuMessageInlineIcon.IconP2000            { background-image: url("s2r://panorama/images/icons/equipment/p2000.vsvg"); }
+.PuMessageInlineIcon.IconP250             { background-image: url("s2r://panorama/images/icons/equipment/p250.vsvg"); }
+.PuMessageInlineIcon.IconP90              { background-image: url("s2r://panorama/images/icons/equipment/p90.vsvg"); }
+.PuMessageInlineIcon.IconRevolver         { background-image: url("s2r://panorama/images/icons/equipment/revolver.vsvg"); }
+.PuMessageInlineIcon.IconSawedoff         { background-image: url("s2r://panorama/images/icons/equipment/sawedoff.vsvg"); }
+.PuMessageInlineIcon.IconScar20           { background-image: url("s2r://panorama/images/icons/equipment/scar20.vsvg"); }
+.PuMessageInlineIcon.IconSg556            { background-image: url("s2r://panorama/images/icons/equipment/sg556.vsvg"); }
+.PuMessageInlineIcon.IconSsg08            { background-image: url("s2r://panorama/images/icons/equipment/ssg08.vsvg"); }
+.PuMessageInlineIcon.IconTec9             { background-image: url("s2r://panorama/images/icons/equipment/tec9.vsvg"); }
+.PuMessageInlineIcon.IconUmp45            { background-image: url("s2r://panorama/images/icons/equipment/ump45.vsvg"); }
+.PuMessageInlineIcon.IconUspSilencer      { background-image: url("s2r://panorama/images/icons/equipment/usp_silencer.vsvg"); }
+.PuMessageInlineIcon.IconUspSilencerOff   { background-image: url("s2r://panorama/images/icons/equipment/usp_silencer_off.vsvg"); }
+.PuMessageInlineIcon.IconXm1014           { background-image: url("s2r://panorama/images/icons/equipment/xm1014.vsvg"); }
+
+.PuMessageInlineIcon.IconHealth           { background-image: url("s2r://panorama/images/icons/ui/health.vsvg"); }
+.PuMessageInlineIcon.IconInferno          { background-image: url("s2r://panorama/images/icons/ui/pet_effect_fire.vsvg"); }
+.PuMessageInlineIcon.Spotted              { background-image: url("s2r://panorama/images/icons/ui/watch.vsvg"); }
+
+.PuMessageInlineIcon.IconFall             { background-image: url("s2r://panorama/images/icons/equipment/stomp_damage.vsvg"); }
+.PuMessageInlineIcon.IconExplosion        { background-image: url("s2r://panorama/images/hud/teamcounter/killtype_blast.vsvg"); }
+.PuMessageInlineIcon.IconTaser            { background-image: url("s2r://panorama/images/hud/teamcounter/killtype_shock.vsvg"); }
+
+
+/* ==========================================================================
+   5. STATUS PANELS
+   ========================================================================== */
+.PuRecStatus
+{
+    horizontal-align: right;
+    vertical-align: top;
+    margin-top: 20px;
+    margin-right: 20px;
+    padding: 10px 16px;
+    flow-children: down;
+    background-color: pu-bg-status;
+    border-left: 4px solid pu-red;
+    border-radius: 2px;
+    opacity: 1;
+}
+.PuRecStatus.Hidden { visibility: collapse; }
+
+.PuReplayStatus,
+.PuLoopStatus { border-left: 4px solid pu-pink; }
+.PuScanStatus { border-left: 4px solid pu-cyan; }
+
+.PuRecTitleRow
+{
+    horizontal-align: left;
+    flow-children: right;
+}
+
+.PuRecIcon
+{
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    vertical-align: center;
+    wash-color: pu-white;
+}
+.PuRecStatus .PuRecIcon { img-shadow: 1px 1px 1px 1 pu-shadow; }
+
+.PuRecTitle
+{
+    font-size: 26px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: pu-white;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+
+.PuRecTimer
+{
+    horizontal-align: right;
+    margin-top: 4px;
+    font-size: 20px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-red;
+}
+.PuReplayStatus .PuRecTimer,
+.PuLoopStatus .PuRecTimer { color: pu-pink; }
+.PuScanStatus .PuRecTimer { color: pu-cyan; }
+
+.PuScanTimeRow
+{
+    horizontal-align: right;
+    margin-top: 2px;
+    flow-children: right;
+}
+.PuScanTime
+{
+    vertical-align: center;
+    font-size: 13px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    color: #ffffff77;
+}
+
+
+/* ==========================================================================
+   6. SETTINGS WINDOW
+   ========================================================================== */
+.PuWindow
+{
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    padding: 20px 60px 16px 60px;
+    flow-children: down;
+    background-color: pu-bg-window;
+    background-img-opacity: 0.015;
+    world-blur: gaussian(2);
+    opacity: 1;
+    transform: translateX( 0% );
+    transition-property: transform;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+}
+.PuWindow.Hidden
+{
+    transform: translateX( -100% );
+    world-blur: none;
+}
+.PuWindow:not(.Hidden) { sound: "UIPanorama.tab_settings_tab"; }
+
+.HUD_SCOREBOARD_VISIBLE .PuWindow,
+.HUD_WINPANEL_VISIBLE .PuWindow,
+.HUD_ENDOFMATCH_VISIBLE .PuWindow,
+.HUD_TEAMINTRO_VISIBLE .PuWindow,
+.HUD_TEAMMENU_VISIBLE .PuWindow
+{
+    opacity: 0;
+    world-blur: none;
+}
+
+.PuHeader
+{
+    width: 100%;
+    flow-children: down;
+}
+
+.PuTitle
+{
+    horizontal-align: center;
+    margin-bottom: 16px;
+    font-size: 32px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: pu-text-title;
+}
+
+.PuTabBar
+{
+    width: 100%;
+    height: 40px;
+    horizontal-align: center;
+    flow-children: right;
+    background-color: pu-bg-tabbar;
+}
+
+.PuTab
+{
+    width: fit-children;
+    min-width: 110px;
+    height: 100%;
+    margin: 0px 2px;
+    padding: 0px 16px;
+    background-color: transparent;
+    transition-property: background-color;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuTab:hover { background-color: #ffffff14; }
+.PuTab:active { sound: "UIPanorama.submenu_select"; }
+.PuTab.Selected { background-color: pu-cyan-selected-bg; }
+.PuTab.Selected .PuTabLabel { color: pu-white; }
+
+.PuTabLabel
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 16px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+
+.PuDivider
+{
+    width: 100%;
+    height: 1px;
+    margin: 4px 0px 4px 0px;
+    background-color: pu-line;
+}
+
+.PuPages
+{
+    width: 100%;
+    height: fill-parent-flow( 1.0 );
+}
+
+.PuPage
+{
+    width: 100%;
+    height: 100%;
+    flow-children: down;
+    overflow: squish scroll;
+    visibility: collapse;
+    opacity: 0;
+    transform: translateY( 8px );
+    transition-property: opacity, transform;
+    transition-duration: pu-t-slide;
+    transition-timing-function: ease-out;
+}
+.PuPage.Active
+{
+    visibility: visible;
+    opacity: 1;
+    transform: translateY( 0px );
+}
+
+.PuPageLead
+{
+    width: 100%;
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-style: italic;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+
+.PuRadarContainer
+{
+    width: 75%;
+    height: 75%;
+    horizontal-align: center;
+    vertical-align: center;
+    padding: 6px;
+    background-color: pu-bg-panel;
+    border: 1px solid pu-line;
+    border-radius: 3px;
+}
+
+.PuRadarImage
+{
+    width: 100%;
+    height: 100%;
+    opacity: 0.95;
+}
+
+.PuRadarMapName
+{
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: pu-text-dim;
+}
+
+.PuRow
+{
+    width: 100%;
+    min-height: 48px;
+    padding: 0px 16px;
+    flow-children: right;
+    vertical-align: middle;
+    background-color: #ffffff05;
+    border-radius: 2px;
+    transition-property: background-color;
+    transition-duration: pu-t-fast;
+}
+.PuRow--alt { background-color: #ffffff08; }
+.PuRow:hover { background-color: #ffffff12; }
+
+.PuRowLabel
+{
+    width: fill-parent-flow( 1.0 );
+    vertical-align: center;
+    font-size: 20px;
+    color: pu-text-title;
+}
+
+.PuToggleButton,
+.PuStepBtn,
+.PuButton
+{
+    border: 1px solid pu-control-border;
+    border-radius: 3px;
+    background-color: pu-control-bg;
+    transition-property: border, background-color, brightness;
+    transition-duration: pu-t-fast;
+}
+
+.PuToggleButton
+{
+    min-width: 130px;
+    height: 32px;
+    horizontal-align: right;
+    vertical-align: center;
+}
+
+.PuStepBtn
+{
+    width: 32px;
+    height: 32px;
+    transition-duration: pu-t-quick;
+}
+.PuStepBtn Label
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 22px;
+    color: pu-white;
+}
+
+.PuButton
+{
+    min-width: 130px;
+    height: 36px;
+}
+
+.PuToggleButton:hover,
+.PuStepBtn:hover,
+.PuButton:hover
+{
+    border: 1px solid pu-cyan-hover-border;
+    background-color: pu-cyan-hover-bg;
+    brightness: 1.15;
+}
+.PuStepBtn:hover { brightness: 1.2; }
+
+.PuToggleButton:active
+{
+    sound: "UIPanorama.checkbox_toggle";
+    brightness: 0.85;
+}
+.PuStepBtn:active
+{
+    sound: "UIPanorama.submenu_select";
+    brightness: 0.85;
+}
+.PuButton:active
+{
+    sound: "UIPanorama.mainmenu_press_home";
+    brightness: 0.85;
+}
+
+.PuToggleLabel,
+.PuButtonLabel
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 18px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    color: pu-white;
+}
+
+.PuStepper
+{
+    min-width: 200px;
+    height: 32px;
+    horizontal-align: right;
+    vertical-align: center;
+    flow-children: right;
+}
+
+.PuStepValue
+{
+    min-width: 120px;
+    height: 32px;
+    margin: 0px 6px;
+    text-align: center;
+    font-size: 18px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    color: pu-cyan;
+    background-color: #ffffff06;
+    border-top: 1px solid #ffffff12;
+    border-bottom: 1px solid #ffffff12;
+}
+
+.PuFooter
+{
+    width: 100%;
+    padding-top: 16px;
+    flow-children: right;
+    border-top: 1px solid pu-line;
+}
+
+.PuFooterHint
+{
+    width: fill-parent-flow( 1.0 );
+    vertical-align: center;
+    font-size: 15px;
+    font-style: italic;
+    color: pu-text-dim;
+}
+
+
+/* ==========================================================================
+   7. BOTTOM MENUS
+   ========================================================================== */
+.PuToolbar,
+.PuTeleport,
+.PuTeleportTitles,
+.PuLineup
+{
+    z-index: 3;
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: pu-menu-bottom;
+    flow-children: down;
+    transition-property: opacity, transform;
+    transition-duration: pu-t-menu;
+    transition-timing-function: ease-out;
+}
+.PuTeleportTitles { z-index: 5; }
+
+.PuTeleport,
+.PuTeleportTitles,
+.PuLineup
+{
+    width: pu-menu-width;
+    opacity: 0;
+    transform: translateY( 16px );
+}
+.PuTeleport.Active,
+.PuTeleportTitles.Active,
+.PuLineup.Active
+{
+    opacity: 1;
+    transform: translateY( 0px );
+}
+
+.PuToolbar__Body,
+.PuTeleport__Body,
+.PuLineup__Body
+{
+    width: 100%;
+    background-color: pu-bg-panel;
+    world-blur: gaussian(2, 2, 2);
+}
+
+.PuTeleport__Body,
+.PuLineup__Body
+{
+    flow-children: down;
+    opacity-brush: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #ffffff00 ),
+        color-stop( 0.10, #ffffff00 ),
+        color-stop( 0.25, #ffffffff ),
+        color-stop( 0.75, #ffffffff ),
+        color-stop( 0.90, #ffffff00 ),
+        to( #ffffff00 )
+    );
+}
+
+.PuToolbar__Categories,
+.PuToolbar__Subcategories,
+.PuTeleport__Row
+{
+    width: 100%;
+    height: pu-row-height;
+    background-color: pu-bg-row;
+}
+
+.PuToolbar__Categories,
+.PuToolbar__Subcategories,
+.PuTeleport__Row,
+.PuLineup__Row
+{
+    transition-property: saturation, brightness;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuToolbar__Categories:not(.Focused),
+.PuToolbar__Subcategories:not(.Focused),
+.PuTeleport__Row:not(.Focused),
+.PuLineup__Row:not(.Focused)
+{
+    saturation: 0.0;
+    brightness: 0.55;
+}
+
+.PuToolbar__Row,
+.PuTeleport__RowInner
+{
+    width: fit-children;
+    height: 100%;
+    horizontal-align: center;
+    vertical-align: middle;
+    flow-children: right;
+}
+
+.PuToolbar__Divider,
+.PuTeleport__Divider,
+.PuLineup__Divider,
+.PuTeleportTitles__Divider
+{
+    width: 100%;
+    height: 1px;
+    margin-top: 1px;
+    margin-bottom: 1px;
+    background-color: pu-gold;
+}
+.PuTeleportTitles__Divider,
+.PuLineup__Divider--ghost { background-color: transparent; }
+
+.PuToolbar__Spacer,
+.PuTeleport__CarouselSpacer,
+.PuLineup__CarouselSpacer
+{
+    width: 1px;
+    height: pu-item-height;
+    background-color: pu-spacer;
+}
+.PuToolbar__Spacer { vertical-align: middle; }
+.PuTeleport__CarouselSpacer,
+.PuLineup__CarouselSpacer { vertical-align: center; }
+
+.PuTeleport__MarkerSpacer,
+.PuLineup__MarkerSpacer
+{
+    width: 1px;
+    height: pu-item-height;
+    vertical-align: center;
+    background-color: transparent;
+}
+
+.PuTeleport__Viewport,
+.PuLineup__CarouselViewport
+{
+    width: pu-carousel-width;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: none;
+    overflow: squish clip;
+    opacity-brush: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #ffffff00 ),
+        color-stop( 0.15, #ffffff00 ),
+        color-stop( 0.25, #ffffffff ),
+        color-stop( 0.75, #ffffffff ),
+        color-stop( 0.85, #ffffff00 ),
+        to( #ffffff00 )
+    );
+}
+
+.PuTeleport__Markers,
+.PuLineup__Markers
+{
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: right;
+}
+
+.PuTeleport__MarkerSlot,
+.PuTeleport__ModeButton,
+.PuLineup__MarkerSlot
+{
+    width: pu-item-width;
+    height: pu-item-height;
+    background-color: transparent;
+}
+.PuTeleport__MarkerSlot,
+.PuTeleport__ModeButton { margin: 4px 4px; }
+.PuLineup__MarkerSlot { margin: 2px 4px; }
+
+.PuTeleport__Track,
+.PuLineup__Carousel
+{
+    z-index: 2;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: right;
+    transition-property: transform;
+    transition-duration: pu-t-slide;
+    transition-timing-function: ease-out;
+}
+.PuTeleport__Track
+{
+    width: pu-carousel-width;
+    transform: translateX(0px);
+}
+.PuLineup__Carousel { width: fit-children; }
+
+.PuTeleport__Track.ShiftLeft,
+.PuLineup__Carousel.ShiftLeft  { transform: translateX(-100px); }
+.PuTeleport__Track.ShiftRight,
+.PuLineup__Carousel.ShiftRight { transform: translateX(100px); }
+.PuTeleport__Track.NoTransition,
+.PuLineup__Carousel.NoTransition { transition-duration: 0s; }
+
+.PuTeleport__CarouselLabel,
+.PuLineup__CarouselItem
+{
+    width: pu-item-width;
+    height: pu-item-height;
+    text-align: center;
+    vertical-align: center;
+    font-size: 18px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    letter-spacing: 1px;
+    color: pu-text;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuTeleport__CarouselLabel { margin: 4px 4px; }
+.PuLineup__CarouselItem { margin: 2px 4px; }
+
+.PuTeleport__CarouselLabel.Center,
+.PuLineup__CarouselItem.Center { color: pu-gold; }
+
+.PuTeleport__RowTitle,
+.PuLineup__LeftLabel,
+.PuLineup__DefaultLabel
+{
+    vertical-align: center;
+    font-size: 14px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: pu-gold;
+}
+.PuTeleport__RowTitle,
+.PuLineup__LeftLabel
+{
+    horizontal-align: left;
+    margin-left: 60px;
+}
+.PuLineup__DefaultLabel
+{
+    horizontal-align: right;
+    margin-right: 60px;
+}
+.PuLineup__LeftLabel,
+.PuLineup__DefaultLabel { opacity: 0.65; }
+
+
+/* ==========================================================================
+   7b. TOOLBAR
+   ========================================================================== */
+.PuToolbar
+{
+    width: fit-children;
+    min-width: 800px;
+    opacity: 1;
+    transform: translateY( 0px );
+}
+.PuToolbar.Hidden
+{
+    opacity: 0;
+    transform: translateY( 16px );
+}
+
+.PuToolbar__Body
+{
+    flow-children: right;
+    opacity-mask: url("s2r://panorama/images/masks/mvp_banner_fade-both-right-left_png.vtex");
+}
+
+.PuToolbar__Content
+{
+    width: fill-parent-flow( 1.0 );
+    flow-children: down;
+}
+
+.PuToolbar__Group
+{
+    height: 100%;
+    flow-children: right;
+    vertical-align: middle;
+}
+.PuToolbar__Group.Hidden { visibility: collapse; }
+
+.PuToolbar__Category,
+.PuToolbar__Button
+{
+    width: fit-children;
+    height: pu-item-height;
+    margin: 4px 4px;
+    padding: 0px 7px;
+    vertical-align: middle;
+    background-color: transparent;
+    transition-property: background-color, brightness;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuToolbar__Category { min-width: 45px; }
+.PuToolbar__Button   { min-width: 70px; }
+
+.PuToolbar__Category:hover,
+.PuToolbar__Button:hover { background-color: pu-hover-bg; }
+
+.PuToolbar__Category:active,
+.PuToolbar__Button:active { sound: "UIPanorama.submenu_select"; }
+
+.PuToolbar__Category--icon
+{
+    width: 40px;
+    min-width: 40px;
+    padding: 0px;
+}
+.PuToolbar__Button--dynamic { min-width: 40px; }
+.PuToolbar__Button--toggle
+{
+    min-width: 40px;
+    padding: 0px 6px;
+    flow-children: none;
+}
+.PuToolbar__GhostLabel { opacity: 0; }
+
+.PuToolbar__Button.Activated,
+.PuToolbar__Category.Activated
+{
+    animation-name: PuToolbarActivate;
+    animation-duration: pu-t-press;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+@keyframes 'PuToolbarActivate'
+{
+    0%   { transform: scale3d( 1.00, 1.00, 1.00 ); brightness: 2.6; background-color: pu-gold-70; }
+    40%  { transform: scale3d( 0.90, 0.90, 1.00 ); brightness: 1.8; }
+    100% { transform: scale3d( 1.00, 1.00, 1.00 ); brightness: 1.0; background-color: pu-gold-10; }
+}
+
+.PuToolbar__Label,
+.PuToolButtonLabel,
+.PuToolbar__HintLabel
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 18px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: pu-text;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuToolbar__Label     { font-size: 19px; }
+.PuToolbar__HintLabel { margin: 4px 8px; }
+
+.PuToolbar__Icon
+{
+    width: 18px;
+    height: 18px;
+    horizontal-align: center;
+    vertical-align: center;
+    wash-color: pu-text;
+}
+.PuToolbar__Category:hover .PuToolbar__Icon { wash-color: pu-white; }
+
+.PuToolbar__Category.Selected .PuToolbar__Label,
+.PuToolbar__Button.Selected .PuToolButtonLabel { color: pu-gold; }
+.PuToolbar__Category.Selected .PuToolbar__Icon { wash-color: pu-gold; }
+
+
+/* ==========================================================================
+   7c. TELEPORT MENU
+   ========================================================================== */
+.PuTeleport__Row { flow-children: none; }
+
+.PuTeleport__ModeButton
+{
+    vertical-align: middle;
+    transition-property: background-color;
+    transition-duration: pu-t-fast;
+}
+.PuTeleport__ModeButton.Selected .PuToolButtonLabel { color: pu-gold; }
+
+.PuTeleportTitles__Row
+{
+    width: 100%;
+    height: pu-row-height;
+    flow-children: none;
+    opacity: 0.65;
+}
+
+
+/* ==========================================================================
+   7d. WEAPON MENU
+   --------------------------------------------------------------------------
+   Layout: three columns
+     LEFT   (narrow) : Equipment, Grenades            -> 2 tiles per row
+     MIDDLE (wide)   : Pistols, SMGs + Heavy, Rifles
+     RIGHT  (narrow) : Knives                         -> 4 tiles per row
+   Left and right columns are exactly the same width (168px).
+
+   All widths are FIXED pixels on purpose (flow-based fill widths did not
+   resolve correctly inside the padded window and pushed columns out of frame).
+
+   Width budget (window 1040 - 2*20 padding = 1000 usable):
+     left 168 + gap 16 + middle 632 + gap 16 + right 168 = 1000
+   Left tile cell   = 78 + 2*2 margin = 82   (2 per row = 164)
+   Middle tile cell = 84 + 2*2 margin = 88   (rifles: 6 cells = 528)
+   Knife tile cell  = 40 + 2*1 margin = 42   (4 per row = 168)
+
+   Height budget (all three columns end within ~2px of each other, ~530px):
+     middle : 3 * (title 38 + 2 rows * 66  + gap 10)
+     left   : 2 * (title 38 + 3 rows * 74  + gap 10)
+     right  :      title 38 + 5 rows * 98
+   ========================================================================== */
+.PuWindow.PuWeaponWindow
+{
+    z-index: 10;
+    width: 1040px;
+    height: fit-children;
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 170px; /* clears the bottom toolbar */
+    padding: 12px 20px 10px 20px;
+    flow-children: down;
+    background-color: #000000cc;
+    background-img-opacity: 0.01;
+    //world-blur: gaussian(2);
+    opacity: 1;
+    transform: translateY( 0px );
+    transition-property: opacity, transform;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+
+    /* IMPORTANT: "clip", not "noclip".
+       With noclip the tiled background image (360px tiles) is painted in whole
+       tiles past the window edge, which showed up as a dotted layer sticking out
+       to the right (+40px) and below (+120px) the menu. Everything inside the
+       window that needs to overflow (labels, rotated knives) uses noclip itself,
+       and stays inside the window, so nothing is cut off. */
+    overflow: clip;
+}
+.PuWindow.PuWeaponWindow.Hidden
+{
+    visibility: collapse;
+    opacity: 0;
+    transform: translateY( 8px );
+    world-blur: none;
+}
+.PuWindow.PuWeaponWindow:not(.Hidden) { sound: "UIPanorama.tab_settings_tab"; }
+
+/* Header */
+.PuWindow.PuWeaponWindow .PuHeader
+{
+    width: 100%;
+    flow-children: down;
+}
+.PuWindow.PuWeaponWindow .PuTitle
+{
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+.PuWindow.PuWeaponWindow .PuDivider
+{
+    margin: 0px 0px 10px 0px;
+}
+
+/* ---- Three-column wrapper ---------------------------------------------- */
+.PuWeaponWrapper
+{
+    width: 100%;
+    height: fit-children;
+    flow-children: right;
+    overflow: noclip;
+}
+
+.PuWeaponCol
+{
+    height: fit-children;
+    flow-children: down;
+    overflow: noclip;
+}
+.PuWeaponCol--left  { width: 168px; margin-right: 16px; }
+.PuWeaponCol--mid   { width: 632px; }
+.PuWeaponCol--right { width: 168px; margin-left: 16px; }
+
+/* ---- Blocks (title + underline + rows) ---------------------------------- */
+.PuWeaponBlock
+{
+    width: 100%;
+    flow-children: down;
+    margin: 0px 0px 10px 0px;
+    overflow: noclip;
+}
+
+/* SMGS and HEAVY sit next to each other: 356 + 10 gap + 266 = 632 */
+.PuWeaponSplit
+{
+    width: 100%;
+    height: fit-children;
+    flow-children: right;
+    overflow: noclip;
+}
+.PuWeaponBlock--smgs  { width: 356px; margin-right: 10px; }
+.PuWeaponBlock--heavy { width: 266px; }
+
+.PuWeaponBlockTitle
+{
+    width: 100%;
+    margin-bottom: 12px;           /* space between the yellow line and the items */
+    padding-bottom: 4px;           /* space between the headline and its line */
+    border-bottom: 1px solid pu-gold-35;
+    font-size: 17px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    color: pu-gold;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+
+/* Content wrapper: shrinks to its widest row and centers itself under the title */
+.PuWeaponBlockContent
+{
+    width: fit-children;
+    flow-children: down;
+    horizontal-align: center;
+    overflow: noclip;
+}
+
+/* Rows fit their children so incomplete rows (e.g. 5 of 6 rifles) stay centered */
+.PuWeaponRow
+{
+    width: fit-children;
+    flow-children: right;
+    horizontal-align: center;
+    margin-bottom: 2px;
+    overflow: noclip;
+}
+
+/* ---- Tiles --------------------------------------------------------------- */
+.PuWeaponTile
+{
+    width: 78px;
+    height: 60px;
+    margin: 2px;
+    padding: 0;
+    flow-children: down;
+    horizontal-align: center;
+    background-color: transparent;
+    border: 0px solid transparent;
+    transition-property: brightness;
+    transition-duration: pu-t-quick;
+    overflow: noclip;
+}
+
+.PuWeaponTile:hover .PuWeaponIcon,
+.PuWeaponTile:hover .PuWeaponLabel
+{
+    brightness: 1.25;
+}
+
+.PuWeaponTile:active .PuWeaponIcon,
+.PuWeaponTile:active .PuWeaponLabel
+{
+    sound: "UIPanorama.submenu_select";
+    brightness: 0.85;
+}
+
+/* Middle column has more room, so its tiles are a little wider */
+.PuWeaponCol--mid .PuWeaponTile
+{
+    width: 84px;
+}
+
+/* Left column rows are a bit taller so Equipment + Grenades end level with the other columns */
+.PuWeaponCol--left .PuWeaponTile
+{
+    height: 68px;
+}
+
+/* Base Icon */
+.PuWeaponIcon
+{
+    height: 32px;
+    width: fit-children;
+    max-width: 56px;
+    horizontal-align: center;
+    vertical-align: center;
+    margin-top: 0px;
+    wash-color: #777777;
+    texture-sampling: trilinear;
+    transition-property: wash-color, brightness;
+    transition-duration: pu-t-quick;
+    overflow: noclip;
+}
+
+/* ---- Knives ---------------------------------------------------------------
+   Column is the same width as Equipment/Grenades: 4 tiles of 40px + 1px margins.
+   The icons are mirrored and rotated steeply (blade tip up-left, handle
+   down-right, 64 degrees from horizontal), so neighbouring blades run almost
+   parallel and can sit close together.
+
+   Icon size keeps the exact aspect ratio of the source viewBox (92 : 31.5 = 2.92)
+   -> 58.4 x 20, scaled UNIFORMLY (1.25 on both axes), so nothing is distorted.
+
+   Transform: scale3d(-1.25, 1.25, 1) mirrors the icon horizontally (tip now
+   points left), then rotate3d(..., 64deg) turns it clockwise so the tip ends
+   up pointing up-left. Panorama applies the list like CSS (rightmost first).
+   If the knives ever come out mirrored the wrong way, swap the order of the
+   two functions. */
+.PuWeaponTile--knife
+{
+    width: 40px;
+    height: 94px;
+    margin: 1px;
+}
+.PuWeaponTile--knife .PuWeaponIcon
+{
+    width: 58.4px;
+    height: 20px;
+    max-width: none;
+    transform: scale3d(-1.25, 1.25, 1) rotate3d(0, 0, 1, 64deg);
+    margin-top: 30px;  /* rotated blade is centred around y=40 of the 94px tile */
+}
+
+/* ---- Labels ---------------------------------------------------------------
+   Centered under the icon. The label box is intentionally wider than the tile
+   (so long names never wrap) and centered on the tile with horizontal-align.
+   hittest:false stops the oversized (invisible) label box from stealing
+   hover/clicks from neighbouring tiles.
+   Readability: larger font, lighter gold, and a dark outline/halo made of two
+   text-shadows so the text stays crisp on any background. */
+.PuWeaponLabel
+{
+    width: 160px;
+    horizontal-align: center;
+    text-align: center;
+    //hittest: false;
+    font-size: 13px;
+    font-family: Stratum2 Bold Monodigit, 'Arial Unicode MS';
+    text-transform: uppercase;
+    color: pu-gold-light;
+    text-shadow: 1px 1px 1px 2 #000000ff;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: pu-t-quick;
+    margin: 4px 0 0 0;
+    padding: 0;
+    line-height: 18px;
+}
+
+/* Rotated knife icon reaches below its layout box, so drop the label
+   below the blade (blade ends at ~y=78, label starts at ~y=80) */
+.PuWeaponTile--knife .PuWeaponLabel
+{
+    margin-top: 30px;
+}
+
+/* State: In Inventory, Active, or Hovered */
+.PuWeaponTile.Equipped .PuWeaponIcon,
+.PuWeaponTile.Active .PuWeaponIcon,
+.PuWeaponTile:hover .PuWeaponIcon
+{
+    wash-color: pu-gold;
+}
+
+.PuWeaponTile.Equipped .PuWeaponLabel,
+.PuWeaponTile.Active .PuWeaponLabel,
+.PuWeaponTile:hover .PuWeaponLabel
+{
+    opacity: 1;
+}
+
+/* Footer */
+.PuWindow.PuWeaponWindow .PuFooter
+{
+    width: 100%;
+    padding-top: 8px;
+    margin-top: 4px;
+    flow-children: right;
+    border-top: 1px solid pu-line;
+}
+.PuWindow.PuWeaponWindow .PuFooterHint
+{
+    font-size: 13px;
+}
+.PuWindow.PuWeaponWindow .PuButton
+{
+    min-width: 120px;
+    height: 30px;
+}
+
+
+/* ==========================================================================
+   7e. LINEUP MENUS
+   ========================================================================== */
+.PuLineup__TopInfo
+{
+    width: 100%;
+    horizontal-align: center;
+    margin-bottom: 8px;
+    text-align: center;
+    font-size: 20px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: pu-gold;
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+}
+
+.PuLineup__Stack
+{
+    width: 100%;
+    flow-children: none;
+}
+
+.PuLineup__Body { vertical-align: top; }
+
+.PuLineup__BgRow
+{
+    width: 100%;
+    height: 30px;
+    background-color: pu-bg-row;
+}
+
+.PuLineup__Content
+{
+    width: 100%;
+    vertical-align: top;
+    flow-children: down;
+}
+
+.PuLineup__Row
+{
+    width: 100%;
+    height: 30px;
+    flow-children: none;
+}
+
+.PuLineup__Row--cols
+{
+    width: 200px;
+    horizontal-align: center;
+    flow-children: right;
+}
+
+.PuLineup__ColLabel,
+.PuLineup__ColValue
+{
+    width: 50px;
+    height: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.PuLineup__ColLabel
+{
+    font-weight: bold;
+    color: #ffffff70;
+}
+.PuLineup__ColValue
+{
+    color: #ffffffdd;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+
+.PuLineup__ValueCarousel
+{
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: right;
+}
+
+.PuLineup__Arrow
+{
+    margin: 0px 16px;
+    vertical-align: center;
+    font-size: 20px;
+    color: pu-arrow;
+}
+.PuLineup__Arrow.Activated
+{
+    animation-name: PuLineupArrowActivate;
+    animation-duration: pu-t-press;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+@keyframes 'PuLineupArrowActivate'
+{
+    0%   { transform: scale3d( 1.00, 1.00, 1.00 ); brightness: 2.6; color: pu-gold; }
+    40%  { transform: scale3d( 0.90, 0.90, 1.00 ); brightness: 1.8; color: pu-gold; }
+    100% { transform: scale3d( 1.00, 1.00, 1.00 ); brightness: 1.0; color: pu-arrow; }
+}
+
+.PuLineup__Value
+{
+    min-width: 140px;
+    vertical-align: center;
+    text-align: center;
+    font-size: 22px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-gold;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+
+.PuLineup__InfoText
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 18px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: pu-text;
+}
+
+.PuLineup--tall .PuLineup__Row,
+.PuLineup--tall .PuLineup__BgRow { height: pu-row-height; }
+.PuLineup--tall .PuLineup__MarkerSlot,
+.PuLineup--tall .PuLineup__CarouselItem { margin: 4px 4px; }
+
+.PuLineup--compact { width: 480px; }
+.PuLineup--compact .PuLineup__LeftLabel
+{
+    margin-left: 36px;
+    font-size: 12px;
+}
+.PuLineup--compact .PuLineup__DefaultLabel
+{
+    margin-right: 36px;
+    font-size: 12px;
+}
+.PuLineup--compact .PuLineup__Arrow
+{
+    margin: 0px 6px;
+    font-size: 18px;
+}
+.PuLineup--compact .PuLineup__Value { min-width: 55px; }
+
+.PuLineup--result   { width: 270px; }
+.PuLineup--rethrow  { width: 340px; }
+
+.PuLineup--result .PuLineup__TopInfo,
+.PuLineup--rethrow .PuLineup__TopInfo
+{
+    margin-bottom: 3px;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.PuLineup--result .PuLineup__BgRow--row0,
+.PuLineup--rethrow .PuLineup__BgRow--row0,
+.PuLineup--result #pu_lr_row_0,
+.PuLineup--rethrow #pu_rh_row_0 { height: 36px; }
+
+.PuLineup--result .PuLineup__BgRow--row1,
+.PuLineup--result .PuLineup__BgRow--row2,
+.PuLineup--rethrow .PuLineup__BgRow--row1,
+.PuLineup--rethrow .PuLineup__BgRow--row2,
+.PuLineup--result #pu_lr_row_1,
+.PuLineup--result #pu_lr_row_2,
+.PuLineup--rethrow #pu_rh_row_1,
+.PuLineup--rethrow #pu_rh_row_2 { height: 16px; }
+
+.PuLineup--result #pu_lr_row_0 .PuLineup__Value,
+.PuLineup--rethrow #pu_rh_row_0 .PuLineup__Value
+{
+    min-width: 100px;
+    font-size: 20px;
+}
+.PuLineup--result #pu_lr_row_0 .PuLineup__Arrow,
+.PuLineup--rethrow #pu_rh_row_0 .PuLineup__Arrow { margin: 0px 12px; }
+
+.PuLineup--rethrow .PuLineup__Row--cols { width: 280px; }
+.PuLineup--rethrow .PuLineup__ColLabel,
+.PuLineup--rethrow .PuLineup__ColValue { width: 70px; }
+
+
+/* ==========================================================================
+   8. SHARED STATES
+   ========================================================================== */
+.PuToolbar__Category.Selected,
+.PuToolbar__Button.Selected,
+.PuTeleport__MarkerSlot.Center,
+.PuTeleport__ModeButton.Selected,
+.PuLineup__MarkerSlot.Center
+{
+    background-color: pu-gold-10;
+    box-shadow: inset 0px -2px 0px 0px pu-gold-60;
+}

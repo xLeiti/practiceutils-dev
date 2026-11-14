@@ -1,0 +1,1445 @@
+<root>
+    <styles>
+        <include src="s2r://panorama/styles/csgostyles.vcss" />
+        <include src="s2r://cfg/practiceutils/practiceutils.vcss" />
+    </styles>
+
+    <Panel class="PuRoot">
+
+        <!-- ============================ SETTINGS WINDOW ============================ -->
+        <Panel id="pu_settings" class="PuWindow Hidden">
+            <Panel class="PuHeader">
+                <Label class="PuTitle" text="PracticeUtils Settings" />
+                <Panel class="PuTabBar">
+                    <Button id="pu_cat_game" class="PuTab Selected">
+                        <Label class="PuTabLabel" text="Game" />
+                    </Button>
+                    <Button id="pu_cat_lineup" class="PuTab">
+                        <Label class="PuTabLabel" text="Lineup" />
+                    </Button>
+                    <Button id="pu_cat_lineups" class="PuTab">
+                        <Label class="PuTabLabel" text="Lineups" />
+                    </Button>
+                    <Button id="pu_cat_print" class="PuTab">
+                        <Label class="PuTabLabel" text="Chat &amp; Print" />
+                    </Button>
+                    <Button id="pu_cat_advanced" class="PuTab">
+                        <Label class="PuTabLabel" text="Advanced" />
+                    </Button>
+                    <Button id="pu_cat_audio" class="PuTab">
+                        <Label class="PuTabLabel" text="Audio" />
+                    </Button>
+                </Panel>
+                <Panel class="PuDivider" />
+            </Panel>
+
+            <Panel class="PuPages">
+                <Panel id="pu_page_visuals" class="PuPage Active">
+                    <Label class="PuPageLead" text="Game" />
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="X-Ray (see players through walls)" />
+                        <Button id="pu_toggle_xray" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:xray_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Position Balloons" />
+                        <Button id="pu_toggle_posballoons" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:posballoons_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
+                        <Button id="pu_toggle_posballoons_keepangle" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:posballoons_keepangle_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Spawn Squares" />
+                        <Button id="pu_toggle_spawnsquares" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:spawnsquares_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
+                        <Button id="pu_toggle_spawnsquares_keepangle" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:spawnsquares_keepangle_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="No-Blind (block flashbangs)" />
+                        <Button id="pu_toggle_noblind" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:noblind_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Godmode (instant heal after damage)" />
+                        <Button id="pu_toggle_godmode" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:godmode_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="AutoRegen (sv_regeneration_force_on)" />
+                        <Button id="pu_toggle_autoregen" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:autoregen_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+
+                <Panel id="pu_page_lineup" class="PuPage">
+                    <Label class="PuPageLead" text="Lineup scanner performance" />
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Max Simulated Projectiles" />
+                        <Panel class="PuStepper">
+                            <Button id="pu_dec_lineup_max_projectiles" class="PuStepBtn"><Label text="-" /></Button>
+                            <Label class="PuStepValue" text="{s:lineup_max_projectiles_value}" />
+                            <Button id="pu_inc_lineup_max_projectiles" class="PuStepBtn"><Label text="+" /></Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Scan Speed (host_timescale)" />
+                        <Panel class="PuStepper">
+                            <Button id="pu_dec_lineup_scan_speed" class="PuStepBtn"><Label text="-" /></Button>
+                            <Label class="PuStepValue" text="{s:lineup_scan_speed_value}" />
+                            <Button id="pu_inc_lineup_scan_speed" class="PuStepBtn"><Label text="+" /></Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Zone Padding (units)" />
+                        <Panel class="PuStepper">
+                            <Button id="pu_dec_lineup_zone_padding" class="PuStepBtn"><Label text="-" /></Button>
+                            <Label class="PuStepValue" text="{s:lineup_zone_padding_value}" />
+                            <Button id="pu_inc_lineup_zone_padding" class="PuStepBtn"><Label text="+" /></Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Autosave Lineups (save on grenade throw)" />
+                        <Button id="pu_toggle_autosave_lineups" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:autosave_lineups_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+
+                <Panel id="pu_page_lineups" class="PuPage">
+                    <Label class="PuPageLead" text="Lineups — Radar Overview" />
+                    <Panel class="PuRadarContainer">
+                        <Image id="pu_radar_image" class="PuRadarImage" src="{s:radar_url}" />
+                        <Label id="pu_radar_mapname" class="PuRadarMapName" text="{s:radar_mapname}" />
+                    </Panel>
+                </Panel>
+
+                <Panel id="pu_page_print" class="PuPage">
+                    <Label class="PuPageLead" text="Radio chat reporting" />
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Print Damage" />
+                        <Button id="pu_toggle_print_damage" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:print_damage_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Print Flash Exposure" />
+                        <Button id="pu_toggle_print_flash" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:print_flash_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Print Grenade Air-Time" />
+                        <Button id="pu_toggle_print_nade" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:print_nade_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Print Spotted" />
+                        <Button id="pu_toggle_print_spotted" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:print_spotted_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+                <Panel id="pu_page_misc" class="PuPage">
+                    <Label class="PuPageLead" text="Advanced / debugging" />
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Development Debug Mode" />
+                        <Button id="pu_toggle_debugmode" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:debugmode_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Debug Logs (console)" />
+                        <Button id="pu_toggle_debug_logs" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:debug_logs_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Floating Damage Text" />
+                        <Button id="pu_toggle_floating_damage_text" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:floating_damage_text_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+
+                <Panel id="pu_page_audio" class="PuPage">
+                    <Label class="PuPageLead" text="Audio" />
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Play UI Sounds" />
+                        <Button id="pu_toggle_play_sounds" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:play_sounds_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+            </Panel>
+
+            <Panel class="PuFooter">
+                <Label class="PuFooterHint" text="Settings apply immediately." />
+                <Button id="pu_settings_close" class="PuButton">
+                    <Label class="PuButtonLabel" text="[RELOAD] Close" />
+                </Button>
+            </Panel>
+        </Panel>
+
+<!-- ============================ WEAPON MENU ============================ -->
+        <Panel id="pu_weaponmenu" class="PuWindow PuWeaponWindow Hidden">
+            <Panel class="PuHeader">
+                <Label class="PuTitle" text="PracticeUtils Weapon Menu" />
+                <Panel class="PuDivider" />
+            </Panel>
+
+            <Panel class="PuWeaponWrapper">
+
+                <!-- LEFT COLUMN: equipment + grenades -->
+                <Panel class="PuWeaponCol PuWeaponCol--left">
+                    <Panel class="PuWeaponBlock">
+                        <Label class="PuWeaponBlockTitle" text="EQUIPMENT" />
+                        <Panel class="PuWeaponBlockContent">
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_item_kevlar" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/armor.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Kevlar" />
+                                </Button>
+                                <Button id="pu_wm_item_assaultsuit" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/armor_helmet.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Kevlar + Helmet" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_item_defuser" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/defuser.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Defuse Kit" />
+                                </Button>
+                                <Button id="pu_wm_weapon_healthshot" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/healthshot.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Healthshot" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_taser" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/taser.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Zeus" />
+                                </Button>
+                                <Button id="pu_wm_weapon_c4" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/c4.vsvg" />
+                                    <Label class="PuWeaponLabel" text="C4" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+
+                    <Panel class="PuWeaponBlock">
+                        <Label class="PuWeaponBlockTitle" text="GRENADES" />
+                        <Panel class="PuWeaponBlockContent">
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_smokegrenade" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/smokegrenade.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Smoke Grenade" />
+                                </Button>
+                                <Button id="pu_wm_weapon_flashbang" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/flashbang.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Flashbang" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_hegrenade" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/hegrenade.vsvg" />
+                                    <Label class="PuWeaponLabel" text="HE Grenade" />
+                                </Button>
+                                <Button id="pu_wm_weapon_molotov" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/molotov.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Molotov" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_incgrenade" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/incgrenade.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Incendiary" />
+                                </Button>
+                                <Button id="pu_wm_weapon_decoy" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/decoy.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Decoy Grenade" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+                <!-- MIDDLE COLUMN: pistols, smgs + heavy, rifles -->
+                <Panel class="PuWeaponCol PuWeaponCol--mid">
+                    <Panel class="PuWeaponBlock">
+                        <Label class="PuWeaponBlockTitle" text="PISTOLS" />
+                        <Panel class="PuWeaponBlockContent">
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_glock" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/glock.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Glock-18" />
+                                </Button>
+                                <Button id="pu_wm_weapon_usp_silencer" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/usp_silencer.vsvg" />
+                                    <Label class="PuWeaponLabel" text="USP-S" />
+                                </Button>
+                                <Button id="pu_wm_weapon_hkp2000" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/hkp2000.vsvg" />
+                                    <Label class="PuWeaponLabel" text="P2000" />
+                                </Button>
+                                <Button id="pu_wm_weapon_p250" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/p250.vsvg" />
+                                    <Label class="PuWeaponLabel" text="P250" />
+                                </Button>
+                                <Button id="pu_wm_weapon_fiveseven" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/fiveseven.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Five-SeveN" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_tec9" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/tec9.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Tec-9" />
+                                </Button>
+                                <Button id="pu_wm_weapon_cz75a" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/cz75a.vsvg" />
+                                    <Label class="PuWeaponLabel" text="CZ75-Auto" />
+                                </Button>
+                                <Button id="pu_wm_weapon_deagle" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/deagle.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Desert Eagle" />
+                                </Button>
+                                <Button id="pu_wm_weapon_revolver" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/revolver.vsvg" />
+                                    <Label class="PuWeaponLabel" text="R8 Revolver" />
+                                </Button>
+                                <Button id="pu_wm_weapon_elite" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/elite.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Dual Berettas" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+
+                    <Panel class="PuWeaponSplit">
+                        <Panel class="PuWeaponBlock PuWeaponBlock--smgs">
+                            <Label class="PuWeaponBlockTitle" text="SMGS" />
+                            <Panel class="PuWeaponBlockContent">
+                                <Panel class="PuWeaponRow">
+                                    <Button id="pu_wm_weapon_mac10" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/mac10.vsvg" />
+                                        <Label class="PuWeaponLabel" text="MAC-10" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_mp9" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/mp9.vsvg" />
+                                        <Label class="PuWeaponLabel" text="MP9" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_mp7" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/mp7.vsvg" />
+                                        <Label class="PuWeaponLabel" text="MP7" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_mp5sd" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/mp5sd.vsvg" />
+                                        <Label class="PuWeaponLabel" text="MP5-SD" />
+                                    </Button>
+                                </Panel>
+                                <Panel class="PuWeaponRow">
+                                    <Button id="pu_wm_weapon_ump45" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/ump45.vsvg" />
+                                        <Label class="PuWeaponLabel" text="UMP-45" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_p90" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/p90.vsvg" />
+                                        <Label class="PuWeaponLabel" text="P90" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_bizon" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/bizon.vsvg" />
+                                        <Label class="PuWeaponLabel" text="PP-Bizon" />
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+
+                        <Panel class="PuWeaponBlock PuWeaponBlock--heavy">
+                            <Label class="PuWeaponBlockTitle" text="HEAVY" />
+                            <Panel class="PuWeaponBlockContent">
+                                <Panel class="PuWeaponRow">
+                                    <Button id="pu_wm_weapon_nova" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/nova.vsvg" />
+                                        <Label class="PuWeaponLabel" text="Nova" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_xm1014" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/xm1014.vsvg" />
+                                        <Label class="PuWeaponLabel" text="XM1014" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_sawedoff" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/sawedoff.vsvg" />
+                                        <Label class="PuWeaponLabel" text="Sawed-Off" />
+                                    </Button>
+                                </Panel>
+                                <Panel class="PuWeaponRow">
+                                    <Button id="pu_wm_weapon_mag7" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/mag7.vsvg" />
+                                        <Label class="PuWeaponLabel" text="MAG-7" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_m249" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/m249.vsvg" />
+                                        <Label class="PuWeaponLabel" text="M249" />
+                                    </Button>
+                                    <Button id="pu_wm_weapon_negev" class="PuWeaponTile">
+                                        <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/negev.vsvg" />
+                                        <Label class="PuWeaponLabel" text="Negev" />
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+
+                    <Panel class="PuWeaponBlock">
+                        <Label class="PuWeaponBlockTitle" text="RIFLES" />
+                        <Panel class="PuWeaponBlockContent">
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_galilar" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/galilar.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Galil AR" />
+                                </Button>
+                                <Button id="pu_wm_weapon_famas" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/famas.vsvg" />
+                                    <Label class="PuWeaponLabel" text="FAMAS" />
+                                </Button>
+                                <Button id="pu_wm_weapon_ak47" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/ak47.vsvg" />
+                                    <Label class="PuWeaponLabel" text="AK-47" />
+                                </Button>
+                                <Button id="pu_wm_weapon_m4a1" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/m4a1.vsvg" />
+                                    <Label class="PuWeaponLabel" text="M4A4" />
+                                </Button>
+                                <Button id="pu_wm_weapon_m4a1_silencer" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/m4a1_silencer.vsvg" />
+                                    <Label class="PuWeaponLabel" text="M4A1-S" />
+                                </Button>
+                                <Button id="pu_wm_weapon_sg556" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/sg556.vsvg" />
+                                    <Label class="PuWeaponLabel" text="SG 553" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_aug" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/aug.vsvg" />
+                                    <Label class="PuWeaponLabel" text="AUG" />
+                                </Button>
+                                <Button id="pu_wm_weapon_ssg08" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/ssg08.vsvg" />
+                                    <Label class="PuWeaponLabel" text="SSG 08" />
+                                </Button>
+                                <Button id="pu_wm_weapon_awp" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/awp.vsvg" />
+                                    <Label class="PuWeaponLabel" text="AWP" />
+                                </Button>
+                                <Button id="pu_wm_weapon_g3sg1" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/g3sg1.vsvg" />
+                                    <Label class="PuWeaponLabel" text="G3SG1" />
+                                </Button>
+                                <Button id="pu_wm_weapon_scar20" class="PuWeaponTile">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/scar20.vsvg" />
+                                    <Label class="PuWeaponLabel" text="SCAR-20" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+                <!-- RIGHT COLUMN: knives -->
+                <Panel class="PuWeaponCol PuWeaponCol--right">
+                    <Panel class="PuWeaponBlock">
+                        <Label class="PuWeaponBlockTitle" text="KNIVES" />
+                        <Panel class="PuWeaponBlockContent">
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_bayonet" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/bayonet.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Bayonet" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_karambit" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_karambit.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Karambit" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_m9_bayonet" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_m9_bayonet.vsvg" />
+                                    <Label class="PuWeaponLabel" text="M9 Bayonet" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_butterfly" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_butterfly.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Butterfly" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_knife_falchion" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_falchion.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Falchion" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_flip" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_flip.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Flip" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_gut" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_gut.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Gut" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_tactical" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_tactical.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Huntsman" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_knife_push" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_push.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Shadow Daggers" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_survival_bowie" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_survival_bowie.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Bowie" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_ursus" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_ursus.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Ursus" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_gypsy_jackknife" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_gypsy_jackknife.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Navaja" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_knife_stiletto" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_stiletto.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Stiletto" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_widowmaker" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_widowmaker.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Talon" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_skeleton" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_skeleton.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Skeleton" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_cord" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_cord.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Paracord" />
+                                </Button>
+                            </Panel>
+                            <Panel class="PuWeaponRow">
+                                <Button id="pu_wm_weapon_knife_canis" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_canis.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Survival" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_outdoor" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_outdoor.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Nomad" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_css" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_css.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Classic" />
+                                </Button>
+                                <Button id="pu_wm_weapon_knife_kukri" class="PuWeaponTile PuWeaponTile--knife">
+                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/knife_kukri.vsvg" />
+                                    <Label class="PuWeaponLabel" text="Kukri" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+            </Panel>
+
+            <Panel class="PuFooter">
+        <Label class="PuFooterHint" text="Click an item to give it to yourself." />
+        <Button id="pu_wm_close" class="PuButton">
+            <Label class="PuButtonLabel" text="[RELOAD] Close" />
+        </Button>
+    </Panel>
+        </Panel>
+
+        <!-- ============================ TOOLBAR ============================ -->
+        <Panel id="pu_toolbar" class="PuToolbar Hidden">
+            <Panel class="PuToolbar__Body">
+                <Panel class="PuToolbar__Content">
+                    <Panel id="pu_row_categories" class="PuToolbar__Categories Focused">
+                        <Panel class="PuToolbar__Row">
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_pos" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="POS UTIL" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_bots" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="BOTS UTIL" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_misc" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="MISC" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_rethrow" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="RETHROW" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_execute" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="REPLAY" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_lineup" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="LINEUPFINDER" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_visuals" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="VISUALS" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_logging" class="PuToolbar__Category">
+                                <Label class="PuToolbar__Label" text="LOGGING" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_weaponmenu" class="PuToolbar__Category PuToolbar__Category--icon">
+                                <Image class="PuToolbar__Icon" src="s2r://panorama/images/icons/ui/shoppingcart.vsvg" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_settings" class="PuToolbar__Category PuToolbar__Category--icon">
+                                <Image class="PuToolbar__Icon" src="s2r://panorama/images/icons/ui/settings.vsvg" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                        </Panel>
+                    </Panel>
+
+                    <Panel class="PuToolbar__Divider" />
+
+                    <Panel id="pu_row_subcategories" class="PuToolbar__Subcategories">
+                        <Panel class="PuToolbar__Row">
+                            <Panel id="pu_group_pos" class="PuToolbar__Group">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_savepos" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Save Pos" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_loadpos" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Load Pos" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_clear_last" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Clear Last" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_clear_all" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Clear All" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_tp" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="TP" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_swap" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Swap" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_banish" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Banish" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_placebots" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Place Bots" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_kickbots" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Kick Bots" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_bots" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_attack" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Attack" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_attack2" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Attack2" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_duck" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Duck" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_bot_mimic_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Mimic · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Mimic · {s:bot_mimic_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_place" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Place" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_banish_b" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Banish" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_placebots_b" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Place Bots" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_kickbots_b" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Kick Bots" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_misc" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_noclip" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="NoClip · OFF" />
+                                    <Label class="PuToolButtonLabel" text="NoClip · {s:noclip_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_clear_nades" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Clear Nades" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_godmode_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="God · OFF" />
+                                    <Label class="PuToolButtonLabel" text="God · {s:godmode_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_autoregen_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Regen · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Regen · {s:autoregen_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_zoom" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Zoom · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Zoom · {s:zoom_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_rethrow" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_last" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Last" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_smoke" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Smoke" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_flash" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Flash" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_he" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="HE" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_molotov" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Molotov" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_decoy" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Decoy" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_rethrow_history" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="History" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_execute" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_record" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Overwrite P1" />
+                                    <Label class="PuToolButtonLabel" text="{s:exec_record_text}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_replay" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Replay" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_loop" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="STOP" />
+                                    <Label class="PuToolButtonLabel" text="{s:exec_loop_text}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_clear_last" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Clear Last" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_clear_all" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Clear All" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_mode" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="MODE: UTIL" />
+                                    <Label class="PuToolButtonLabel" text="{s:exec_mode_text}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_exec_countdown_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Countdown · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Countdown · {s:exec_countdown_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_lineup" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_lineup_target" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Target" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_lineup_scan" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Scan" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_lineup_menu" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Results" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_lineup_dump" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Dump" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_lineup_clear" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Clear" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_visuals" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_xray_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="X-Ray · OFF" />
+                                    <Label class="PuToolButtonLabel" text="X-Ray · {s:xray_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_spawnsquares_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Spawns · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Spawns · {s:spawnsquares_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_posballoons_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Pos · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Pos · {s:posballoons_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_noblind_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="NoBlind · OFF" />
+                                    <Label class="PuToolButtonLabel" text="NoBlind · {s:noblind_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_pip_preview_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade CAM · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Nade CAM · {s:pip_preview_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_grenade_trails_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade TRAILS · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Nade TRAILS · {s:grenade_trails_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_c4_dmg_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="C4 DMG · OFF" />
+                                    <Label class="PuToolButtonLabel" text="C4 DMG · {s:c4_dmg_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+
+                            <Panel id="pu_group_logging" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_print_damage_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Damage · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Damage · {s:print_damage_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_print_flash_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Flash · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Flash · {s:print_flash_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_print_nade_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Throw · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Throw · {s:print_nade_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_print_spotted_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Spotted · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Spotted · {s:print_spotted_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+                            <Panel id="pu_group_weaponmenu" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Label class="PuToolbar__HintLabel" text="Open weapon menu" />
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+                            <Panel id="pu_group_settings" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Label class="PuToolbar__HintLabel" text="Open advanced settings" />
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+                        </Panel>
+                    </Panel>
+
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ TELEPORT MENU ============================ -->
+        <Panel id="pu_teleport" class="PuTeleport">
+            <Panel class="PuTeleport__Body">
+                <Panel id="pu_tp_row_0" class="PuTeleport__Row Focused">
+                    <Panel class="PuTeleport__Viewport">
+                        <Panel class="PuTeleport__Markers">
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot Center" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                        </Panel>
+                        <Panel id="pu_tp_r0_track" class="PuTeleport__Track">
+                            <Label id="pu_tp_r0_lbl_0" class="PuTeleport__CarouselLabel" text="{s:tp_r0_0}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_1" class="PuTeleport__CarouselLabel" text="{s:tp_r0_1}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_2" class="PuTeleport__CarouselLabel" text="{s:tp_r0_2}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_3" class="PuTeleport__CarouselLabel Center" text="{s:tp_r0_3}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_4" class="PuTeleport__CarouselLabel" text="{s:tp_r0_4}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_5" class="PuTeleport__CarouselLabel" text="{s:tp_r0_5}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r0_lbl_6" class="PuTeleport__CarouselLabel" text="{s:tp_r0_6}" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+                <Panel class="PuTeleport__Divider" />
+
+                <Panel id="pu_tp_row_1" class="PuTeleport__Row">
+                    <Panel class="PuTeleport__RowInner">
+                        <Button id="pu_tp_mode_player" class="PuTeleport__ModeButton Selected">
+                            <Label class="PuToolButtonLabel" text="Player" />
+                        </Button>
+                        <Button id="pu_tp_mode_position" class="PuTeleport__ModeButton">
+                            <Label class="PuToolButtonLabel" text="Position" />
+                        </Button>
+                    </Panel>
+                </Panel>
+
+                <Panel class="PuTeleport__Divider" />
+
+                <Panel id="pu_tp_row_2" class="PuTeleport__Row">
+                    <Panel class="PuTeleport__Viewport">
+                        <Panel class="PuTeleport__Markers">
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot Center" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                            <Panel class="PuTeleport__MarkerSpacer" />
+                            <Panel class="PuTeleport__MarkerSlot" />
+                        </Panel>
+                        <Panel id="pu_tp_r2_track" class="PuTeleport__Track">
+                            <Label id="pu_tp_r2_lbl_0" class="PuTeleport__CarouselLabel" text="{s:tp_r2_0}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_1" class="PuTeleport__CarouselLabel" text="{s:tp_r2_1}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_2" class="PuTeleport__CarouselLabel" text="{s:tp_r2_2}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_3" class="PuTeleport__CarouselLabel Center" text="{s:tp_r2_3}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_4" class="PuTeleport__CarouselLabel" text="{s:tp_r2_4}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_5" class="PuTeleport__CarouselLabel" text="{s:tp_r2_5}" />
+                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Label id="pu_tp_r2_lbl_6" class="PuTeleport__CarouselLabel" text="{s:tp_r2_6}" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+            </Panel>
+        </Panel>
+
+        <Panel id="pu_teleport_titles" class="PuTeleportTitles">
+            <Panel class="PuTeleportTitles__Row">
+                <Label class="PuTeleport__RowTitle" text="SET PLAYER" />
+            </Panel>
+            <Panel class="PuTeleportTitles__Divider" />
+            <Panel class="PuTeleportTitles__Row">
+                <Label class="PuTeleport__RowTitle" text="SET MODE" />
+            </Panel>
+            <Panel class="PuTeleportTitles__Divider" />
+            <Panel class="PuTeleportTitles__Row">
+                <Label class="PuTeleport__RowTitle" text="SET TARGET" />
+            </Panel>
+        </Panel>
+
+        <!-- ============================ LINEUP: TARGET MENU ============================ -->
+        <Panel id="pu_lineup_target" class="PuLineup PuLineup--tall">
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel id="pu_lt_row_0" class="PuLineup__Row Focused">
+                        <Label class="PuLineup__LeftLabel" text="SET ZONE" />
+                        <Panel class="PuLineup__CarouselViewport">
+                            <Panel class="PuLineup__Markers">
+                                <Panel class="PuLineup__MarkerSlot" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot Center" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot" />
+                                <Panel class="PuLineup__MarkerSpacer" />
+                                <Panel class="PuLineup__MarkerSlot" />
+                            </Panel>
+                            <Panel id="pu_lt_zone_carousel" class="PuLineup__Carousel">
+                                <Label id="pu_lt_zone_lbl_0" class="PuLineup__CarouselItem" text="{s:lt_zone_0}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_1" class="PuLineup__CarouselItem" text="{s:lt_zone_1}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_2" class="PuLineup__CarouselItem" text="{s:lt_zone_2}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_3" class="PuLineup__CarouselItem Center" text="{s:lt_zone_3}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_4" class="PuLineup__CarouselItem" text="{s:lt_zone_4}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_5" class="PuLineup__CarouselItem" text="{s:lt_zone_5}" />
+                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Label id="pu_lt_zone_lbl_6" class="PuLineup__CarouselItem" text="{s:lt_zone_6}" />
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel id="pu_lt_row_1" class="PuLineup__Row">
+                        <Label class="PuLineup__LeftLabel" text="SET POINTS" />
+                        <Label class="PuLineup__InfoText" text="{s:lt_points}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <Panel id="pu_lineup_scan" class="PuLineup PuLineup--compact">
+            <Label id="pu_ls_topinfo" class="PuLineup__TopInfo" text="{s:ls_topinfo}" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel id="pu_ls_row_0" class="PuLineup__Row Focused">
+                        <Label class="PuLineup__LeftLabel" text="SET YAW RANGE" />
+                        <Panel class="PuLineup__ValueCarousel">
+                            <Label id="pu_ls_row_0_left" class="PuLineup__Arrow" text="◄" />
+                            <Label class="PuLineup__Value" text="{s:ls_yaw}" />
+                            <Label id="pu_ls_row_0_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                        <Label class="PuLineup__DefaultLabel" text="Default Yaw 5°" />
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel id="pu_ls_row_1" class="PuLineup__Row">
+                        <Label class="PuLineup__LeftLabel" text="SET PITCH RANGE" />
+                        <Panel class="PuLineup__ValueCarousel">
+                            <Label id="pu_ls_row_1_left" class="PuLineup__Arrow" text="◄" />
+                            <Label class="PuLineup__Value" text="{s:ls_pitch}" />
+                            <Label id="pu_ls_row_1_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                        <Label class="PuLineup__DefaultLabel" text="Default Pitch 5°" />
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel id="pu_ls_row_2" class="PuLineup__Row">
+                        <Label class="PuLineup__LeftLabel" text="SET STEP SIZE" />
+                        <Panel class="PuLineup__ValueCarousel">
+                            <Label id="pu_ls_row_2_left" class="PuLineup__Arrow" text="◄" />
+                            <Label class="PuLineup__Value" text="{s:ls_step}" />
+                            <Label id="pu_ls_row_2_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                        <Label class="PuLineup__DefaultLabel" text="Default Step 0.2 °" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ LINEUP: RESULT MENU ============================ -->
+        <Panel id="pu_lineup_result" class="PuLineup PuLineup--result">
+            <Label id="pu_lr_topinfo" class="PuLineup__TopInfo" text="{s:lr_topinfo}" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row0" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row1" />
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row2" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel id="pu_lr_row_0" class="PuLineup__Row Focused">
+                        <Panel class="PuLineup__ValueCarousel">
+                            <Label id="pu_lr_left" class="PuLineup__Arrow" text="◄" />
+                            <Label class="PuLineup__Value" text="{s:lr_index}" />
+                            <Label id="pu_lr_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel id="pu_lr_row_1" class="PuLineup__Row PuLineup__Row--cols">
+                        <Label class="PuLineup__ColLabel" text="TIME" />
+                        <Label class="PuLineup__ColLabel" text="ZONE" />
+                        <Label class="PuLineup__ColLabel" text="YAW" />
+                        <Label class="PuLineup__ColLabel" text="PITCH" />
+                    </Panel>
+                    <Panel id="pu_lr_row_2" class="PuLineup__Row PuLineup__Row--cols">
+                        <Label class="PuLineup__ColValue" text="{s:lr_time}" />
+                        <Label class="PuLineup__ColValue" text="{s:lr_zone}" />
+                        <Label class="PuLineup__ColValue" text="{s:lr_yaw}" />
+                        <Label class="PuLineup__ColValue" text="{s:lr_pitch}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ RETHROW: HISTORY MENU ============================ -->
+        <Panel id="pu_rethrow_history" class="PuLineup PuLineup--rethrow">
+            <Label id="pu_rh_topinfo" class="PuLineup__TopInfo" text="{s:rh_topinfo}" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row0" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row1" />
+                    <Panel class="PuLineup__BgRow PuLineup__BgRow--row2" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel id="pu_rh_row_0" class="PuLineup__Row Focused">
+                        <Panel class="PuLineup__ValueCarousel">
+                            <Label id="pu_rh_left" class="PuLineup__Arrow" text="◄" />
+                            <Label class="PuLineup__Value" text="{s:rh_index}" />
+                            <Label id="pu_rh_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel id="pu_rh_row_1" class="PuLineup__Row PuLineup__Row--cols">
+                        <Label class="PuLineup__ColLabel" text="TIME" />
+                        <Label class="PuLineup__ColLabel" text="GRENADE" />
+                        <Label class="PuLineup__ColLabel" text="YAW" />
+                        <Label class="PuLineup__ColLabel" text="PITCH" />
+                    </Panel>
+                    <Panel id="pu_rh_row_2" class="PuLineup__Row PuLineup__Row--cols">
+                        <Label class="PuLineup__ColValue" text="{s:rh_time}" />
+                        <Label class="PuLineup__ColValue" text="{s:rh_nade}" />
+                        <Label class="PuLineup__ColValue" text="{s:rh_yaw}" />
+                        <Label class="PuLineup__ColValue" text="{s:rh_pitch}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ HUD OVERLAYS ============================ -->
+        <Panel id="pu_scan_status" class="PuRecStatus PuScanStatus Hidden">
+            <Panel class="PuRecTitleRow">
+                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/search.vsvg" />
+                <Label class="PuRecTitle" text="SCAN" />
+            </Panel>
+            <Label class="PuRecTimer" text="{s:scan_progress}" />
+            <Panel class="PuScanTimeRow">
+                <Label class="PuScanTime" text="{s:scan_time}" />
+            </Panel>
+        </Panel>
+
+        <Label id="pu_countdown" class="PuCountdown" text="{s:countdown_text}" />
+
+        <Panel id="pu_watermark" class="PuWatermark">
+            <Label class="PuWatermarkTitle" text="PracticeUtils" />
+            <Label class="PuWatermarkSub" text="by Leiti" />
+        </Panel>
+        <Label id="pu_hint" class="PuOpenHint" text="{s:hint_text}" />
+
+        <Label id="pu_welcome" class="PuWelcomeText" text="PracticeUtils" />
+
+        <Panel id="pu_message_container" class="PuMessageContainer">
+            <Panel id="pu_msg_0" class="PuMessageRow">
+                <Label id="pu_msg_time_0" class="PuMessageTime Hidden" text="{s:msg_time_0}" />
+                <Panel id="pu_msg_icon_0" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_0" class="PuMessageText" text="{s:msg_p0_0}" />
+                <Label id="pu_msg_p1_0" class="PuMessageText" text="{s:msg_p1_0}" />
+                <Label id="pu_msg_p2_0" class="PuMessageText" text="{s:msg_p2_0}" />
+                <Label id="pu_msg_p3_0" class="PuMessageText" text="{s:msg_p3_0}" />
+                <Label id="pu_msg_p4_0" class="PuMessageText" text="{s:msg_p4_0}" />
+                <Panel id="pu_msg_p4_0_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_0" class="PuMessageText" text="{s:msg_p5_0}" />
+            </Panel>
+            <Panel id="pu_msg_1" class="PuMessageRow">
+                <Label id="pu_msg_time_1" class="PuMessageTime Hidden" text="{s:msg_time_1}" />
+                <Panel id="pu_msg_icon_1" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_1" class="PuMessageText" text="{s:msg_p0_1}" />
+                <Label id="pu_msg_p1_1" class="PuMessageText" text="{s:msg_p1_1}" />
+                <Label id="pu_msg_p2_1" class="PuMessageText" text="{s:msg_p2_1}" />
+                <Label id="pu_msg_p3_1" class="PuMessageText" text="{s:msg_p3_1}" />
+                <Label id="pu_msg_p4_1" class="PuMessageText" text="{s:msg_p4_1}" />
+                <Panel id="pu_msg_p4_1_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_1" class="PuMessageText" text="{s:msg_p5_1}" />
+            </Panel>
+            <Panel id="pu_msg_2" class="PuMessageRow">
+                <Label id="pu_msg_time_2" class="PuMessageTime Hidden" text="{s:msg_time_2}" />
+                <Panel id="pu_msg_icon_2" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_2" class="PuMessageText" text="{s:msg_p0_2}" />
+                <Label id="pu_msg_p1_2" class="PuMessageText" text="{s:msg_p1_2}" />
+                <Label id="pu_msg_p2_2" class="PuMessageText" text="{s:msg_p2_2}" />
+                <Label id="pu_msg_p3_2" class="PuMessageText" text="{s:msg_p3_2}" />
+                <Label id="pu_msg_p4_2" class="PuMessageText" text="{s:msg_p4_2}" />
+                <Panel id="pu_msg_p4_2_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_2" class="PuMessageText" text="{s:msg_p5_2}" />
+            </Panel>
+            <Panel id="pu_msg_3" class="PuMessageRow">
+                <Label id="pu_msg_time_3" class="PuMessageTime Hidden" text="{s:msg_time_3}" />
+                <Panel id="pu_msg_icon_3" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_3" class="PuMessageText" text="{s:msg_p0_3}" />
+                <Label id="pu_msg_p1_3" class="PuMessageText" text="{s:msg_p1_3}" />
+                <Label id="pu_msg_p2_3" class="PuMessageText" text="{s:msg_p2_3}" />
+                <Label id="pu_msg_p3_3" class="PuMessageText" text="{s:msg_p3_3}" />
+                <Label id="pu_msg_p4_3" class="PuMessageText" text="{s:msg_p4_3}" />
+                <Panel id="pu_msg_p4_3_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_3" class="PuMessageText" text="{s:msg_p5_3}" />
+            </Panel>
+            <Panel id="pu_msg_4" class="PuMessageRow">
+                <Label id="pu_msg_time_4" class="PuMessageTime Hidden" text="{s:msg_time_4}" />
+                <Panel id="pu_msg_icon_4" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_4" class="PuMessageText" text="{s:msg_p0_4}" />
+                <Label id="pu_msg_p1_4" class="PuMessageText" text="{s:msg_p1_4}" />
+                <Label id="pu_msg_p2_4" class="PuMessageText" text="{s:msg_p2_4}" />
+                <Label id="pu_msg_p3_4" class="PuMessageText" text="{s:msg_p3_4}" />
+                <Label id="pu_msg_p4_4" class="PuMessageText" text="{s:msg_p4_4}" />
+                <Panel id="pu_msg_p4_4_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_4" class="PuMessageText" text="{s:msg_p5_4}" />
+            </Panel>
+            <Panel id="pu_msg_5" class="PuMessageRow">
+                <Label id="pu_msg_time_5" class="PuMessageTime Hidden" text="{s:msg_time_5}" />
+                <Panel id="pu_msg_icon_5" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_5" class="PuMessageText" text="{s:msg_p0_5}" />
+                <Label id="pu_msg_p1_5" class="PuMessageText" text="{s:msg_p1_5}" />
+                <Label id="pu_msg_p2_5" class="PuMessageText" text="{s:msg_p2_5}" />
+                <Label id="pu_msg_p3_5" class="PuMessageText" text="{s:msg_p3_5}" />
+                <Label id="pu_msg_p4_5" class="PuMessageText" text="{s:msg_p4_5}" />
+                <Panel id="pu_msg_p4_5_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_5" class="PuMessageText" text="{s:msg_p5_5}" />
+            </Panel>
+            <Panel id="pu_msg_6" class="PuMessageRow">
+                <Label id="pu_msg_time_6" class="PuMessageTime Hidden" text="{s:msg_time_6}" />
+                <Panel id="pu_msg_icon_6" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_6" class="PuMessageText" text="{s:msg_p0_6}" />
+                <Label id="pu_msg_p1_6" class="PuMessageText" text="{s:msg_p1_6}" />
+                <Label id="pu_msg_p2_6" class="PuMessageText" text="{s:msg_p2_6}" />
+                <Label id="pu_msg_p3_6" class="PuMessageText" text="{s:msg_p3_6}" />
+                <Label id="pu_msg_p4_6" class="PuMessageText" text="{s:msg_p4_6}" />
+                <Panel id="pu_msg_p4_6_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_6" class="PuMessageText" text="{s:msg_p5_6}" />
+            </Panel>
+            <Panel id="pu_msg_7" class="PuMessageRow">
+                <Label id="pu_msg_time_7" class="PuMessageTime Hidden" text="{s:msg_time_7}" />
+                <Panel id="pu_msg_icon_7" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_7" class="PuMessageText" text="{s:msg_p0_7}" />
+                <Label id="pu_msg_p1_7" class="PuMessageText" text="{s:msg_p1_7}" />
+                <Label id="pu_msg_p2_7" class="PuMessageText" text="{s:msg_p2_7}" />
+                <Label id="pu_msg_p3_7" class="PuMessageText" text="{s:msg_p3_7}" />
+                <Label id="pu_msg_p4_7" class="PuMessageText" text="{s:msg_p4_7}" />
+                <Panel id="pu_msg_p4_7_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_7" class="PuMessageText" text="{s:msg_p5_7}" />
+            </Panel>
+            <Panel id="pu_msg_8" class="PuMessageRow">
+                <Label id="pu_msg_time_8" class="PuMessageTime Hidden" text="{s:msg_time_8}" />
+                <Panel id="pu_msg_icon_8" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_8" class="PuMessageText" text="{s:msg_p0_8}" />
+                <Label id="pu_msg_p1_8" class="PuMessageText" text="{s:msg_p1_8}" />
+                <Label id="pu_msg_p2_8" class="PuMessageText" text="{s:msg_p2_8}" />
+                <Label id="pu_msg_p3_8" class="PuMessageText" text="{s:msg_p3_8}" />
+                <Label id="pu_msg_p4_8" class="PuMessageText" text="{s:msg_p4_8}" />
+                <Panel id="pu_msg_p4_8_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_8" class="PuMessageText" text="{s:msg_p5_8}" />
+            </Panel>
+            <Panel id="pu_msg_9" class="PuMessageRow">
+                <Label id="pu_msg_time_9" class="PuMessageTime Hidden" text="{s:msg_time_9}" />
+                <Panel id="pu_msg_icon_9" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_9" class="PuMessageText" text="{s:msg_p0_9}" />
+                <Label id="pu_msg_p1_9" class="PuMessageText" text="{s:msg_p1_9}" />
+                <Label id="pu_msg_p2_9" class="PuMessageText" text="{s:msg_p2_9}" />
+                <Label id="pu_msg_p3_9" class="PuMessageText" text="{s:msg_p3_9}" />
+                <Label id="pu_msg_p4_9" class="PuMessageText" text="{s:msg_p4_9}" />
+                <Panel id="pu_msg_p4_9_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_9" class="PuMessageText" text="{s:msg_p5_9}" />
+            </Panel>
+            <Panel id="pu_msg_10" class="PuMessageRow">
+                <Label id="pu_msg_time_10" class="PuMessageTime Hidden" text="{s:msg_time_10}" />
+                <Panel id="pu_msg_icon_10" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_10" class="PuMessageText" text="{s:msg_p0_10}" />
+                <Label id="pu_msg_p1_10" class="PuMessageText" text="{s:msg_p1_10}" />
+                <Label id="pu_msg_p2_10" class="PuMessageText" text="{s:msg_p2_10}" />
+                <Label id="pu_msg_p3_10" class="PuMessageText" text="{s:msg_p3_10}" />
+                <Label id="pu_msg_p4_10" class="PuMessageText" text="{s:msg_p4_10}" />
+                <Panel id="pu_msg_p4_10_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_10" class="PuMessageText" text="{s:msg_p5_10}" />
+            </Panel>
+            <Panel id="pu_msg_11" class="PuMessageRow">
+                <Label id="pu_msg_time_11" class="PuMessageTime Hidden" text="{s:msg_time_11}" />
+                <Panel id="pu_msg_icon_11" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_11" class="PuMessageText" text="{s:msg_p0_11}" />
+                <Label id="pu_msg_p1_11" class="PuMessageText" text="{s:msg_p1_11}" />
+                <Label id="pu_msg_p2_11" class="PuMessageText" text="{s:msg_p2_11}" />
+                <Label id="pu_msg_p3_11" class="PuMessageText" text="{s:msg_p3_11}" />
+                <Label id="pu_msg_p4_11" class="PuMessageText" text="{s:msg_p4_11}" />
+                <Panel id="pu_msg_p4_11_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_11" class="PuMessageText" text="{s:msg_p5_11}" />
+            </Panel>
+            <Panel id="pu_msg_12" class="PuMessageRow">
+                <Label id="pu_msg_time_12" class="PuMessageTime Hidden" text="{s:msg_time_12}" />
+                <Panel id="pu_msg_icon_12" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_12" class="PuMessageText" text="{s:msg_p0_12}" />
+                <Label id="pu_msg_p1_12" class="PuMessageText" text="{s:msg_p1_12}" />
+                <Label id="pu_msg_p2_12" class="PuMessageText" text="{s:msg_p2_12}" />
+                <Label id="pu_msg_p3_12" class="PuMessageText" text="{s:msg_p3_12}" />
+                <Label id="pu_msg_p4_12" class="PuMessageText" text="{s:msg_p4_12}" />
+                <Panel id="pu_msg_p4_12_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_12" class="PuMessageText" text="{s:msg_p5_12}" />
+            </Panel>
+            <Panel id="pu_msg_13" class="PuMessageRow">
+                <Label id="pu_msg_time_13" class="PuMessageTime Hidden" text="{s:msg_time_13}" />
+                <Panel id="pu_msg_icon_13" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_13" class="PuMessageText" text="{s:msg_p0_13}" />
+                <Label id="pu_msg_p1_13" class="PuMessageText" text="{s:msg_p1_13}" />
+                <Label id="pu_msg_p2_13" class="PuMessageText" text="{s:msg_p2_13}" />
+                <Label id="pu_msg_p3_13" class="PuMessageText" text="{s:msg_p3_13}" />
+                <Label id="pu_msg_p4_13" class="PuMessageText" text="{s:msg_p4_13}" />
+                <Panel id="pu_msg_p4_13_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_13" class="PuMessageText" text="{s:msg_p5_13}" />
+            </Panel>
+            <Panel id="pu_msg_14" class="PuMessageRow">
+                <Label id="pu_msg_time_14" class="PuMessageTime Hidden" text="{s:msg_time_14}" />
+                <Panel id="pu_msg_icon_14" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_14" class="PuMessageText" text="{s:msg_p0_14}" />
+                <Label id="pu_msg_p1_14" class="PuMessageText" text="{s:msg_p1_14}" />
+                <Label id="pu_msg_p2_14" class="PuMessageText" text="{s:msg_p2_14}" />
+                <Label id="pu_msg_p3_14" class="PuMessageText" text="{s:msg_p3_14}" />
+                <Label id="pu_msg_p4_14" class="PuMessageText" text="{s:msg_p4_14}" />
+                <Panel id="pu_msg_p4_14_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_14" class="PuMessageText" text="{s:msg_p5_14}" />
+            </Panel>
+            <Panel id="pu_msg_15" class="PuMessageRow">
+                <Label id="pu_msg_time_15" class="PuMessageTime Hidden" text="{s:msg_time_15}" />
+                <Panel id="pu_msg_icon_15" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_15" class="PuMessageText" text="{s:msg_p0_15}" />
+                <Label id="pu_msg_p1_15" class="PuMessageText" text="{s:msg_p1_15}" />
+                <Label id="pu_msg_p2_15" class="PuMessageText" text="{s:msg_p2_15}" />
+                <Label id="pu_msg_p3_15" class="PuMessageText" text="{s:msg_p3_15}" />
+                <Label id="pu_msg_p4_15" class="PuMessageText" text="{s:msg_p4_15}" />
+                <Panel id="pu_msg_p4_15_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_15" class="PuMessageText" text="{s:msg_p5_15}" />
+            </Panel>
+            <Panel id="pu_msg_16" class="PuMessageRow">
+                <Label id="pu_msg_time_16" class="PuMessageTime Hidden" text="{s:msg_time_16}" />
+                <Panel id="pu_msg_icon_16" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_16" class="PuMessageText" text="{s:msg_p0_16}" />
+                <Label id="pu_msg_p1_16" class="PuMessageText" text="{s:msg_p1_16}" />
+                <Label id="pu_msg_p2_16" class="PuMessageText" text="{s:msg_p2_16}" />
+                <Label id="pu_msg_p3_16" class="PuMessageText" text="{s:msg_p3_16}" />
+                <Label id="pu_msg_p4_16" class="PuMessageText" text="{s:msg_p4_16}" />
+                <Panel id="pu_msg_p4_16_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_16" class="PuMessageText" text="{s:msg_p5_16}" />
+            </Panel>
+            <Panel id="pu_msg_17" class="PuMessageRow">
+                <Label id="pu_msg_time_17" class="PuMessageTime Hidden" text="{s:msg_time_17}" />
+                <Panel id="pu_msg_icon_17" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_17" class="PuMessageText" text="{s:msg_p0_17}" />
+                <Label id="pu_msg_p1_17" class="PuMessageText" text="{s:msg_p1_17}" />
+                <Label id="pu_msg_p2_17" class="PuMessageText" text="{s:msg_p2_17}" />
+                <Label id="pu_msg_p3_17" class="PuMessageText" text="{s:msg_p3_17}" />
+                <Label id="pu_msg_p4_17" class="PuMessageText" text="{s:msg_p4_17}" />
+                <Panel id="pu_msg_p4_17_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_17" class="PuMessageText" text="{s:msg_p5_17}" />
+            </Panel>
+            <Panel id="pu_msg_18" class="PuMessageRow">
+                <Label id="pu_msg_time_18" class="PuMessageTime Hidden" text="{s:msg_time_18}" />
+                <Panel id="pu_msg_icon_18" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_18" class="PuMessageText" text="{s:msg_p0_18}" />
+                <Label id="pu_msg_p1_18" class="PuMessageText" text="{s:msg_p1_18}" />
+                <Label id="pu_msg_p2_18" class="PuMessageText" text="{s:msg_p2_18}" />
+                <Label id="pu_msg_p3_18" class="PuMessageText" text="{s:msg_p3_18}" />
+                <Label id="pu_msg_p4_18" class="PuMessageText" text="{s:msg_p4_18}" />
+                <Panel id="pu_msg_p4_18_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_18" class="PuMessageText" text="{s:msg_p5_18}" />
+            </Panel>
+            <Panel id="pu_msg_19" class="PuMessageRow">
+                <Label id="pu_msg_time_19" class="PuMessageTime Hidden" text="{s:msg_time_19}" />
+                <Panel id="pu_msg_icon_19" class="PuMessageIcon" />
+                <Label id="pu_msg_p0_19" class="PuMessageText" text="{s:msg_p0_19}" />
+                <Label id="pu_msg_p1_19" class="PuMessageText" text="{s:msg_p1_19}" />
+                <Label id="pu_msg_p2_19" class="PuMessageText" text="{s:msg_p2_19}" />
+                <Label id="pu_msg_p3_19" class="PuMessageText" text="{s:msg_p3_19}" />
+                <Label id="pu_msg_p4_19" class="PuMessageText" text="{s:msg_p4_19}" />
+                <Panel id="pu_msg_p4_19_img" class="PuMessageInlineIcon" />
+                <Label id="pu_msg_p5_19" class="PuMessageText" text="{s:msg_p5_19}" />
+            </Panel>
+        </Panel>
+
+        <Panel id="pu_rec_status" class="PuRecStatus Hidden">
+            <Panel class="PuRecTitleRow">
+                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/camera.vsvg" />
+                <Label class="PuRecTitle" text="REC" />
+            </Panel>
+            <Label id="pu_rec_timer" class="PuRecTimer" text="{s:rec_timer}" />
+        </Panel>
+
+        <Panel id="pu_replay_status" class="PuRecStatus PuReplayStatus Hidden">
+            <Panel class="PuRecTitleRow">
+                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/play.vsvg" />
+                <Label class="PuRecTitle" text="REPLAY" />
+            </Panel>
+            <Label id="pu_replay_timer" class="PuRecTimer" text="{s:replay_timer}" />
+        </Panel>
+
+        <Panel id="pu_loop_status" class="PuRecStatus PuLoopStatus Hidden">
+            <Panel class="PuRecTitleRow">
+                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/replay.vsvg" />
+                <Label class="PuRecTitle" text="LOOP" />
+            </Panel>
+            <Label id="pu_loop_timer" class="PuRecTimer" text="{s:loop_timer}" />
+        </Panel>
+
+    </Panel>
+</root>
