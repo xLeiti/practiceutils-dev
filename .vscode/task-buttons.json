@@ -1,0 +1,10 @@
+{
+  "buttons": [
+    {
+      "name": "Compile",
+      "task": "Compile PracticeUtils",
+      "icon": "🔨",
+      "tooltip": "Compile PracticeUtils"
+    }
+  ]
+}

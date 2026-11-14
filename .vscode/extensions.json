@@ -2,5 +2,6 @@
   "recommendations": [
     "local-cs2-tools.cs2-panorama-css-validator",
     "mario-morales-ortega.cs2-cfg-syntax",
+    "condor304.task-buttons",
   ]
 }

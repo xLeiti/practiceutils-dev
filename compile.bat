@@ -14,4 +14,4 @@ if exist "sounds" (
     )
 )
 
-pause
+exit
