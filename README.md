@@ -2,7 +2,7 @@
 
 This project contains the development environment and compilation pipeline for PracticeUtils.
 
-All development happens inside Visual Studio Code - no need for Hammer. We use TypeScript and compile it to JavaScript, then compile that to ValveJavaScript using the `resourcecompiler.exe` provided by Valve. 
+All development happens inside Visual Studio Code - no need for Hammer. We develop in TypeScript, compile that to JavaScript, then compile that to ValveJavaScript using the `resourcecompiler.exe` provided by Valve. 
 
 ## Installation
 
