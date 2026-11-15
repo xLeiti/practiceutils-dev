@@ -2,19 +2,19 @@
 
 This project contains the development environment and compilation pipeline for PracticeUtils.
 
-All development happens inside Visual Studio Code, no need for Hammer. We use TypeScript and compile it to JavaScript, then compile that to ValveJavaScript using the `resourcecompiler.exe` provided by Valve. 
+All development happens inside Visual Studio Code - no need for Hammer. We use TypeScript and compile it to JavaScript, then compile that to ValveJavaScript using the `resourcecompiler.exe` provided by Valve. 
 
 ## Installation
 
-1. Place the `practiceutils` folder inside `Counter-Strike Global Offensive\content\csgo\cfg` (or clone it there with Git). 
+1. Place the `practiceutils` folder inside `Counter-Strike Global Offensive\content\csgo\cfg`. 
    *(You can find this directory by opening the CS2 properties in Steam).*
 
    <img width="836" height="597" alt="Screenshot 2026-11-15 195652" src="https://github.com/user-attachments/assets/7cfa5381-5cc1-4bf8-b85c-d80ca797b61e" />
 2. Open the entire `practiceutils` folder in Visual Studio Code.
 3. Install the recommended VS Code extensions:
    - `local-cs2-tools.cs2-panorama-css-validator`  -  Adds completion suggestions and valdation to cs2's custom panorama css properties.
-   - `mario-morales-ortega.cs2-cfg-syntax`  -  Adds syntax highlighting for cs2's `.cfg`-files.
-   - `condor304.task-buttons`  -  Adds an dedicated **Compile** button.
+   - `mario-morales-ortega.cs2-cfg-syntax`  -  Adds syntax highlighting to cs2's `.cfg`-files.
+   - `condor304.task-buttons`  -  Adds an dedicated **Compile** button to run the build-task.
 
 ## Compilation
 
