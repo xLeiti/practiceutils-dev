@@ -2,7 +2,7 @@
   "buttons": [
     {
       "name": "Compile",
-      "task": "Compile PracticeUtils",
+      "task": "Build and Run",
       "icon": "🔨",
       "tooltip": "Compile PracticeUtils"
     }

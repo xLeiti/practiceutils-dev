@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "sourceMap": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "practiceutils.ts",
+    "../../../csgo_addons/cs_script_demo/maps/scripts/point_script.d.ts"
+  ]
+}
