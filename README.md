@@ -47,5 +47,5 @@ Voicelines in PracticeUtils were generated with https://voice-generator.com/.
 
 Useful documentation can be found at https://www.source2.wiki/Basics/installS2Sdk?game=cs2 and https://developer.valvesoftware.com/wiki/Main_Page.
 
-Beginner tutorials for cs_script: https://www.youtube.com/watch?v=Bcs8LbydWUE&list=PL6l5sUxEiOGnxkVledCwAjZc8hAJZd7m8.
+Beginner tutorials for cs_script: https://www.youtube.com/watch?v=EvY--qdS69o&list=PL6l5sUxEiOGnxkVledCwAjZc8hAJZd7m8&index=14
 
