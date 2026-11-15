@@ -29,7 +29,7 @@ The compilation pipeline is:
 | `practiceutils.ts` | `practiceutils.js` | `practiceutils.vjs_c` |
 | `practiceutils.xml` | — | `practiceutils.vxml_c` |
 | `practiceutils.css` | — | `practiceutils.vcss_c` |
-| `<sound>.mp3` | — | `<sound>.vsnd_x` |
+| `<sound>.mp3` | — | `<sound>.vsnd_c` |
 
 The `resourcecompiler.exe` automatically mirrows the compiled files from the `content` directory into the `game` directory:
 
@@ -38,3 +38,14 @@ The `resourcecompiler.exe` automatically mirrows the compiled files from the `co
 ## Important Note
 
 After every recompile, you have to relaunch the game for the changes to take effect. Valve caches the script files when they are initially loaded.
+
+## Useful Tools and Links
+
+Inspect game files and find models to use with https://github.com/ValveResourceFormat/ValveResourceFormat.
+
+Voicelines in PracticeUtils were generated with https://voice-generator.com/.
+
+Useful documentation can be found at https://www.source2.wiki/Basics/installS2Sdk?game=cs2 and https://developer.valvesoftware.com/wiki/Main_Page.
+
+Beginner tutorial for cs_script: https://www.youtube.com/watch?v=Bcs8LbydWUE&list=PL6l5sUxEiOGnxkVledCwAjZc8hAJZd7m8.
+
