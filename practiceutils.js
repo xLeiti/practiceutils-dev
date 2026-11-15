@@ -397,7 +397,7 @@ function NormalizeTeam(/** @type {number} */ team, /** @type {number} */ fallbac
 function TeamLabel(/** @type {number} */ team, /** @type {string} */ other = "-") { return team === 2 ? "T" : (team === 3 ? "CT" : other); }
 function BotAddCommand(/** @type {number} */ team) { return team === 2 ? "bot_add_t" : (team === 3 ? "bot_add_ct" : "bot_add"); }
 function VecCopy(/** @type {{ x: number, y: number, z: number }} */ v) { return { x: v.x, y: v.y, z: v.z }; }
-function SplitArgs(/** @type {string */ argStr)    { return (argStr ?? "").toString().trim().split(/\s+/).filter(Boolean); }
+function SplitArgs(/** @type {string} */ argStr)    { return (argStr ?? "").toString().trim().split(/\s+/).filter(Boolean); }
 function WrapIndex(/** @type {number} */ i, /** @type {number} */ n)      { return ((i % n) + n) % n; }
 // Console snippet that puts a player at `pos` looking along `ang`, ready to paste into the console.
 function SetPosCommand(/** @type {{ x: number, y: number, z: number }} */ pos, /** @type {{ pitch: number, yaw: number, roll: number }} */ ang) {
@@ -421,7 +421,6 @@ function AppendIfMoved(/** @type {{ x: number, y: number, z: number }[]} */ path
 }
 
 function GetPawnSlot(/** @type {CSPlayerPawn} */ pawn) {
-    if (!IsValidEnt(pawn)) return -1;
     const pc = pawn.GetPlayerController();
     if (!IsValidEnt(pc)) return -1;
     return pc.GetPlayerSlot();
@@ -433,7 +432,6 @@ function CloseBuyMenu(/** @type {number} */ slot) {
 }
 
 function CloseBuyMenuForPawn(/** @type {CSPlayerPawn} */ pawn) {
-    if (!IsValidEnt(pawn)) return;
     CloseBuyMenu(GetPawnSlot(pawn));
 }
 
@@ -488,7 +486,6 @@ function runSchedulerTick() {
 }
 
 function updatePlayerStateHistory(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
     playerStateHistory.push({
         eyePos: pawn.GetEyePosition(),
         origin: pawn.GetAbsOrigin(),
@@ -517,7 +514,7 @@ function formatDuration(/** @type {number} */ totalSeconds) {
     return `${minutes}m ${seconds}s`;
 }
 
-function ParseToggleState(/** @type {string | null | undefined} */ argStr, /** @type {boolean} */ currentState) {
+function ParseToggleState(/** @type {string} */ argStr, /** @type {boolean} */ currentState) {
     const val = argStr ? argStr.toString().trim().toLowerCase() : "";
     if (val === "") return !currentState;
     return (val === "true" || val === "1");
@@ -528,7 +525,7 @@ function VecMag(/** @type {{ x: number, y: number, z: number }} */ v)      { ret
 function VecNorm(/** @type {{ x: number, y: number, z: number }} */ v)     { const m = VecMag(v); return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m }; }
 function VecDot(/** @type {{ x: number, y: number, z: number }} */ a, /** @type {{ x: number, y: number, z: number }} */ b)   { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-function ParseThrowType(/** @type {string | null | undefined} */ typeStr) {
+function ParseThrowType(/** @type {string} */ typeStr) {
     const m = (typeStr || "").match(THROW_TYPE_RE);
     if (!m) return { moveDir: "", isJump: false, isDuck: false, isStand: false, valid: false };
     return {
@@ -766,7 +763,7 @@ function AddHudMessage(parts, type, agg, replaceKey) {
     hudDirty = true;
 }
 
-function ReportGrenadeAirTime(/** @type {string | null | undefined} */ className, /** @type {number} */ spawnTime, /** @type {string} */ ownerName, /** @type {number} */ now) {
+function ReportGrenadeAirTime(/** @type {string} */ className, /** @type {number} */ spawnTime, /** @type {string} */ ownerName, /** @type {number} */ now) {
     const iconType = GetGrenadeIconType(className);
     const flightTime = now - spawnTime;
     AddHudMessage([
@@ -986,7 +983,6 @@ function ClearAllBotStates() {
 }
 
 function DoOneShotAttack2(/** @type {CSPlayerPawn} */ pawn, /** @type {CSPlayerController} */ controller) {
-    if (!IsValidEnt(pawn) || !IsValidEnt(controller)) return;
     BotAnchors.attack2.set(pawn, controller, true);
     const slot = controller.GetPlayerSlot();
     let attempts = 0;
@@ -1003,7 +999,6 @@ function DoOneShotAttack2(/** @type {CSPlayerPawn} */ pawn, /** @type {CSPlayerC
 }
 
 function BotHoldingGrenade(/** @type {CSPlayerPawn} */ pawn) {
-    if (!IsValidEnt(pawn)) return false;
     const active = pawn.GetActiveWeapon();
     if (!IsValidEnt(active)) return false;
     try {
@@ -1014,7 +1009,6 @@ function BotHoldingGrenade(/** @type {CSPlayerPawn} */ pawn) {
 }
 
 function ShowDuckHint(/** @type {CSPlayerPawn} */ pawn) {
-    if (!IsValidEnt(pawn)) return;
     Instance.EntFireAtName({ name: "pu_duck_hint", input: "ShowHudHint", activator: pawn });
     const token = ++duckHintToken;
     waitForTicks(240).then(() => {
@@ -1026,7 +1020,6 @@ function ShowDuckHint(/** @type {CSPlayerPawn} */ pawn) {
 // BOT / WEAPON HELPERS
 // ============================================================================
 function FindAimedPlayer(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ maxDistance = 8192) {
-    if (!IsValidEnt(pawn)) return null;
     const eyePos = pawn.GetEyePosition();
     const end = PointAhead(eyePos, GetEyeForward(pawn), maxDistance);
     const tr = Instance.TraceLine({ start: eyePos, end, ignoreEntity: pawn, traceHitboxes: true });
@@ -1040,7 +1033,7 @@ function FindAimedBot(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ ma
     return controller && controller.IsBot() ? controller : null;
 }
 
-function FindBotByName(/** @type {string | null | undefined} */ nameFragment) {
+function FindBotByName(/** @type {string} */ nameFragment) {
     if (!nameFragment) return null;
     const searchStr = nameFragment.toString().toLowerCase();
     return GetValidPlayers().find(p => p.IsBot() && p.GetPlayerName().toLowerCase().includes(searchStr)) || null;
@@ -1052,7 +1045,7 @@ function FindAimedBotOrReport(/** @type {CSPlayerPawn} */ hostPawn) {
     return controller;
 }
 
-function FindBotByNameOrReport(/** @type {string | null | undefined} */ name) {
+function FindBotByNameOrReport(/** @type {string} */ name) {
     const controller = FindBotByName(name);
     if (!controller) { PrintToConsole(`> No bot named '${name}'.`); PlaySound("error"); }
     return controller;
@@ -1126,8 +1119,8 @@ function SwitchToKnifeNextTick(/** @type {CSPlayerPawn} */ pawn) {
     });
 }
 
-function EquipWeaponOnPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string | null | undefined} */ weaponName) {
-    if (!IsValidEnt(pawn) || !weaponName) return false;
+function EquipWeaponOnPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string} */ weaponName) {
+    if (!weaponName) return false;
     const fullName = weaponName.startsWith("weapon_") ? weaponName : `weapon_${weaponName}`;
 
     if (fullName.startsWith("weapon_knife")) {
@@ -1149,7 +1142,6 @@ function EquipWeaponOnPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string |
 }
 
 function EquipKnifeForPawn(/** @type {CSPlayerPawn} */ pawn, /** @type {string} */ fullName) {
-    if (!IsValidEnt(pawn)) return false;
     const controller = pawn.GetPlayerController();
     if (!IsValidEnt(controller)) return false;
     const isHost = controller.GetPlayerSlot() === 0;
@@ -1583,7 +1575,7 @@ function checkAndAddLineup(/** @type {{ id: string, ent: Entity, pitch: number, 
 // ============================================================================
 // LINEUP: ZONE RENDERING
 // ============================================================================
-function drawTargetZone(/** @type {CSPlayerPawn} */ pawn) {
+function drawTargetZone(/** @type {CSPlayerPawn | null | undefined} */ pawn) {
     const focusIdx = (LU_UI.targetOpen && LU_UI.targetRow === 1) ? LU_UI.targetZoneIdx : activeZoneIndex;
     for (let i = 0; i < MAX_ZONES; i++) {
         const z = zones[i];
@@ -1677,7 +1669,6 @@ function FindNewGrenadeProjectile() {
 }
 
 function TrackAndCatchReferenceThrow(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
     capturedRefState = CaptureThrowInputs(pawn, capturedRefState);
 
     const found = FindNewGrenadeProjectile();
@@ -1777,7 +1768,6 @@ function pruneDeadEntities(/** @type {number} */ now) {
 function UpdateAutosaveState(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.autosave_lineups.value) return;
     if (isScanning) return;
-    if (!pawn) return;
     autosaveRefState = CaptureThrowInputs(pawn, autosaveRefState);
 }
 
@@ -1821,8 +1811,7 @@ function SpawnGrenadeWithRadio(/** @type {CSPlayerPawn} */ pawn, /** @type {Para
     if (def) PlaySound(def.voice);
 }
 
-function DoRethrow(/** @type {CSPlayerPawn} */ pawn, /** @type {string | null | undefined} */ typeStr) {
-    if (!pawn) return;
+function DoRethrow(/** @type {CSPlayerPawn} */ pawn, /** @type {string} */ typeStr) {
     const key = typeStr ? typeStr.toLowerCase().trim() : "last";
     const rec = lastGrenades[key];
     if (!rec) { PrintToConsole(`> No recorded ${key} to rethrow.`); PlaySound("error"); return; }
@@ -2592,7 +2581,6 @@ function UpdateUtilPlayback(/** @type {CSPlayerPawn} */ pawn, /** @type {number}
 }
 
 function UpdateExecuteState(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now) {
-    if (!pawn) return;
 
     activeReplayTime = GetReplayTime(now);
 
@@ -2608,7 +2596,6 @@ function UpdateExecuteState(/** @type {CSPlayerPawn} */ pawn, /** @type {number}
 // GRENADE PROCESSING
 // ============================================================================
 function processGrenades(/** @type {CSPlayerPawn} */ pawn, /** @type {number} */ now) {
-    if (!pawn) return;
     if (isScanning) return;
 
     if (!SETTINGS.print_nade.value && !SETTINGS.autosave_lineups.value &&
@@ -2824,7 +2811,6 @@ function GrenadeHistoryNavigate(/** @type {number} */ dir) {
 }
 
 function GrenadeHistoryInput(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
 
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
         CloseGrenadeHistoryMenu();
@@ -3127,7 +3113,7 @@ function ProcessSpawnSquareQueue() {
 
 function FindAimedSpawnSquare(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.spawnsquares.value) return null;
-    if (!pawn || spawnSquareData.length === 0) return null;
+    if (spawnSquareData.length === 0) return null;
     const eyePos  = pawn.GetEyePosition();
     const forward = GetEyeForward(pawn);
     const distance = 200;
@@ -3149,7 +3135,7 @@ function FindAimedSpawnSquare(/** @type {CSPlayerPawn} */ pawn) {
 
 function FindAimedPosBalloon(/** @type {CSPlayerPawn} */ pawn) {
     if (!SETTINGS.posballoons.value) return null;
-    if (!pawn || balloonData.size === 0) return null;
+    if (balloonData.size === 0) return null;
     const eyePos  = pawn.GetEyePosition();
     const forward = GetEyeForward(pawn);
     const end = PointAhead(eyePos, forward, 300);
@@ -3233,7 +3219,7 @@ function ReseatFloatingBot(/** @type {CSPlayerPawn} */ pawn, /** @type {Paramete
 }
 
 function DoTeleport(/** @type {CSPlayerPawn} */ targetPawn, /** @type {{ x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking?: boolean, weapon?: string | null, team?: number }} */ entry, /** @type {boolean} */ keepAngle) {
-    if (!targetPawn || !entry) return;
+    if (!entry) return;
     const oldVelocity = targetPawn.GetAbsAngularVelocity();
     const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: entry.roll };
     const moveConfig = {
@@ -3268,7 +3254,6 @@ function GetGlowIds(/** @type {CSPlayerController} */ controller) {
 }
 
 function UpdatePawnGlow(/** @type {CSPlayerController} */ controller, /** @type {boolean} */ forceRebuild = false) {
-    if (!IsValidEnt(controller)) return;
     const { uniqueId, bridgeName, proxyName } = GetGlowIds(controller);
     if (forceRebuild) {
         delete createdGlowProxies[uniqueId];
@@ -3458,7 +3443,6 @@ const SPOTTED_POINTS_STAND = [
 ];
 
 function CanSeePawn(/** @type {CSPlayerPawn} */ viewerPawn, /** @type {CSPlayerPawn} */ targetPawn) {
-    if (!viewerPawn?.IsValid() || !targetPawn?.IsValid()) return false;
     if (viewerPawn === targetPawn) return false;
     if (!viewerPawn.IsAlive() || !targetPawn.IsAlive()) return false;
     if (viewerPawn.IsNoclipping() || targetPawn.IsNoclipping()) return false;
@@ -3702,7 +3686,7 @@ function GetTeleportDestinations() {
     }
 }
 
-function TruncateName(/** @type {string | null | undefined} */ name, /** @type {number} */ max = 16) {
+function TruncateName(/** @type {string} */ name, /** @type {number} */ max = 16) {
     if (!name) return "";
     return name.length > max ? name.slice(0, max - 1) + "…" : name;
 }
@@ -3859,6 +3843,9 @@ function OpenTeleportMenu() {
     PlaySound("click");
 }
 
+/**
+ * @param {boolean} [reopenToolbar]
+ */
 function CloseTeleportMenu(reopenToolbar) {
     if (!TP_STATE.open) return;
     TP_STATE.open = false;
@@ -4038,7 +4025,6 @@ function TargetMenuNavigate(/** @type {number} */ dir) {
 }
 
 function TargetMenuInput(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
 
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
         if (LU_UI.targetRow === 1) {
@@ -4158,7 +4144,6 @@ function ScanSetupMenuNavigate(/** @type {number} */ dir) {
 }
 
 function ScanSetupMenuInput(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
         if (LU_UI.scanRow === 0) {
             CloseScanSetupMenu(true);
@@ -4226,7 +4211,6 @@ function ResultMenuNavigate(/** @type {number} */ dir) {
 }
 
 function ResultMenuInput(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
     if (pawn.WasInputJustPressed(CSInputs.RELOAD)) { CloseResultMenu(); return; }
     if (pawn.WasInputJustPressed(CSInputs.USE)) {
         const lu = foundLineups[LU_UI.resultIndex];
@@ -4687,35 +4671,30 @@ function RefreshWeaponMenuState() {
     const pawn = GetHostPawn();
     if (!IsValidEnt(pawn)) return;
 
-    const activeName = GetWeaponDataName(pawn.GetActiveWeapon());
-
-    const inventory = new Set();
-    for (const w of WEAPON_MENU_ITEMS) {
-        try {
-            const found = pawn.FindWeapon(w);
-            if (IsValidEnt(found)) inventory.add(w);
-        } catch (e) {}
-    }
-
-    // Kevlar is tracked as an armor value rather than an inventory item.
-    try {
-        if ((pawn.GetArmor ? pawn.GetArmor() : 0) > 0) inventory.add("item_kevlar");
-    } catch (e) {}
-
-    for (const w of WEAPON_MENU_ITEMS) {
-        const tileId = `pu_wm_${w}`;
-        layout.SetHasClass(tileId, "Equipped", inventory.has(w));
-        layout.SetHasClass(tileId, "Active",   w === activeName);
-    }
-
-    // Subclass knives report their own classname (weapon_knife_kukri, …).
+    const activeName    = GetWeaponDataName(pawn.GetActiveWeapon());
     const isKnifeActive = !!activeName && activeName.startsWith("weapon_knife");
-    for (const knifeKey of Object.keys(KNIFE_SUBCLASSES)) {
-        if (KNIFE_SUBCLASSES[knifeKey] === null) continue; // default knife has no tile in the menu anymore
-        const tileId = `pu_wm_${knifeKey}`;
-        const isActive = isKnifeActive && (knifeKey === currentKnifeKey);
-        layout.SetHasClass(tileId, "Equipped", isActive);
-        layout.SetHasClass(tileId, "Active",   isActive);
+
+    const knifeKeys = Object.keys(KNIFE_SUBCLASSES).filter(k => KNIFE_SUBCLASSES[k] !== null);
+    const knifeSet  = new Set(knifeKeys);
+
+    // Single lookup path for every tile — armor and knives go through it too.
+    const owns = (key) => {
+        if (key === "item_kevlar") {
+            try { return (pawn.GetArmor ? pawn.GetArmor() : 0) > 0; } catch { return false; }
+        }
+        try { return IsValidEnt(pawn.FindWeapon(key)); } catch { return false; }
+    };
+
+    for (const key of [...WEAPON_MENU_ITEMS, ...knifeKeys]) {
+        const isKnife = knifeSet.has(key);
+        const equipped = owns(key);
+        const active   = isKnife
+            ? (isKnifeActive && key === currentKnifeKey)
+            : (key === activeName);
+
+        const tileId = `pu_wm_${key}`;
+        layout.SetHasClass(tileId, "Equipped", equipped);
+        layout.SetHasClass(tileId, "Active",   active);
     }
 }
 
@@ -4883,7 +4862,6 @@ function CloseLineupAndHistoryMenus() {
 }
 
 function dispatchMenuInput(/** @type {CSPlayerPawn} */ pawn) {
-    if (!pawn) return;
 
     const playerSlot = GetPawnSlot(pawn);
     if (playerSlot === -1) return;
@@ -5172,7 +5150,7 @@ RegisterCommand("clearpos", (argStr) => {
     RenderPosBalloons();
 });
 
-function placeBotsOnHistory(/** @type {Parameters<typeof DoTeleport>[1][]} */ history, /** @type {number | null} */ teamFilter) {
+function placeBotsOnHistory(/** @type {Parameters<typeof DoTeleport>[1][]} */ history, /** @type {number} */ teamFilter) {
     const allBots = GetBots();
     if (allBots.length === 0) { PrintToConsole("> No bots available to place."); return; }
     const used = new Set();
@@ -5623,6 +5601,8 @@ Instance.SetThink(() => {
     const pawn = GetHostPawn();
     const now = Instance.GetGameTime();
 
+    if(!pawn) return;
+
     UpdateCountdown(now);
 
     if (isScanning) {
@@ -5630,6 +5610,7 @@ Instance.SetThink(() => {
         updatePlayerStateHistory(pawn);
         processGrenades(pawn, now);
         dispatchMenuInput(pawn);
+
         drawTargetZone(pawn);
         processScanPhysics(now);
         UpdateScanProgressPanel();
@@ -5637,9 +5618,11 @@ Instance.SetThink(() => {
         return;
     }
 
+
     UpdateExecuteState(pawn, now);
     updatePlayerStateHistory(pawn);
     UpdateAutosaveState(pawn);
+
     UpdateAllPawnThrowInputs();
     UpdateFloatingTexts();
     UpdateGrenadeHistoryTracking();
