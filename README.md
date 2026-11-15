@@ -31,7 +31,8 @@ The compilation pipeline is:
 | `practiceutils.css` | — | `practiceutils.vcss_c` |
 | `<sound>.mp3` | — | `<sound>.vsnd_x` |
 
-The `resourcecompiler.exe` then automatically mirrows the compiled files from the `content` directory into the `game` directory:
+The `resourcecompiler.exe` automatically mirrows the compiled files from the `content` directory into the `game` directory:
+
 `Counter-Strike Global Offensive\content\csgo\cfg\practiceutils` 🡆 `Counter-Strike Global Offensive\game\csgo\cfg\practiceutils`
 
 ## Important Note
