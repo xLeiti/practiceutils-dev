@@ -9,10 +9,10 @@ type Vec3 = { x: number, y: number, z: number };
 type Ang3 = { pitch: number, yaw: number, roll: number };
 type Color4 = { r: number, g: number, b: number, a: number };
 type HudLayout = Entity & {
-  SetHasClass(panelId: string, cls: string, on: boolean): void,
-  SetHasClassForPlayer(slot: number, panelId: string, cls: string, on: boolean): void,
-  SetDialogVariableString(panelId: string, varName: string, value: string): void,
-  SetInputCaptureEnabled(slot: number, enabled: boolean): void,
+    SetHasClass(panelId: string, cls: string, on: boolean): void,
+    SetHasClassForPlayer(slot: number, panelId: string, cls: string, on: boolean): void,
+    SetDialogVariableString(panelId: string, varName: string, value: string): void,
+    SetInputCaptureEnabled(slot: number, enabled: boolean): void,
 };
 type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string };
 type NadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
@@ -27,21 +27,78 @@ type ScanNode = { pitch: number, yaw: number, vx: number, vy: number, vz: number
 type ActiveProjectile = { id: string, ent: Entity, pitch: number, yaw: number, vx: number, vy: number, vz: number, age: number, spawnGameTime: number | null, path: Vec3[] };
 type PawnSnapshot = { slot: number, isBot: boolean, team: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking: boolean, weapon: string | null };
 type ScanPreState = { trajectoryTimeSpectator: number, pawns: PawnSnapshot[] };
-type RefThrow = { [key: string]: number | string | null, eyeZ: number | null, jumpVelZ: number | null, posOffset: number | null, fwdVel: number | null, worldPosX: number | null, worldPosY: number | null, worldVelX: number | null, worldVelY: number | null, throwType: string | null, throwClick: string | null };
+type RefThrow = {
+    [key: string]: number | string | null,
+    eyeZ: number | null,
+    jumpVelZ: number | null,
+    posOffset: number | null,
+    fwdVel: number | null,
+    worldPosX: number | null,
+    worldPosY: number | null,
+    worldVelX: number | null,
+    worldVelY: number | null,
+    throwType: string | null,
+    throwClick: string | null,
+};
 type ThrowInputState = { leftclick: boolean, rightclick: boolean, forward: boolean, backward: boolean, left: boolean, right: boolean, duck: boolean, jump: boolean };
-type GrenadeHistoryEntry = { type: GrenadeType, nadeKey: string, nadeName: string, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3, yaw: number, pitch: number, throwerName: string, throwerPos: Vec3, displayThrow: string, spawnTime: number, airTime: number | null, path: Vec3[] };
+type GrenadeHistoryEntry = {
+    type: GrenadeType,
+    nadeKey: string,
+    nadeName: string,
+    position: Vec3,
+    angles: Ang3,
+    velocity: Vec3,
+    angularVelocity: Vec3,
+    yaw: number,
+    pitch: number,
+    throwerName: string,
+    throwerPos: Vec3,
+    displayThrow: string,
+    spawnTime: number,
+    airTime: number | null,
+    path: Vec3[],
+};
 type ActiveFlash = { ent: Entity, lastPos: Vec3 | null };
 type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number };
 type WeaponChange = { time: number, weapon: string | null };
-type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], shots: unknown[], team: number, duration: number };
-type BotSession = { recording: Recording, botController: CSPlayerController, botPawn: CSPlayerPawn, frameIdx: number, weaponIdx: number, grenadeIdx: number, initialized: boolean, dead: boolean, lastDuckState: boolean | number, lastShootState: boolean, lastAttack2State: boolean };
+type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], shots: unknown[], team: PlayableTeam, duration: number };
+type BotSession = {
+    recording: Recording,
+    botController: CSPlayerController,
+    botPawn: CSPlayerPawn,
+    frameIdx: number,
+    weaponIdx: number,
+    grenadeIdx: number,
+    initialized: boolean,
+    dead: boolean,
+    lastDuckState: boolean | number,
+    lastShootState: boolean,
+    lastAttack2State: boolean,
+};
 type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration: number };
 type CountdownOptions = { showIndicator?: string, maxDuration?: number };
 type HudPart = [text: string | null, color: string | null, icon?: string];
 type HudMessage = { parts: HudPart[], type: string, time: number, replayTime: number | null, id: number, aggKey: string | null, replaceKey: string | null };
 type FloatingText = { name: string, startTime: number, startX: number, startY: number, startZ: number };
-type Setting = { value: any, type: string, min?: number, max?: number, desc: string };
+/** Angle-independent parameters of a scan's reference throw (see LineupScanner.createThrowParams). */
+type ThrowParams = {
+    eyePos: Vec3, spawnEyeZ: number, armSpeed: number,
+    isMoving: boolean, moveYawOffset: number, posOffset: number, forwardVel: number,
+    worldPosX: number, worldPosY: number, worldVelX: number, worldVelY: number, jumpVelZ: number,
+};
 type BotAnchorState = ReturnType<BotService['createBotAnchorState']>;
+type ToolbarState = {
+    settingsOpen: boolean,
+    toolbarOpen: boolean,
+    activeTab: string,
+    focus: string,
+    selectedCategoryIndex: number,
+    selectedSubIndex: number,
+    categorySubIndices: Record<number, number>,
+    weaponMenuOpen: boolean,
+};
+type FireInputOptions = Omit<Parameters<typeof Entities.FireInput>[0], "name" | "input">;
+type OutputCallback = Parameters<typeof Entities.ConnectOutput>[0]["callback"];
 
 // ============================================================================
 // CONSTANTS
@@ -64,32 +121,50 @@ const SOUNDS: Record<string, string> = {
     counter_beep:     "sounds/ui/counter_beep.vsnd",
     counter_beep_done:"sounds/ui/counter_beep_done.vsnd",
 };
-const SETTINGS: Record<string, Setting> = {
-    debugmode:              { value: false, type: "bool", desc: "Development Debug Mode" },
-    debug_logs:             { value: true,  type: "bool", desc: "Print debug logs to the console." },
-    lineup_max_projectiles: { value: 200,   type: "int",   min: 1,    max: 400,  desc: "[Lineup] Max simulated grenades in flight at once during a scan." },
-    lineup_scan_speed:      { value: 3.0,   type: "float", min: 1.0,  max: 8.0, desc: "[Lineup] host_timescale used while a scan is running." },
-    lineup_zone_padding:    { value: 8.0,   type: "float", min: 0.0,  max: 64.0, desc: "[Lineup] Units added around each target zone's 3 defined corners." },
-    xray:                   { value: true,  type: "bool", desc: "See all players through walls via glow outline." },
-    godmode:                { value: true,  type: "bool", desc: "Godmode — players/bots are healed to 100 after taking damage." },
-    autoregen:              { value: false, type: "bool", desc: "Auto-regeneration via sv_regeneration_force_on." },
-    pip_preview:            { value: true,  type: "bool", desc: "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)." },
-    grenade_trails:         { value: true,  type: "bool", desc: "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)." },
-    print_damage:           { value: true,  type: "bool", desc: "Print damage taken by players to team radio chat." },
-    print_flash:            { value: true,  type: "bool", desc: "Print flashbang exposure duration to team radio chat." },
-    print_nade:             { value: true,  type: "bool", desc: "Print grenade flight time to team radio chat." },
-    print_spotted:          { value: false, type: "bool", desc: "Print a chat message when a player spots an enemy (FOV + body-point traces)." },
-    posballoons:            { value: false, type: "bool", desc: "Show teleportation balloon markers at saved positions." },
-    posballoons_keepangle:  { value: false, type: "bool", desc: "When teleporting via position balloon, keep player's current view angle." },
-    spawnsquares:           { value: false, type: "bool", desc: "Show teleportation squares at spawn points." },
-    spawnsquares_keepangle: { value: false, type: "bool", desc: "When teleporting via spawn square, keep player's current view angle." },
-    play_sounds:            { value: true,  type: "bool", desc: "Play UI sound effects (clicks, confirmations, teleport, etc.)." },
-    autosave_lineups:       { value: false, type: "bool", desc: "Automatically save position/angles when throwing a grenade." },
-    floating_damage_text:   { value: true,  type: "bool", desc: "Show floating damage numbers in the world when dealing damage." },
-    noblind:                { value: true,  type: "bool", desc: "Prevent flashbangs from blinding players." },
-    bot_mimic:              { value: false, type: "bool", desc: "Enable bot_mimic — bots mirror your movement/aim." },
-    exec_countdown:         { value: true,  type: "bool", desc: "Play a 3-second countdown before recording/replay starts (not loop)." },
+type BoolSetting = { value: boolean, type: "bool", desc: string };
+type NumberSetting = { value: number, type: "int" | "float", min: number, max: number, desc: string };
+type SettingDef = BoolSetting | NumberSetting;
+const boolSetting = (value: boolean, desc: string): BoolSetting => ({ value, type: "bool", desc });
+const numberSetting = (type: "int" | "float", value: number, min: number, max: number, desc: string): NumberSetting =>
+    ({ value, type, min, max, desc });
+
+const SETTINGS = {
+    debugmode:              boolSetting(false, "Development Debug Mode"),
+    debug_logs:             boolSetting(true, "Print debug logs to the console."),
+    lineup_max_projectiles: numberSetting("int", 200, 1, 400, "[Lineup] Max simulated grenades in flight at once during a scan."),
+    lineup_scan_speed:      numberSetting("float", 3.0, 1.0, 8.0, "[Lineup] host_timescale used while a scan is running."),
+    lineup_zone_padding:    numberSetting("float", 8.0, 0.0, 64.0, "[Lineup] Units added around each target zone's 3 defined corners."),
+    xray:                   boolSetting(true, "See all players through walls via glow outline."),
+    godmode:                boolSetting(true, "Godmode — players/bots are healed to 100 after taking damage."),
+    autoregen:              boolSetting(false, "Auto-regeneration via sv_regeneration_force_on."),
+    pip_preview:            boolSetting(true, "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)."),
+    grenade_trails:         boolSetting(true, "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)."),
+    print_damage:           boolSetting(true, "Print damage taken by players to team radio chat."),
+    print_flash:            boolSetting(true, "Print flashbang exposure duration to team radio chat."),
+    print_nade:             boolSetting(true, "Print grenade flight time to team radio chat."),
+    print_spotted:          boolSetting(false, "Print a chat message when a player spots an enemy (FOV + body-point traces)."),
+    posballoons:            boolSetting(false, "Show teleportation balloon markers at saved positions."),
+    posballoons_keepangle:  boolSetting(false, "When teleporting via position balloon, keep player's current view angle."),
+    spawnsquares:           boolSetting(false, "Show teleportation squares at spawn points."),
+    spawnsquares_keepangle: boolSetting(false, "When teleporting via spawn square, keep player's current view angle."),
+    play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.)."),
+    autosave_lineups:       boolSetting(false, "Automatically save position/angles when throwing a grenade."),
+    floating_damage_text:   boolSetting(true, "Show floating damage numbers in the world when dealing damage."),
+    noblind:                boolSetting(true, "Prevent flashbangs from blinding players."),
+    bot_mimic:              boolSetting(false, "Enable bot_mimic — bots mirror your movement/aim."),
+    exec_countdown:         boolSetting(true, "Play a 3-second countdown before recording/replay starts (not loop)."),
 };
+
+/** Every setting name; misspelling one anywhere in the script is now a compile error. */
+type SettingKey = keyof typeof SETTINGS;
+type BoolSettingKey = { [K in SettingKey]: (typeof SETTINGS)[K] extends BoolSetting ? K : never }[SettingKey];
+type NumberSettingKey = Exclude<SettingKey, BoolSettingKey>;
+
+/** `Object.keys` loses the key type; this is the one place it is restored. */
+const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
+const isSettingKey = (name: string): name is SettingKey => Object.prototype.hasOwnProperty.call(SETTINGS, name);
+const isBoolSettingKey = (name: string): name is BoolSettingKey => isSettingKey(name) && SETTINGS[name].type === "bool";
+const isNumberSettingKey = (name: string): name is NumberSettingKey => isSettingKey(name) && SETTINGS[name].type !== "bool";
 const GRENADE_DEFS: GrenadeDef[] = [
     { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke"      },
     { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he"         },
@@ -99,9 +174,20 @@ const GRENADE_DEFS: GrenadeDef[] = [
     { cls: "incgrenade_projectile",   match: "incgrenade", typeName: "INCENDIARY", key: "molotov", voice: "vo_incendiary" },
 ];
 const GRENADE_CLASSES = GRENADE_DEFS.map(d => d.cls);
-const LONG_WEAPONS = ["IconAk47", "IconAwp", "IconM4a1", "IconM4a1Silencer", "IconM4a1SilencerOff", "IconSg556", "IconAug", "IconGalilar", "IconFamas", "IconScar20", "IconG3sg1", "IconSsg08", "IconM249", "IconNegev", "IconNova", "IconXm1014", "IconSawedoff"];
-const MEDIUM_WEAPONS = ["IconMp9", "IconMp7", "IconMp5sd", "IconUmp45", "IconP90", "IconBizon", "IconMac10", "IconMag7"];
-const SHORT_WEAPONS = ["IconGlock", "IconUspSilencer", "IconUspSilencerOff", "IconHkp2000", "IconP250", "IconDeagle", "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconInferno", "IconTaser", "IconExplosion", "IconFall"];
+const LONG_WEAPONS = new Set([
+    "IconAk47", "IconAwp", "IconM4a1", "IconM4a1Silencer", "IconM4a1SilencerOff", "IconSg556",
+    "IconAug", "IconGalilar", "IconFamas", "IconScar20", "IconG3sg1", "IconSsg08",
+    "IconM249", "IconNegev", "IconNova", "IconXm1014", "IconSawedoff",
+]);
+const MEDIUM_WEAPONS = new Set([
+    "IconMp9", "IconMp7", "IconMp5sd", "IconUmp45", "IconP90", "IconBizon",
+    "IconMac10", "IconMag7",
+]);
+const SHORT_WEAPONS = new Set([
+    "IconGlock", "IconUspSilencer", "IconUspSilencerOff", "IconHkp2000", "IconP250", "IconDeagle",
+    "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconInferno",
+    "IconTaser", "IconExplosion", "IconFall",
+]);
 const KILL_ALL_GRENADES_CMD = "ent_fire smokegrenade_projectile kill;" +
     "ent_fire molotov_projectile kill;" +
     "ent_fire flashbang_projectile kill;" +
@@ -148,6 +234,10 @@ const WEAPON_MENU_ITEMS = [
     "weapon_smokegrenade", "weapon_flashbang", "weapon_hegrenade",
     "weapon_molotov", "weapon_incgrenade", "weapon_decoy",
 ];
+/** Knife subclass names that have a menu tile (the plain `weapon_knife` has none). */
+const KNIFE_KEYS = Object.keys(KNIFE_SUBCLASSES).filter(k => KNIFE_SUBCLASSES[k] !== null);
+const KNIFE_KEY_SET = new Set(KNIFE_KEYS);
+const WEAPON_MENU_TILE_KEYS = [...WEAPON_MENU_ITEMS, ...KNIFE_KEYS];
 const WEAPON_MENU_DIRECT_ITEMS = new Set([
     "weapon_taser", "weapon_healthshot", "weapon_c4",
     "weapon_smokegrenade", "weapon_flashbang", "weapon_hegrenade",
@@ -171,6 +261,51 @@ const MAX_EXECUTE_SLOTS = 10;
 const MAX_MESSAGES = 20;
 const HUD_SYNC_RATE = 3;
 const MESSAGE_LIFETIME = 8.0;
+const WEAPON_MENU_REFRESH_INTERVAL = 0.5;
+// --- Teams (values of `GetTeamNumber()`) -----------------------------------------------
+const TEAM_UNASSIGNED = 0;
+const TEAM_SPECTATOR = 1;
+const TEAM_T = 2;
+const TEAM_CT = 3;
+type PlayableTeam = typeof TEAM_T | typeof TEAM_CT;
+
+// --- Timing & limits -----------------------------------------------------------
+const DUCK_HINT_TICKS = 240;                // how long the "Press [Duck]" hint stays up
+const WELCOME_TEXT_TICKS = 256;             // how long the welcome banner stays up
+const LINEUP_EMPTY_HINT_TICKS = 120;        // "No lineups found" popup duration
+const SCAN_SOUND_STOP_DELAY_TICKS = 32;     // grace period before restoring audio after a scan
+const SCAN_HINT_KEEPALIVE_TICKS = 30;       // how often the scan hud-hint is re-shown
+const SETTINGS_SYNC_INTERVAL_TICKS = 30;    // how often settings are pushed to the HUD
+const HUD_LAYOUT_CACHE_SECONDS = 1.0;
+const MAX_PLAYER_STATE_HISTORY = 15;
+const MAX_RECORDING_SECONDS = 60;
+const MAX_SAVED_POSITIONS = 10;
+const POSITION_PRECISION = 100000;          // saved coordinates/angles are rounded to 5 decimal places
+const roundPosition = (n: number) => Math.round(n * POSITION_PRECISION) / POSITION_PRECISION;
+const MAX_PLACED_BOTS = 9;
+
+// --- Floating damage text --------------------------------------------------------
+const FLOATING_TEXT_LIFESPAN = 1.1;
+const FLOATING_TEXT_RISE = 55;
+const FLOATING_TEXT_HEIGHT_STANDING = 64;
+const FLOATING_TEXT_HEIGHT_DUCKING = 48;
+
+// --- Flashbang exposure ------------------------------------------------------------
+const FLASH_MAX_DISTANCE = 1500;
+const FLASH_REPORT_THRESHOLD = 0.05;        // exposures shorter than this are not reported
+const FLASH_MIN_DURATION = 0.05;            // used when the flash is behind the player
+/** Maximum blind time by the angle between the player's view and the flash (first match wins). */
+const FLASH_ANGLE_TIERS = [
+    { maxAngle: 53,  duration: 4.0 },
+    { maxAngle: 72,  duration: 1.0 },
+    { maxAngle: 101, duration: 0.2 },
+];
+
+// --- Spotted detection ---------------------------------------------------------------
+const SPOTTED_PAIR_WINDOW_SECONDS = 5;      // second spotter counts only within this window
+const SPOTTED_TARGET_HEIGHT_CROUCH = 27;
+const SPOTTED_TARGET_HEIGHT_STAND = 36;
+
 const EXPIRY_CHECK_INTERVAL = 0.5;
 const MASTER_POSVIS_NAME = "prac_master_posvis";
 const BEAM_ANCHOR_NAME = "prac_beam_anchor";
@@ -246,6 +381,8 @@ const SPOTTED_POINTS_STAND: [number, number, number, boolean][] = [
     [17.7,  -9,     3,    true],
     [-11,   10.9,   3,    false],
 ];
+const BALLOON_MODEL = "models/props/de_overpass/balloon.vmdl";
+const POSVIS_MODEL = "models/props/de_nuke/hr_nuke/metal_pipe_001/metal_pipe_001c_valve_handle_low.vmdl";
 const HUD_LAYOUT_NAME = "practiceutils_layout";
 const HUD_LAYOUT_PATH = "cfg/practiceutils/practiceutils.vxml_c";
 const PU_SETTINGS_TABS = [
@@ -259,46 +396,60 @@ const PU_SETTINGS_TABS = [
 const PU_SETTINGS_PAGES = ["visuals", "lineup", "lineups", "print", "misc", "audio"];
 const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_pos", group: "pu_group_pos", buttons: [
-        "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_clear_last", "pu_btn_clear_all",
-        "pu_btn_tp", "pu_btn_swap", "pu_btn_banish",
-        "pu_btn_placebots", "pu_btn_kickbots",
-    ]},
+            "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_clear_last", "pu_btn_clear_all",
+            "pu_btn_tp", "pu_btn_swap", "pu_btn_banish",
+            "pu_btn_placebots", "pu_btn_kickbots",
+        ]},
     { id: "cat_bots", group: "pu_group_bots", buttons: [
-        "pu_btn_attack", "pu_btn_attack2", "pu_btn_duck", "pu_toggle_bot_mimic_tb",
-        "pu_btn_place",
-        "pu_btn_banish_b", "pu_btn_placebots_b", "pu_btn_kickbots_b",
-    ]},
+            "pu_btn_attack", "pu_btn_attack2", "pu_btn_duck", "pu_toggle_bot_mimic_tb",
+            "pu_btn_place",
+            "pu_btn_banish_b", "pu_btn_placebots_b", "pu_btn_kickbots_b",
+        ]},
     { id: "cat_misc", group: "pu_group_misc", buttons: [
-        "pu_btn_noclip", "pu_btn_clear_nades", "pu_toggle_godmode_tb", "pu_toggle_autoregen_tb",
-        "pu_btn_zoom",
-    ]},
+            "pu_btn_noclip", "pu_btn_clear_nades", "pu_toggle_godmode_tb", "pu_toggle_autoregen_tb",
+            "pu_btn_zoom",
+        ]},
     { id: "cat_rethrow", group: "pu_group_rethrow", buttons: [
-        "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
-        "pu_btn_rethrow_he", "pu_btn_rethrow_molotov", "pu_btn_rethrow_decoy",
-        "pu_btn_rethrow_history",
-    ]},
+            "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
+            "pu_btn_rethrow_he", "pu_btn_rethrow_molotov", "pu_btn_rethrow_decoy",
+            "pu_btn_rethrow_history",
+        ]},
     { id: "cat_execute", group: "pu_group_execute", buttons: [
-        "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_loop",
-        "pu_btn_exec_clear_last", "pu_btn_exec_clear_all", "pu_btn_exec_mode",
-        "pu_toggle_exec_countdown_tb",
-    ]},
+            "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_loop",
+            "pu_btn_exec_clear_last", "pu_btn_exec_clear_all", "pu_btn_exec_mode",
+            "pu_toggle_exec_countdown_tb",
+        ]},
     { id: "cat_lineup", group: "pu_group_lineup", buttons: [
-        "pu_btn_lineup_target", "pu_btn_lineup_scan", "pu_btn_lineup_menu",
-        "pu_btn_lineup_dump", "pu_btn_lineup_clear",
-    ]},
+            "pu_btn_lineup_target", "pu_btn_lineup_scan", "pu_btn_lineup_menu",
+            "pu_btn_lineup_dump", "pu_btn_lineup_clear",
+        ]},
     { id: "cat_visuals", group: "pu_group_visuals", buttons: [
-        "pu_toggle_xray_tb", "pu_toggle_spawnsquares_tb", "pu_toggle_posballoons_tb",
-        "pu_toggle_noblind_tb", "pu_toggle_pip_preview_tb",
-        "pu_toggle_grenade_trails_tb", "pu_btn_c4_dmg_tb",
-    ]},
+            "pu_toggle_xray_tb", "pu_toggle_spawnsquares_tb", "pu_toggle_posballoons_tb",
+            "pu_toggle_noblind_tb", "pu_toggle_pip_preview_tb",
+            "pu_toggle_grenade_trails_tb", "pu_btn_c4_dmg_tb",
+        ]},
     { id: "cat_logging", group: "pu_group_logging", buttons: [
-        "pu_toggle_print_damage_tb", "pu_toggle_print_flash_tb", "pu_toggle_print_nade_tb",
-        "pu_toggle_print_spotted_tb",
-    ]},
+            "pu_toggle_print_damage_tb", "pu_toggle_print_flash_tb", "pu_toggle_print_nade_tb",
+            "pu_toggle_print_spotted_tb",
+        ]},
     { id: "cat_weaponmenu", group: "pu_group_weaponmenu", buttons: [] },
     { id: "cat_settings", group: "pu_group_settings", buttons: [] },
 ];
-const PU_TOOLBAR_TOGGLES = ["xray", "posballoons", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade", "print_spotted", "godmode", "autoregen", "pip_preview", "grenade_trails", "bot_mimic", "exec_countdown"];
+/** Settings shown as on/off buttons in the settings window (button id `pu_toggle_<name>`). */
+const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
+    "xray", "godmode", "autoregen",
+    "posballoons", "posballoons_keepangle",
+    "spawnsquares", "spawnsquares_keepangle",
+    "noblind", "play_sounds", "autosave_lineups",
+    "print_damage", "print_flash", "print_nade", "print_spotted",
+    "debug_logs", "debugmode", "floating_damage_text",
+];
+/** Numeric settings shown with -/+ steppers (button ids `pu_dec_<name>` / `pu_inc_<name>`). */
+const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"];
+const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
+    "xray", "posballoons", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
+    "print_spotted", "godmode", "autoregen", "pip_preview", "grenade_trails", "bot_mimic", "exec_countdown",
+];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
 const TOOLBAR_COMMAND_BUTTONS = new Map([
@@ -332,19 +483,17 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
         if (!pawn) return;
         const isNoclipping = pawn.IsNoclipping();
         Console.ServerCommand(`alias pu_noclip noclip; pu_noclip`);
-        TextUtil.printToConsole(`> Noclip ${isNoclipping ? "OFF" : "ON"}.`);
-        Sounds.playSound("click");
+        Feedback.click(`> Noclip ${isNoclipping ? "OFF" : "ON"}.`);
     }],
     ["pu_btn_clear_nades", () => {
         GrenadeCatalog.killAllGrenades();
-        TextUtil.printToConsole("> Cleared all grenades."); Sounds.playSound("click");
+        Feedback.click("> Cleared all grenades.");
     }],
     ["pu_btn_zoom", (pawn) => {
         if (!pawn) return;
         toolbar.zoomState = !toolbar.zoomState;
         Console.ServerCommand(`alias pu_fov_cs_debug fov_cs_debug ${toolbar.zoomState ? 35 : 90}; pu_fov_cs_debug`);
-        TextUtil.printToConsole(`> Zoom ${toolbar.zoomState ? "ON (fov 35)" : "OFF (fov 0)"}.`);
-        Sounds.playSound("click");
+        Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 35)" : "OFF (fov 0)"}.`);
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
@@ -358,9 +507,67 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_lineup_scan",     () => lineupMenus.openScanSetupMenu()],
     ["pu_btn_lineup_menu",     () => {
         if (lineupMenus.foundLineups.length > 0) lineupMenus.openResultMenu(2);
-        else { TextUtil.printToConsole("> No lineups."); Sounds.playSound("error"); }
+        else { Feedback.error("> No lineups."); }
     }],
 ]);
+
+const COMMAND_HELP: [command: string, description: string][] = [
+    ["practiceutils", "Show this help."],
+    ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
+    ["lineup_scan", "Open scan setup (yaw/pitch/step). Throw a grenade to begin."],
+    ["lineup_abort", "Abort a running scan (console command — use while scanning)."],
+    ["lineup_menu", "Open/close the lineup results menu."],
+    ["lineup_dump", "Print all found lineups into the console."],
+    ["lineup_clear", "Clear all zones and lineup results."],
+    ["rethrow_history", "Open/close the grenade rethrow history menu."],
+    ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
+    ["spawnsquares [on/off] [keepangle]", "Toggle spawn squares (optional keepAngle)."],
+    ["posballoons [on/off] [keepangle]", "Toggle position balloons (optional keepAngle)."],
+    ["listspawns", "List spawn points for current map."],
+    ["swap [player]", "Swap positions with target (crosshair or name)."],
+    ["xray [on/off]", "Toggle global X-Ray glow."],
+    ["godmode [on/off]", "Toggle godmode (players/bots are healed after damage)."],
+    ["autoregen [on/off]", "Toggle auto-regeneration (sv_regeneration_force_on)."],
+    ["banish", "Banish crosshair target (spectator for players, bot_kick for bots)."],
+    ["noblind [on/off]", "Prevent flashbangs from blinding (spawns blocking balloons)."],
+    ["printpos", "Print your current position/angles."],
+    ["savepos", "Save current position/angles (+ duck state + weapon + team)."],
+    ["listpos", "List saved positions."],
+    ["printplayerpos", "Print positions of all players."],
+    ["printflash [on/off]", "Toggle flashbang duration reporting."],
+    ["printnade [on/off]", "Toggle grenade flight time reporting."],
+    ["printdamage [on/off]", "Toggle damage reporting."],
+    ["printspotted [on/off]", "Print a chat message when a player spots an enemy."],
+    ["clearpos [index]", "Clear saved position(s). Without index clears all."],
+    ["placebots [T/CT]", "Place bots on saved positions."],
+    ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
+    ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
+    ["bot_attack2 [name] [0/1]", "One-shot bot attack2 (crosshair or by name). Pass 0 to clear."],
+    ["bot_place2", "Place a bot at crosshair (auto-adds one if none exist)."],
+    ["bot_weapon [name] [weapon]", "Give a weapon to a bot (crosshair or by name)."],
+    ["kickbots", "Kick all bots."],
+    ["tp [source] <target>", "Teleport source to target (default source is you)."],
+    ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
+    ["execute_record", "Start/stop recording an execute."],
+    ["execute_play", "Play the recorded execute."],
+    ["execute_loop", "Loop the recorded execute until stopped."],
+    ["execute_mode", "Toggle execute mode between UTIL and BOT."],
+    ["execute_clear_last", "Clear the last recorded execute."],
+    ["execute_clear_all", "Clear all recorded executes."],
+    ["settings [--setting value ...]", "View or change settings."],
+    ["settings --addspawn { ... }", "Add/update a custom spawn."],
+    ["settings --clearspawns", "Remove all custom spawns for this map."],
+    ["prac_toolbar", "Toggle the on-screen toolbar (bind to a key!)."],
+    ["menu_left",  "Navigate left / select previous item in the active menu."],
+    ["menu_right", "Navigate right / select next item in the active menu."],
+    ["menu_use",   "Activate the selected item in the active menu."],
+    ["prac_toolbar_focus", "Toggle toolbar focus row."],
+    ["prac_teleport", "Open/close the Teleport menu directly."],
+    ["prac_settings", "Toggle the fullscreen settings window."],
+    ["-prac_hud", "Close the toolbar and settings window."],
+    ["-practiceutils", "Clean up all entities created by the script."],
+    ["weaponmenu / wmenu", "Open/close the weapon/buy menu."],
+];
 
 // ============================================================================
 // CLASSES
@@ -396,9 +603,9 @@ class GrenadeCatalog {
     static getGrenadeTypeString(type: GrenadeType) { return GrenadeCatalog.grenadeDefByType(type)?.key ?? "last"; }
 
     static getIconSizeClass(iconClass: string) {
-        if (LONG_WEAPONS.includes(iconClass)) return "Long";
-        if (MEDIUM_WEAPONS.includes(iconClass)) return "Medium";
-        if (SHORT_WEAPONS.includes(iconClass)) return "Short";
+        if (LONG_WEAPONS.has(iconClass)) return "Long";
+        if (MEDIUM_WEAPONS.has(iconClass)) return "Medium";
+        if (SHORT_WEAPONS.has(iconClass)) return "Short";
         return "Square";
     }
 
@@ -456,7 +663,10 @@ class MathUtil {
 
     static vecMag(v: Vec3): number { return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
-    static vecNorm(v: Vec3): Vec3 { const m = MathUtil.vecMag(v); return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m }; }
+    static vecNorm(v: Vec3): Vec3 {
+        const m = MathUtil.vecMag(v);
+        return m === 0 ? { x: 0, y: 0, z: 0 } : { x: v.x / m, y: v.y / m, z: v.z / m };
+    }
 
     static vecDot(a: Vec3, b: Vec3): number { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
@@ -505,30 +715,56 @@ class TextUtil {
 
     static boolText(v: boolean): string { return v ? "On" : "Off"; }
 
+    /** " [DUCK]" and/or " [weapon_name]" suffix used when printing saved positions. */
+    static positionTags(entry: { ducking?: boolean, weapon?: string | null }): string {
+        return `${entry.ducking ? " [DUCK]" : ""}${entry.weapon ? ` [${entry.weapon}]` : ""}`;
+    }
+
     static parseNumberList(str: string, count: number, parseFn: (s: string) => number = parseFloat): number[] | null {
         const parts = str.trim().split(/\s+/);
         return parts.length === count ? parts.map(p => parseFn(p)) : null;
     }
 
     static parseAddSpawnArgs(argStr: string): Record<string, string> | null {
-        const start = argStr.indexOf('{'); const end = argStr.lastIndexOf('}');
+        const start = argStr.indexOf('{');
+        const end = argStr.lastIndexOf('}');
         if (start === -1 || end === -1 || end <= start) return null;
         const content = argStr.substring(start+1, end).trim();
-        const tokens = []; let current = ''; let inQuotes = false;
+        const tokens = [];
+        let current = '';
+        let inQuotes = false;
         for (let i = 0; i < content.length; i++) {
             const ch = content[i];
             if (ch === '"') { inQuotes = !inQuotes; continue; }
-            if (!inQuotes && ch === ' ') { if (current.length > 0) { tokens.push(current); current = ''; } continue; }
+            if (!inQuotes && ch === ' ') { if (current.length > 0) {
+                    tokens.push(current);
+                    current = '';
+                } continue; }
             current += ch;
         }
         if (current.length > 0) tokens.push(current);
         const result: Record<string, string> = {};
         for (let i = 0; i < tokens.length; i+=2) {
-            const key = tokens[i].toLowerCase(); const value = tokens[i+1];
+            const key = tokens[i].toLowerCase();
+            const value = tokens[i+1];
             if (key && value !== undefined) result[key] = value;
         }
         return result;
     }
+}
+
+/** A console message paired with the matching UI sound; used wherever an action reports its outcome. */
+class Feedback {
+    static report(message: string, sound: string) {
+        TextUtil.printToConsole(message);
+        Sounds.playSound(sound);
+    }
+
+    static error(message: string) { Feedback.report(message, "error"); }
+
+    static click(message: string) { Feedback.report(message, "click"); }
+
+    static success(message: string) { Feedback.report(message, "success"); }
 }
 
 /** Thin wrappers around the debug line / box drawing calls. */
@@ -544,12 +780,46 @@ class DebugDraw {
             {x:mn.x,y:mn.y,z:mx.z}, {x:mx.x,y:mn.y,z:mx.z},
             {x:mx.x,y:mx.y,z:mx.z}, {x:mn.x,y:mx.y,z:mx.z},
         ];
-        DebugDraw.drawLine(c[0],c[1],r,g,b); DebugDraw.drawLine(c[1],c[2],r,g,b);
-        DebugDraw.drawLine(c[2],c[3],r,g,b); DebugDraw.drawLine(c[3],c[0],r,g,b);
-        DebugDraw.drawLine(c[4],c[5],r,g,b); DebugDraw.drawLine(c[5],c[6],r,g,b);
-        DebugDraw.drawLine(c[6],c[7],r,g,b); DebugDraw.drawLine(c[7],c[4],r,g,b);
-        DebugDraw.drawLine(c[0],c[4],r,g,b); DebugDraw.drawLine(c[1],c[5],r,g,b);
-        DebugDraw.drawLine(c[2],c[6],r,g,b); DebugDraw.drawLine(c[3],c[7],r,g,b);
+        DebugDraw.drawLine(c[0],c[1],r,g,b);
+        DebugDraw.drawLine(c[1],c[2],r,g,b);
+        DebugDraw.drawLine(c[2],c[3],r,g,b);
+        DebugDraw.drawLine(c[3],c[0],r,g,b);
+        DebugDraw.drawLine(c[4],c[5],r,g,b);
+        DebugDraw.drawLine(c[5],c[6],r,g,b);
+        DebugDraw.drawLine(c[6],c[7],r,g,b);
+        DebugDraw.drawLine(c[7],c[4],r,g,b);
+        DebugDraw.drawLine(c[0],c[4],r,g,b);
+        DebugDraw.drawLine(c[1],c[5],r,g,b);
+        DebugDraw.drawLine(c[2],c[6],r,g,b);
+        DebugDraw.drawLine(c[3],c[7],r,g,b);
+    }
+}
+
+/**
+ * Thin wrappers over the non-deprecated entity APIs (`Entities.*` and `Entity.FireInput`).
+ * Replaces the old `Instance.EntFireAtName / EntFireAtTarget / FindEntity* / ConnectOutput` calls.
+ */
+class EntityUtil {
+    /** Fires `input` on every entity with this targetname (a trailing `*` wildcard is allowed). */
+    static fireByName(name: string, input: string, options: FireInputOptions = {}) {
+        Entities.FireInput({ name, input, ...options });
+    }
+
+    /** Shorthand for the `Kill` input. (A few legacy call sites keep the lowercase `"kill"` spelling via `fireByName`.) */
+    static killByName(name: string) { EntityUtil.fireByName(name, "Kill"); }
+
+    static fireOn(target: Entity, input: string, options: FireInputOptions = {}) {
+        target.FireInput({ input, ...options });
+    }
+
+    static findByName(name: string): Entity | undefined { return Entities.FindByName(name)[0]; }
+
+    static findByClass(className: string): Entity[] { return Entities.FindByClass(className); }
+
+    static findFirstByClass(className: string): Entity | undefined { return Entities.FindByClass(className)[0]; }
+
+    static onOutput(target: Entity, output: string, callback: OutputCallback): number | undefined {
+        return Entities.ConnectOutput({ target, output, callback });
     }
 }
 
@@ -614,13 +884,16 @@ class PlayerService {
 
     isPawnDucking(pawn: CSPlayerPawn) { return pawn.IsDucking() || pawn.IsDucked(); }
 
-    isPlayableTeam(team: number) { return team === 2 || team === 3; }
+    isPlayableTeam(team: number): team is PlayableTeam { return team === TEAM_T || team === TEAM_CT; }
 
-    normalizeTeam(team: number, fallback: number = 2) { return this.isPlayableTeam(team) ? team : fallback; }
+    /** The team itself if it is T or CT, otherwise `fallback` (default: T). */
+    normalizeTeam(team: number): PlayableTeam;
+    normalizeTeam<F extends number>(team: number, fallback: F): PlayableTeam | F;
+    normalizeTeam(team: number, fallback: number = TEAM_T): number { return this.isPlayableTeam(team) ? team : fallback; }
 
-    teamLabel(team: number | undefined, other: string = "-") { return team === 2 ? "T" : (team === 3 ? "CT" : other); }
+    teamLabel(team: number | undefined, other: string = "-") { return team === TEAM_T ? "T" : (team === TEAM_CT ? "CT" : other); }
 
-    botAddCommand(team: number | null) { return team === 2 ? "bot_add_t" : (team === 3 ? "bot_add_ct" : "bot_add"); }
+    botAddCommand(team: PlayableTeam | null) { return team === TEAM_T ? "bot_add_t" : (team === TEAM_CT ? "bot_add_ct" : "bot_add"); }
 
     // Console snippet that puts a player at `pos` looking along `ang`, ready to paste into the console.
     setPosCommand(pos: Vec3, ang: Ang3) {
@@ -684,7 +957,7 @@ class PlayerService {
             angles: pawn.GetEyeAngles(),
             ducking: this.isPawnDucking(pawn),
         });
-        if (this.playerStateHistory.length > 15) this.playerStateHistory.shift();
+        if (this.playerStateHistory.length > MAX_PLAYER_STATE_HISTORY) this.playerStateHistory.shift();
     }
 
     getEyeForward(pawn: CSPlayerPawn): Vec3 { return MathUtil.qAngleToForward(pawn.GetEyeAngles()); }
@@ -705,17 +978,20 @@ class CommandRegistry {
         if (handler) handler(arg);
     }
 
-    registerToggleCommand(cmdName: string, settingKey: string, label: string, { feedback = false }: { feedback?: boolean } = {}) {
+    registerToggleCommand(cmdName: string, settingKey: BoolSettingKey, label: string, { feedback = false }: { feedback?: boolean } = {}) {
         this.registerCommand(cmdName, (argStr) => {
             const s = SETTINGS[settingKey];
             s.value = TextUtil.parseToggleState(argStr, s.value);
             TextUtil.printToConsole(`> ${label} is now ${s.value ? "ON" : "OFF"}.`);
             settings.applySettingEffect(settingKey, s.value);
-            if (feedback) { settings.updateSettingsLayout(); Sounds.playSound("click"); }
+            if (feedback) {
+                settings.updateSettingsLayout();
+                Sounds.playSound("click");
+            }
         });
     }
 
-    registerMarkerToggleCommand(cmdName: string, settingKey: string, keepAngleKey: string, label: string, refresh: () => void) {
+    registerMarkerToggleCommand(cmdName: string, settingKey: BoolSettingKey, keepAngleKey: BoolSettingKey, label: string, refresh: () => void) {
         this.registerCommand(cmdName, (argStr) => {
             const setting = SETTINGS[settingKey];
             const args = TextUtil.splitArgs(argStr);
@@ -738,11 +1014,166 @@ class CommandRegistry {
             if (!t) return;
             const value = t.flag === null ? !anchorState.isActive(t.controller) : (t.flag === "1" || t.flag === "true" || t.flag === "on");
             anchorState.set(t.pawn, t.controller, value);
-            TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} ${value ? onText : offText}.`);
-            Sounds.playSound("click");
+            Feedback.click(`> Bot ${t.controller.GetPlayerName()} ${value ? onText : offText}.`);
         });
     }
 }
+
+// ============================================================================
+// MENU RULES: the single place that defines which menus/activities block which
+// ============================================================================
+
+/** Every menu / panel the script can show. */
+type MenuId =
+    | "toolbar" | "settings" | "weaponMenu" | "teleport"
+    | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory";
+
+/** Not menus, but they block menus or interactions while they run. */
+type ActivityId = "countdown" | "recording" | "scanning";
+
+type StateId = MenuId | ActivityId;
+
+/** Named sets of menus that are always treated together. */
+type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "all";
+
+/** Things a player can do in the world that menus can suppress. */
+type InteractionId = "botWeaponEquip" | "spawnSquareTeleport" | "posBalloonTeleport" | "toolbarInput";
+
+/** Menus that another menu may close automatically when it opens. */
+type AutoClosableMenu = "settings" | "weaponMenu";
+
+/** Where each state lives. The compiler requires an entry for every StateId. */
+const STATE_ACCESSORS: Record<StateId, () => boolean> = {
+    toolbar:         () => toolbar.PU_STATE.toolbarOpen,
+    settings:        () => toolbar.PU_STATE.settingsOpen,
+    weaponMenu:      () => toolbar.PU_STATE.weaponMenuOpen,
+    teleport:        () => teleportMenu.TP_STATE.open,
+    lineupTarget:    () => lineupMenus.LU_UI.targetOpen,
+    lineupScanSetup: () => lineupMenus.LU_UI.scanSetupOpen,
+    lineupResult:    () => lineupMenus.LU_UI.resultOpen,
+    grenadeHistory:  () => grenadeHistoryService.GH_UI.open,
+    countdown:       () => countdown.COUNTDOWN_STATE.active,
+    recording:       () => recorder.activeRecordSlot !== -1,
+    scanning:        () => scanner.isScanning,
+};
+
+const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
+    lineup:           ["lineupTarget", "lineupScanSetup", "lineupResult"],
+    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
+    /** Menus that take over the player's controls (toolbar and lineup/history menus are handled separately). */
+    modal:            ["teleport", "settings", "weaponMenu"],
+    all:              ["toolbar", "settings", "weaponMenu", "teleport",
+                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
+};
+
+/** How an autoclosable menu is closed. */
+const MENU_CLOSERS: Record<AutoClosableMenu, () => void> = {
+    settings:   () => settings.closeSettingsMenu(),
+    weaponMenu: () => weapons.closeWeaponMenu(),
+};
+
+type OpenRule = {
+    /** Closed first (if open), even when opening is then refused. */
+    closes?: readonly AutoClosableMenu[],
+    /** Opening is refused while any of these is open/active. */
+    blockedBy: readonly StateId[],
+};
+
+/**
+ * Opening rules, one entry per menu.
+ * NOTE: the rules are deliberately NOT symmetric; they reproduce the original behaviour exactly.
+ * e.g. the teleport menu may open on top of settings/weapon menus, but the lineup menus may not.
+ */
+const OPEN_RULES: Record<MenuId, OpenRule> = {
+    toolbar:         { blockedBy: [...MENU_GROUPS.lineupAndHistory] },
+    settings:        { closes: ["weaponMenu"], blockedBy: [...MENU_GROUPS.lineupAndHistory] },
+    weaponMenu:      { closes: ["settings"],   blockedBy: [...MENU_GROUPS.lineupAndHistory] },
+    teleport:        { blockedBy: ["teleport", ...MENU_GROUPS.lineupAndHistory] },
+    lineupTarget:    { blockedBy: [...MENU_GROUPS.modal, "grenadeHistory"] },
+    lineupScanSetup: { blockedBy: [...MENU_GROUPS.modal, "grenadeHistory"] },
+    lineupResult:    { blockedBy: [] },
+    grenadeHistory:  { blockedBy: [...MENU_GROUPS.modal, ...MENU_GROUPS.lineup] },
+};
+
+/**
+ * What suppresses each in-world interaction.
+ * NOTE: also intentionally uneven (kept from the original), e.g. clicking a spawn square is not
+ * suppressed by the scan-setup, settings or weapon menus.
+ */
+const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
+    /** USE on a bot copies its weapon (not blocked by the weapon menu). */
+    botWeaponEquip:      ["countdown", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
+    spawnSquareTeleport: ["countdown", "teleport", "lineupTarget", "lineupResult", "grenadeHistory"],
+    posBalloonTeleport:  ["teleport"],
+    /** Selecting / activating toolbar buttons. */
+    toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
+};
+
+/** Bottom hint line: the first active state wins, so the order is the priority. */
+const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
+    ["countdown"       , "Get ready..."],
+    ["recording"       , "[RELOAD] Finish Recording"],
+    ["scanning"        , "[RELOAD] Abort   ·   [INSPECT] Toggle Visibility"],
+    ["teleport"        , "[USE] Select/Confirm   ·   [RELOAD] Return/Close"],
+    ["lineupTarget"    , "[USE] Select/Add Point   ·   [RELOAD] Return/Close/Abort"],
+    ["lineupScanSetup" , "[USE] Next Row   ·   [RELOAD] Return/Close"],
+    ["lineupResult"    , "[USE] Teleport to Lineup   ·   [RELOAD] Close"],
+    ["grenadeHistory"  , "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close"],
+    ["toolbar"         , "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close"],
+];
+const DEFAULT_HINT = "[RELOAD] Enable PracticeUtils Toolbar";
+
+/** Read access to menu/activity state plus the opening and blocking rules above. */
+class Menus {
+    static isOpen(menu: MenuId): boolean { return STATE_ACCESSORS[menu](); }
+
+    static isActive(activity: ActivityId): boolean { return STATE_ACCESSORS[activity](); }
+
+    static isAnyOpen(group: MenuGroup): boolean {
+        return MENU_GROUPS[group].some(menu => STATE_ACCESSORS[menu]());
+    }
+
+    /**
+     * Call at the top of every `openXxx()`. Closes menus that must give way, then returns
+     * `false` if something still blocks opening `menu`.
+     */
+    static requestOpen(menu: MenuId): boolean {
+        const rule = OPEN_RULES[menu];
+        for (const other of rule.closes ?? []) {
+            if (STATE_ACCESSORS[other]()) MENU_CLOSERS[other]();
+        }
+        return !rule.blockedBy.some(state => STATE_ACCESSORS[state]());
+    }
+
+    static isBlocked(interaction: InteractionId): boolean {
+        return INTERACTION_BLOCKERS[interaction].some(state => STATE_ACCESSORS[state]());
+    }
+
+    static currentHint(): string {
+        for (const [state, text] of HINTS_BY_PRIORITY) {
+            if (STATE_ACCESSORS[state]()) return text;
+        }
+        return DEFAULT_HINT;
+    }
+}
+
+/** Side effects of changing a boolean setting. Keys are checked against the settings table by the compiler. */
+const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>> = {
+    xray:                  () => glow.updateAllGlows(),
+    posballoons:           () => markers.renderPosBalloons(),
+    posballoons_keepangle: () => markers.renderPosBalloons(),
+    spawnsquares:          () => markers.applySpawnSquareVisibility(),
+    noblind:               () => throws.updateNoblindState(),
+    autoregen:             (on) => cvars.applyAutoregen(on),
+    pip_preview:           (on) => cvars.applyPipPreview(on),
+    grenade_trails:        (on) => cvars.applyGrenadeTrails(on),
+    floating_damage_text:  (on) => { if (!on) floatingTexts.clearFloatingTexts(); },
+    bot_mimic:             (on) => cvars.applyBotMimic(on),
+    print_damage:          (on) => { if (on) cvars.applyRadioRelaxation(); },
+    print_flash:           (on) => { if (on) cvars.applyRadioRelaxation(); },
+    print_nade:            (on) => { if (on) cvars.applyRadioRelaxation(); },
+    print_spotted:         (on) => { if (on) cvars.applyRadioRelaxation(); else spottedService.spottedLastSeen.clear(); },
+};
 
 /** Practice settings: parsing, toggling, stepping, persistence of values and the settings menu. */
 class SettingsService {
@@ -766,35 +1197,23 @@ class SettingsService {
     }
 
     // HUD UI: SETTINGS WINDOW
-    private formatNum(name: string): string {
+    private formatNum(name: NumberSettingKey): string {
         const s = SETTINGS[name];
-        if (!s) return "";
         if (s.type === "int") return String(s.value);
-        if (s.type === "float") {
-            const n = Number(s.value);
-            return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-        }
-        return String(s.value);
+        const n = s.value;
+        return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
     }
 
     updateSettingsLayout() {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-        const windowBools = [
-            "xray", "godmode", "autoregen",
-            "posballoons", "posballoons_keepangle",
-            "spawnsquares", "spawnsquares_keepangle",
-            "noblind", "play_sounds", "autosave_lineups",
-            "print_damage", "print_flash", "print_nade", "print_spotted",
-            "debug_logs", "debugmode", "floating_damage_text",
-        ];
-        for (const name of windowBools) {
+        for (const name of SETTINGS_WINDOW_BOOLS) {
             layout.SetDialogVariableString(`pu_toggle_${name}`, `${name}_value`, TextUtil.boolText(SETTINGS[name].value));
         }
         for (const name of PU_TOOLBAR_TOGGLES) {
             layout.SetDialogVariableString(`pu_toggle_${name}_tb`, `${name}_value_tb`, TextUtil.boolText(SETTINGS[name].value));
         }
-        for (const name of ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"]) {
+        for (const name of SETTINGS_WINDOW_STEPPERS) {
             layout.SetDialogVariableString(`pu_dec_${name}`, `${name}_value`, this.formatNum(name));
         }
     }
@@ -809,55 +1228,52 @@ class SettingsService {
     }
 
     openSettingsMenu() {
-        if (toolbar.PU_STATE.weaponMenuOpen) weapons.closeWeaponMenu();
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) return;
+        if (!Menus.requestOpen("settings")) return;
         hudLayouts.setOverlayPanel("settingsOpen", "pu_settings", true, {
-            before() { settings.updateSettingsLayout(); settings.setSettingsTab(toolbar.PU_STATE.activeTab); },
+            before() {
+                settings.updateSettingsLayout();
+                settings.setSettingsTab(toolbar.PU_STATE.activeTab);
+            },
         });
     }
 
     closeSettingsMenu() { hudLayouts.setOverlayPanel("settingsOpen", "pu_settings", false); }
 
-    toggleSettingsMenu() { if (toolbar.PU_STATE.settingsOpen) this.closeSettingsMenu(); else this.openSettingsMenu(); }
+    toggleSettingsMenu() { if (Menus.isOpen("settings")) this.closeSettingsMenu(); else this.openSettingsMenu(); }
 
-    applySettingEffect(name: string, value: boolean | number | undefined) {
-        if (name === "xray") glow.updateAllGlows();
-        if (name === "posballoons" || name === "posballoons_keepangle") markers.renderPosBalloons();
-        if (name === "spawnsquares") markers.applySpawnSquareVisibility();
-        if (name === "noblind") throws.updateNoblindState();
-        if (name === "autoregen") cvars.applyAutoregen(value);
-        if (name === "pip_preview") cvars.applyPipPreview(value);
-        if (name === "grenade_trails") cvars.applyGrenadeTrails(value);
-        if (name === "floating_damage_text" && !value) floatingTexts.clearFloatingTexts();
-        if (name === "bot_mimic") cvars.applyBotMimic(value);
-        if (name === "print_spotted" && !value) spottedService.spottedLastSeen.clear();
-        if ((name === "print_damage" || name === "print_flash" || name === "print_nade" || name === "print_spotted") && value) {
-            cvars.applyRadioRelaxation();
-        }
+    /** Runs the side effect (if any) of a boolean setting having been changed. */
+    applySettingEffect(name: BoolSettingKey, value: boolean) {
+        SETTING_EFFECTS[name]?.(value);
+    }
+
+    /** Stores a value that `parseSettingValue` has already validated for this setting's type. */
+    assignSetting(name: SettingKey, value: boolean | number) {
+        const s: SettingDef = SETTINGS[name];
+        if (s.type === "bool") { if (typeof value === "boolean") s.value = value; }
+        else if (typeof value === "number") s.value = value;
     }
 
     handleToggleSetting(name: string) {
+        if (!isBoolSettingKey(name)) return;
         const s = SETTINGS[name];
-        if (!s || s.type !== "bool") return;
         s.value = !s.value;
         TextUtil.printToConsole(`> ✓ ${name} = ${s.value}`);
         this.applySettingEffect(name, s.value);
-        this.updateSettingsLayout(); Sounds.playSound("click");
+        this.updateSettingsLayout();
+        Sounds.playSound("click");
     }
 
     handleStepSetting(name: string, direction: number) {
+        if (!isNumberSettingKey(name)) return;
         const s = SETTINGS[name];
-        if (!s || (s.type !== "int" && s.type !== "float")) return;
-        const step = s.type === "int" ? 1 : 1.0;
-        let v = Number(s.value) + step * direction;
+        let v = s.value + direction;
         if (s.type === "int") v = Math.round(v);
-        if (s.min !== undefined) v = Math.max(v, s.min);
-        if (s.max !== undefined) v = Math.min(v, s.max);
+        v = Math.min(Math.max(v, s.min), s.max);
         if (v === s.value) return;
         s.value = v;
         TextUtil.printToConsole(`> ✓ ${name} = ${v}`);
-        this.updateSettingsLayout(); Sounds.playSound("click");
+        this.updateSettingsLayout();
+        Sounds.playSound("click");
     }
 
     private LastSettingsSnapshot = "";
@@ -865,12 +1281,12 @@ class SettingsService {
     private settingsSyncTickCounter = 0;
 
     tickSettingsSync() {
-        if (++this.settingsSyncTickCounter < 30) return;
+        if (++this.settingsSyncTickCounter < SETTINGS_SYNC_INTERVAL_TICKS) return;
         this.settingsSyncTickCounter = 0;
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         let snap = "";
-        for (const k of Object.keys(SETTINGS)) snap += k + "=" + String(SETTINGS[k].value) + ";";
+        for (const key of SETTING_KEYS) snap += key + "=" + String(SETTINGS[key].value) + ";";
         if (snap !== this.LastSettingsSnapshot) {
             this.LastSettingsSnapshot = snap;
             this.updateSettingsLayout();
@@ -890,7 +1306,7 @@ class SettingsService {
         TextUtil.printToConsole(`>           settings --clearspawns`);
     }
 
-    parseSettingValue(canonical: string, s: { type: string, min?: number, max?: number }, raw: string | undefined): { value?: boolean | number, error?: string } {
+    parseSettingValue(canonical: SettingKey, s: SettingDef, raw: string | undefined): { value?: boolean | number, error?: string } {
         if (s.type === "bool") {
             if (raw === undefined) return { value: true };
             if (/^(true|1|on|yes)$/i.test(raw)) return { value: true };
@@ -900,8 +1316,8 @@ class SettingsService {
         if (raw === undefined) return { error: `> ✗ --${canonical} requires a numeric value.` };
         const n = s.type === "int" ? parseInt(raw, 10) : parseFloat(raw);
         if (isNaN(n)) return { error: `> ✗ --${canonical} expects a number.` };
-        if (s.min !== undefined && n < s.min) return { error: `> ✗ --${canonical} must be ≥ ${s.min}.` };
-        if (s.max !== undefined && n > s.max) return { error: `> ✗ --${canonical} must be ≤ ${s.max}.` };
+        if (n < s.min) return { error: `> ✗ --${canonical} must be ≥ ${s.min}.` };
+        if (n > s.max) return { error: `> ✗ --${canonical} must be ≤ ${s.max}.` };
         return { value: n };
     }
 }
@@ -917,13 +1333,13 @@ class CvarService {
         if (now - this.lastCvarReadTime < CVAR_READ_INTERVAL) return;
         this.lastCvarReadTime = now;
         if (scanner.isScanning) return;
-    
+
         const regen = Console.GetConvarBoolean("sv_regeneration_force_on");
         if (regen !== undefined && regen !== SETTINGS.autoregen.value) SETTINGS.autoregen.value = regen;
-    
+
         const pip = Console.GetConvarBoolean("sv_grenade_trajectory_prac_pipreview");
         if (pip !== undefined && pip !== SETTINGS.pip_preview.value) SETTINGS.pip_preview.value = pip;
-    
+
         const trailsNum = Console.GetConvarNumber("sv_grenade_trajectory_prac_trailtime");
         if (trailsNum !== undefined) {
             const hasTrails = trailsNum > 0;
@@ -967,7 +1383,7 @@ class BotService {
                 if (!playersService.isValidEnt(pawn) || !playersService.isValidEnt(controller)) return;
                 const slot = controller.GetPlayerSlot();
                 const anchorName = `${prefix}_${slot}`;
-                Instance.EntFireAtName({ name: anchorName, input: "Kill" });
+                EntityUtil.killByName(anchorName);
                 anchors.delete(slot);
                 if (!enabled) return;
                 const pawnName = weapons.ensurePawnName(pawn, slot);
@@ -978,14 +1394,14 @@ class BotService {
             },
             clear(slot: number) {
                 if (!anchors.has(slot)) return;
-                Instance.EntFireAtName({ name: anchors.get(slot), input: "Kill" });
+                EntityUtil.killByName(anchors.get(slot));
                 anchors.delete(slot);
             },
             isActive(controller: CSPlayerController | null | undefined) {
                 if (!playersService.isValidEnt(controller)) return false;
                 const slot = controller.GetPlayerSlot();
                 if (!anchors.has(slot)) return false;
-                const anchor = Instance.FindEntityByName(anchors.get(slot));
+                const anchor = EntityUtil.findByName(anchors.get(slot));
                 if (!playersService.isValidEnt(anchor)) { anchors.delete(slot); return false; }
                 return true;
             },
@@ -1033,10 +1449,10 @@ class BotService {
     }
 
     showDuckHint(pawn: CSPlayerPawn) {
-        Instance.EntFireAtName({ name: "pu_duck_hint", input: "ShowHudHint", activator: pawn });
+        EntityUtil.fireByName("pu_duck_hint", "ShowHudHint", { activator: pawn });
         const token = ++this.duckHintToken;
-        scheduler.waitForTicks(240).then(() => {
-            if (token === this.duckHintToken) Instance.EntFireAtName({ name: "pu_duck_hint", input: "HideHudHint" });
+        scheduler.waitForTicks(DUCK_HINT_TICKS).then(() => {
+            if (token === this.duckHintToken) EntityUtil.fireByName("pu_duck_hint", "HideHudHint");
         });
     }
 
@@ -1062,19 +1478,18 @@ class BotService {
 
     findAimedBotOrReport(hostPawn: CSPlayerPawn): CSPlayerController | null {
         const controller = this.findAimedBot(hostPawn);
-        if (!controller) { TextUtil.printToConsole("> No bot in crosshair."); Sounds.playSound("error"); }
+        if (!controller) { Feedback.error("> No bot in crosshair."); }
         return controller;
     }
 
     findBotByNameOrReport(name: string | null | undefined): CSPlayerController | null {
         const controller = this.findBotByName(name);
-        if (!controller) { TextUtil.printToConsole(`> No bot named '${name}'.`); Sounds.playSound("error"); }
+        if (!controller) { Feedback.error(`> No bot named '${name}'.`); }
         return controller;
     }
 
     processBotWeaponEquip() {
-        if (countdown.COUNTDOWN_STATE.active || lineupMenus.anyLineupMenuOpen() || grenadeHistoryService.GH_UI.open ||
-            toolbar.PU_STATE.settingsOpen || teleportMenu.TP_STATE.open || toolbar.PU_STATE.toolbarOpen) return;
+        if (Menus.isBlocked("botWeaponEquip")) return;
         const hostPawn = playersService.getHostPawn();
         if (!playersService.isValidEnt(hostPawn)) return;
         if (!hostPawn.WasInputJustPressed(CSInputs.USE)) return;
@@ -1084,9 +1499,9 @@ class BotService {
         if (!controller) return;
         const myWeapon = hostPawn.GetActiveWeapon();
         if (!playersService.isValidEnt(myWeapon)) return;
-    
+
         const weaponName = weapons.getWeaponDataName(myWeapon);
-    
+
         const botPawn = controller.GetPlayerPawn();
         if (!playersService.isValidEnt(botPawn)) return;
         if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
@@ -1096,7 +1511,7 @@ class BotService {
         }
     }
 
-    placeBotsOnHistory(history: TeleportEntry[], teamFilter: number | null) {
+    placeBotsOnHistory(history: TeleportEntry[], teamFilter: PlayableTeam | null) {
         const allBots = playersService.getBots();
         if (allBots.length === 0) { TextUtil.printToConsole("> No bots available to place."); return; }
         const used = new Set();
@@ -1104,7 +1519,7 @@ class BotService {
         for (const entry of history) {
             const targetTeam = (teamFilter !== null) ? teamFilter : (entry.team || 0);
             let bot = null;
-            if (targetTeam === 2 || targetTeam === 3) {
+            if (playersService.isPlayableTeam(targetTeam)) {
                 bot = allBots.find(b => !used.has(b) && b.GetTeamNumber() === targetTeam);
             }
             if (!bot) bot = allBots.find(b => !used.has(b));
@@ -1127,7 +1542,10 @@ class BotService {
         if (args.length === 0) {
             controller = this.findAimedBotOrReport(hostPawn);
         } else if (args.length === 1) {
-            if (args[0] === "0" || args[0] === "1") { controller = this.findAimedBotOrReport(hostPawn); flag = args[0]; }
+            if (args[0] === "0" || args[0] === "1") {
+                controller = this.findAimedBotOrReport(hostPawn);
+                flag = args[0];
+            }
             else controller = this.findBotByNameOrReport(args[0]);
         } else {
             controller = this.findBotByNameOrReport(args[0]);
@@ -1135,7 +1553,7 @@ class BotService {
         }
         if (!controller) return null;
         const pawn = controller.GetPlayerPawn();
-        if (!playersService.isValidEnt(pawn)) { TextUtil.printToConsole("> Bot has no pawn."); Sounds.playSound("error"); return null; }
+        if (!playersService.isValidEnt(pawn)) { Feedback.error("> Bot has no pawn."); return null; }
         return { controller, pawn, flag };
     }
 }
@@ -1162,7 +1580,7 @@ class WeaponService {
                 try { pawn.DestroyWeapon(w); } catch (e) {}
             }
         };
-    
+
         if (PRIMARY_WEAPON_NAMES.has(fullName)) {
             for (const oldName of PRIMARY_WEAPON_NAMES) destroy(pawn.FindWeapon(oldName));
         } else if (SECONDARY_WEAPON_NAMES.has(fullName)) {
@@ -1198,13 +1616,13 @@ class WeaponService {
     equipWeaponOnPawn(pawn: CSPlayerPawn, weaponName: string | null | undefined): boolean {
         if (!weaponName) return false;
         const fullName = weaponName.startsWith("weapon_") ? weaponName : `weapon_${weaponName}`;
-    
+
         if (fullName.startsWith("weapon_knife")) {
             return this.equipKnifeForPawn(pawn, fullName);
         }
-    
+
         this.clearSameSlotFor(pawn, fullName);
-    
+
         try {
             pawn.GiveNamedItem(fullName, true);
             scheduler.waitForTicks(1).then(() => {
@@ -1221,9 +1639,7 @@ class WeaponService {
         const controller = pawn.GetPlayerController();
         if (!playersService.isValidEnt(controller)) return false;
         const isHost = controller.GetPlayerSlot() === 0;
-    
-        
-    
+
         if (controller.IsBot()) {
             if (!playersService.isValidEnt(pawn.FindWeaponBySlot(CSGearSlot.KNIFE))) {
                 pawn.GiveNamedItem("weapon_knife", true);
@@ -1232,7 +1648,7 @@ class WeaponService {
             return true;
         }
         else{
-        // Search all knife entities and kill them if their parent is the pawn
+            // Search all knife entities and kill them if their parent is the pawn
             const knives = Entities.FindByClass("weapon_knife");
             for (const knife of knives) {
                 if (knife.GetParent() === pawn) {
@@ -1240,9 +1656,9 @@ class WeaponService {
                 }
             }
         }
-    
+
         const pawnName = this.ensurePawnName(pawn, controller.GetPlayerSlot(), "pu_pawn");
-    
+
         scheduler.waitForTicks(1).then(() => {
             if (!playersService.isValidEnt(pawn)) return;
             Console.ServerCommand(
@@ -1250,28 +1666,26 @@ class WeaponService {
             );
             this.switchToKnifeNextTick(pawn);
         });
-    
+
         if (isHost) this.currentKnifeKey = fullName;
-        if (toolbar.PU_STATE.weaponMenuOpen) this.refreshWeaponMenuState();
+        if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
         return true;
     }
 
     // HUD UI: WEAPON MENU
     openWeaponMenu() {
-        if (toolbar.PU_STATE.settingsOpen) settings.closeSettingsMenu();
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) return;
+        if (!Menus.requestOpen("weaponMenu")) return;
         hudLayouts.setOverlayPanel("weaponMenuOpen", "pu_weaponmenu", true, { after: this.refreshWeaponMenuState.bind(this) });
     }
 
     closeWeaponMenu() { hudLayouts.setOverlayPanel("weaponMenuOpen", "pu_weaponmenu", false); }
 
     toggleWeaponMenu() {
-        if (toolbar.PU_STATE.weaponMenuOpen) this.closeWeaponMenu(); else this.openWeaponMenu();
+        if (Menus.isOpen("weaponMenu")) this.closeWeaponMenu(); else this.openWeaponMenu();
     }
 
     refreshWeaponMenuState() {
-        if (!toolbar.PU_STATE.weaponMenuOpen) return;
+        if (!Menus.isOpen("weaponMenu")) return;
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         const pawn = playersService.getHostPawn();
@@ -1279,9 +1693,6 @@ class WeaponService {
 
         const activeName    = this.getWeaponDataName(pawn.GetActiveWeapon());
         const isKnifeActive = !!activeName && activeName.startsWith("weapon_knife");
-
-        const knifeKeys = Object.keys(KNIFE_SUBCLASSES).filter(k => KNIFE_SUBCLASSES[k] !== null);
-        const knifeSet  = new Set(knifeKeys);
 
         // Single lookup path for every tile — armor and knives go through it too.
         const owns = (key: string): boolean => {
@@ -1291,8 +1702,8 @@ class WeaponService {
             try { return playersService.isValidEnt(pawn.FindWeapon(key)); } catch { return false; }
         };
 
-        for (const key of [...WEAPON_MENU_ITEMS, ...knifeKeys]) {
-            const isKnife  = knifeSet.has(key);
+        for (const key of WEAPON_MENU_TILE_KEYS) {
+            const isKnife  = KNIFE_KEY_SET.has(key);
             const equipped = owns(key);
             const active   = isKnife
                 ? (isKnifeActive && key === this.currentKnifeKey)
@@ -1310,27 +1721,23 @@ class WeaponService {
         try {
             if (itemKey.startsWith("weapon_knife")) {
                 if (this.equipKnifeForPawn(pawn, itemKey)) {
-                    TextUtil.printToConsole(`> Gave ${itemKey}.`);
-                    Sounds.playSound("click");
+                    Feedback.click(`> Gave ${itemKey}.`);
                 } else {
-                    TextUtil.printToConsole(`> Failed to give ${itemKey}.`);
-                    Sounds.playSound("error");
+                    Feedback.error(`> Failed to give ${itemKey}.`);
                 }
                 this.refreshWeaponMenuState();
                 return;
             }
-    
+
             if (itemKey.startsWith("item_") || WEAPON_MENU_DIRECT_ITEMS.has(itemKey)) {
                 pawn.GiveNamedItem(itemKey, true);
             } else {
                 this.equipWeaponOnPawn(pawn, itemKey);
             }
-            TextUtil.printToConsole(`> Gave ${itemKey}.`);
-            Sounds.playSound("click");
+            Feedback.click(`> Gave ${itemKey}.`);
             this.refreshWeaponMenuState();
         } catch (e) {
-            TextUtil.printToConsole(`> Failed to give ${itemKey}: ${e}`);
-            Sounds.playSound("error");
+            Feedback.error(`> Failed to give ${itemKey}: ${e}`);
         }
     }
 }
@@ -1348,10 +1755,10 @@ class HudLayouts {
         });
         const combined = paddedLines.join('\n');
         const s = combined.replace(/ /g, NBSP).replace(/\n/g, " ");
-        Instance.EntFireAtName({ name: name, input: "Kill" });
+        EntityUtil.killByName(name);
         Console.ServerCommand(`ent_create env_hudhint { "message" "${s}" "targetname" "${name}" };`);
         scheduler.waitForTicks(1).then(() => {
-            Instance.EntFireAtName({ name, input: "ShowHudHint", activator: playersService.getHostPawn() ?? undefined });
+            EntityUtil.fireByName(name, "ShowHudHint", { activator: playersService.getHostPawn() ?? undefined });
         });
     }
 
@@ -1364,7 +1771,7 @@ class HudLayouts {
         const layout = this.getHudLayout();
         if (!layout) return;
         layout.SetHasClassForPlayer(slot, "pu_welcome", "Show", true);
-        scheduler.waitForTicks(256).then(() => {
+        scheduler.waitForTicks(WELCOME_TEXT_TICKS).then(() => {
             const l = this.getHudLayout();
             if (l) l.SetHasClassForPlayer(slot, "pu_welcome", "Show", false);
         });
@@ -1393,14 +1800,14 @@ class HudLayouts {
     // HUD UI: LAYOUT HELPERS
     getHudLayout() {
         const now = Instance.GetGameTime();
-        if (playersService.isValidEnt(this.CachedLayout) && now - this.CachedLayoutTime < 1.0) return this.CachedLayout;
-        this.CachedLayout = (Instance.FindEntityByName(HUD_LAYOUT_NAME) as HudLayout | undefined) ?? null;
+        if (playersService.isValidEnt(this.CachedLayout) && now - this.CachedLayoutTime < HUD_LAYOUT_CACHE_SECONDS) return this.CachedLayout;
+        this.CachedLayout = (EntityUtil.findByName(HUD_LAYOUT_NAME) as HudLayout | undefined) ?? null;
         this.CachedLayoutTime = now;
         return this.CachedLayout;
     }
 
     ensureHudLayout() {
-        const existing = Instance.FindEntityByName(HUD_LAYOUT_NAME);
+        const existing = EntityUtil.findByName(HUD_LAYOUT_NAME);
         if (existing === undefined || existing === null) {
             Console.ServerCommand(`ent_create custom_hud_layout { targetname "${HUD_LAYOUT_NAME}" layout "${HUD_LAYOUT_PATH}" }`);
             this.CachedLayout = null;
@@ -1432,32 +1839,11 @@ class HudLayouts {
     updatePersistentOverlay() {
         const layout = this.getHudLayout();
         if (!layout) return;
-        this.setCachedClass(layout, "pu_hint", "Hidden", toolbar.PU_STATE.settingsOpen || toolbar.PU_STATE.weaponMenuOpen);
-    
-        let hintText;
-        if (countdown.COUNTDOWN_STATE.active) {
-            hintText = "Get ready...";
-        } else if (recorder.activeRecordSlot !== -1) {
-            hintText = "[RELOAD] Finish Recording";
-        } else if (scanner.isScanning) {
-            hintText = "[RELOAD] Abort   ·   [INSPECT] Toggle Visibility";
-        } else if (teleportMenu.TP_STATE.open) {
-            hintText = "[USE] Select/Confirm   ·   [RELOAD] Return/Close";
-        } else if (lineupMenus.LU_UI.targetOpen) {
-            hintText = "[USE] Select/Add Point   ·   [RELOAD] Return/Close/Abort";
-        } else if (lineupMenus.LU_UI.scanSetupOpen) {
-            hintText = "[USE] Next Row   ·   [RELOAD] Return/Close";
-        } else if (lineupMenus.LU_UI.resultOpen) {
-            hintText = "[USE] Teleport to Lineup   ·   [RELOAD] Close";
-        } else if (grenadeHistoryService.GH_UI.open) {
-            hintText = "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close";
-        } else if (toolbar.PU_STATE.toolbarOpen) {
-            hintText = "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close";
-        } else {
-            hintText = "[RELOAD] Enable PracticeUtils Toolbar";
-        }
+        this.setCachedClass(layout, "pu_hint", "Hidden", Menus.isOpen("settings") || Menus.isOpen("weaponMenu"));
+
+        const hintText = Menus.currentHint();
         this.setCachedText(layout, "pu_hint", "hint_text", hintText);
-    
+
         menuInput.updateMenuNav();
     }
 
@@ -1469,7 +1855,8 @@ class HudLayouts {
         layout.SetHasClass(panelId, "Hidden", !open);
         layout.SetInputCaptureEnabled(0, open);
         if (open && after) after();
-        this.updatePersistentOverlay(); Sounds.playSound("click");
+        this.updatePersistentOverlay();
+        Sounds.playSound("click");
     }
 }
 
@@ -1497,7 +1884,7 @@ class HudMessageFeed {
         rowsVisible: Array(MAX_MESSAGES).fill(null),
         icons:       Array(MAX_MESSAGES).fill(null),
         times:       Array(MAX_MESSAGES).fill(null),
-        parts:       Array(MAX_MESSAGES).fill(null).map(() => Array(6).fill(null)),
+        parts:       Array(MAX_MESSAGES).fill(null).map(() => Array(MAX_MSG_PARTS).fill(null)),
     };
 
     clearLayoutCache() {
@@ -1510,13 +1897,13 @@ class HudMessageFeed {
     getWeaponIconClass(weapon: CSWeaponBase | null | undefined, inflictor: Entity | null | undefined): string {
         if (playersService.isValidEnt(weapon)) {
             const cls = weapons.getWeaponDataName(weapon) || "";
-    
+
             if (cls.startsWith("weapon_")) {
                 if (cls === "weapon_m4a1_silencer") return "IconM4a1Silencer";
                 if (cls === "weapon_usp_silencer") return "IconUspSilencer";
                 if (cls === "weapon_m4a1_silencer_off") return "IconM4a1SilencerOff";
                 if (cls === "weapon_usp_silencer_off") return "IconUspSilencerOff";
-    
+
                 const name = cls.replace("weapon_", "");
                 const pascal = name.split('_').filter(p => p.length > 0).map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('');
                 return `Icon${pascal}`;
@@ -1532,7 +1919,10 @@ class HudMessageFeed {
         return "IconFall";
     }
 
-    private markDirtyCell(row: number, part: number) { this.dirtyCells.add(row + "_" + part); this.hudDirty = true; }
+    private markDirtyCell(row: number, part: number) {
+        this.dirtyCells.add(row + "_" + part);
+        this.hudDirty = true;
+    }
 
     private markDirtyRow(row: number) { this.markDirtyCell(row, -1); }
 
@@ -1540,7 +1930,7 @@ class HudMessageFeed {
         if (typeof parts === "string") parts = [[parts, "Default"]];
         const now = Instance.GetGameTime();
         const replayTime = this.activeReplayTime;
-    
+
         if (replaceKey) {
             for (let i = this.hudMessages.length - 1; i >= 0; i--) {
                 const m = this.hudMessages[i];
@@ -1553,7 +1943,7 @@ class HudMessageFeed {
                 }
             }
         }
-    
+
         if (agg && agg.key && agg.accum != null) {
             for (let i = this.hudMessages.length - 1; i >= 0; i--) {
                 const m = this.hudMessages[i];
@@ -1600,7 +1990,7 @@ class HudMessageFeed {
         const rawIsIcon = !!(part && part[2]);
         const isIcon = rawIsIcon && hasImgPanel;
         const isText = !rawIsIcon && !!(part && part[0] != null && part[0] !== "");
-    
+
         if (cached) {
             if (cached.isIcon === isIcon && cached.isText === isText) {
                 if (isIcon && cached.iconClass === part[2]) return;
@@ -1608,10 +1998,10 @@ class HudMessageFeed {
                 if (!isIcon && !isText) return;
             }
         }
-    
+
         const labelId = `pu_msg_p${p}_${i}`;
         const imgId   = `pu_msg_p${p}_${i}_img`;
-    
+
         if (cached) {
             if (cached.color) layout.SetHasClass(labelId, cached.color, false);
             if (hasImgPanel) {
@@ -1619,7 +2009,7 @@ class HudMessageFeed {
                 if (cached.sizeClass) layout.SetHasClass(imgId, cached.sizeClass, false);
             }
         }
-    
+
         if (isIcon) {
             const sizeClass = GrenadeCatalog.getIconSizeClass(part[2] as string);
             layout.SetHasClass(imgId, part[2] as string, true);
@@ -1667,7 +2057,7 @@ class HudMessageFeed {
             if (typeClass)            layout.SetHasClass(iconId, typeClass, true);
             this.layoutCache.icons[i] = typeClass;
         }
-    
+
         const timeLabelId = `pu_msg_time_${i}`;
         const hasTime = (msg.replayTime !== null && msg.replayTime !== undefined);
         if (this.layoutCache.times[i] !== hasTime) {
@@ -1677,7 +2067,7 @@ class HudMessageFeed {
         if (hasTime) {
             layout.SetDialogVariableString(timeLabelId, `msg_time_${i}`, `${msg.replayTime!.toFixed(2)}s`);
         }
-    
+
         for (let p = 0; p < MAX_MSG_PARTS; p++) this.renderPart(layout, i, p, msg.parts[p]);
     }
 
@@ -1688,7 +2078,10 @@ class HudMessageFeed {
             this.lastExpiryCheckTime = now;
             const initialLen = this.hudMessages.length;
             this.hudMessages = this.hudMessages.filter(m => now - m.time < MESSAGE_LIFETIME);
-            if (this.hudMessages.length !== initialLen) { this.structuralDirty = true; this.hudDirty = true; }
+            if (this.hudMessages.length !== initialLen) {
+                this.structuralDirty = true;
+                this.hudDirty = true;
+            }
         }
         if (!this.hudDirty) return;
         if (!this.structuralDirty) {
@@ -1726,14 +2119,14 @@ class FloatingTexts {
     private activeFloatingTexts: FloatingText[] = [];
 
     clearFloatingTexts() {
-        for (const text of this.activeFloatingTexts) Instance.EntFireAtName({ name: text.name, input: "Kill" });
+        for (const text of this.activeFloatingTexts) EntityUtil.killByName(text.name);
         this.activeFloatingTexts = [];
     }
 
     spawnFloatingDamageText(position: Vec3, damageAmount: number, isDucking: boolean = false) {
         const id = ++this.floatingTextCounter;
         const textName = `pu_float_dmg_${id}`;
-        const heightOffset = isDucking ? 48 : 64;
+        const heightOffset = isDucking ? FLOATING_TEXT_HEIGHT_DUCKING : FLOATING_TEXT_HEIGHT_STANDING;
         const spawnPos = {
             x: position.x + (Math.random() * 20 - 10),
             y: position.y + (Math.random() * 20 - 10),
@@ -1768,15 +2161,14 @@ class FloatingTexts {
         for (let i = this.activeFloatingTexts.length - 1; i >= 0; i--) {
             const text = this.activeFloatingTexts[i];
             const elapsed = now - text.startTime;
-            const lifespan = 1.1;
-            if (elapsed >= lifespan) {
-                Instance.EntFireAtName({ name: text.name, input: "Kill" });
+            if (elapsed >= FLOATING_TEXT_LIFESPAN) {
+                EntityUtil.killByName(text.name);
                 this.activeFloatingTexts.splice(i, 1);
                 continue;
             }
-            const progress = elapsed / lifespan;
-            const newZ = text.startZ + (progress * 55);
-            Instance.EntFireAtName({ name: text.name, input: "SetAbsOrigin", value: `${text.startX} ${text.startY} ${newZ}` });
+            const progress = elapsed / FLOATING_TEXT_LIFESPAN;
+            const newZ = text.startZ + progress * FLOATING_TEXT_RISE;
+            EntityUtil.fireByName(text.name, "SetAbsOrigin", { value: `${text.startX} ${text.startY} ${newZ}` });
         }
     }
 }
@@ -1831,50 +2223,69 @@ class LineupScanner {
         }
     }
 
-    private buildThrow(targetAngles: { pitch: number, yaw: number }, eyePos: Vec3): { spawn: Vec3, velocity: Vec3 } {
-        const fwd    = MathUtil.getAdjustedForward(targetAngles.pitch, targetAngles.yaw);
-        const info   = GrenadeCatalog.parseThrowType(this.throwType);
+    /**
+     * Everything about the reference throw that does NOT depend on the aim angle.
+     * Computed once per scan; `buildThrow` then only does the per-angle math.
+     * When a reference throw was captured (`refThrow`) its measured values win over the built-in constants.
+     */
+    private createThrowParams(eyePos: Vec3): ThrowParams {
+        const info = GrenadeCatalog.parseThrowType(this.throwType);
         const isJump = info.isJump;
         const isDuck = info.isDuck;
         const isMoving = info.moveDir !== "" && isJump;
-    
-        const moveRad = (targetAngles.yaw + this.moveDirToYawOffset(info.moveDir)) * DEG2RAD;
-        const armSpeed = this.getThrowArmSpeed(this.throwClick);
-    
-        const posOffset  = isMoving ? JUMP_FORWARD_OFFSET : 0;
-        const forwardVel = isMoving ? JUMP_FORWARD_VEL    : 0;
-    
-        const dynOk = this.refThrow.eyeZ !== null && this.refThrow.throwType === this.throwType && this.refThrow.throwClick === this.throwClick;
-    
-        let spawnEyeZ;
-        if (dynOk) spawnEyeZ = this.refThrow.eyeZ!;
-        else {
+        const ref = this.refThrow;
+
+        const refMatches = ref.eyeZ !== null && ref.throwType === this.throwType && ref.throwClick === this.throwClick;
+        const useRefMoving = refMatches && isMoving;
+        const useRefStanding = refMatches && !isMoving;
+
+        let spawnEyeZ: number;
+        if (refMatches) {
+            spawnEyeZ = ref.eyeZ!;
+        } else {
             let viewOffsetZ = 0;
             if (this.throwClick === "middle") viewOffsetZ -= 6.0;
             if (this.throwClick === "right")  viewOffsetZ -= 12.0;
             spawnEyeZ = eyePos.z + viewOffsetZ + (isJump ? (isDuck ? JUMP_HEIGHT_DUCK : JUMP_HEIGHT) : 0);
         }
-    
-        const jumpV = isJump ? (dynOk && this.refThrow.jumpVelZ !== null ? this.refThrow.jumpVelZ : (isDuck ? JUMP_VEL_Z_DUCK : JUMP_VEL_Z)) : 0;
-    
-        const effPosOffset = dynOk && isMoving && this.refThrow.posOffset !== null ? this.refThrow.posOffset : posOffset;
-        const effFwdVel    = dynOk && isMoving && this.refThrow.fwdVel    !== null ? this.refThrow.fwdVel    : forwardVel;
-    
-        const worldPosX = dynOk && !isMoving && this.refThrow.worldPosX !== null ? this.refThrow.worldPosX : 0;
-        const worldPosY = dynOk && !isMoving && this.refThrow.worldPosY !== null ? this.refThrow.worldPosY : 0;
-        const worldVelX = dynOk && !isMoving && this.refThrow.worldVelX !== null ? this.refThrow.worldVelX : 0;
-        const worldVelY = dynOk && !isMoving && this.refThrow.worldVelY !== null ? this.refThrow.worldVelY : 0;
-    
+
+        const defaultJumpVelZ = isDuck ? JUMP_VEL_Z_DUCK : JUMP_VEL_Z;
+        const jumpVelZ = isJump ? (refMatches && ref.jumpVelZ !== null ? ref.jumpVelZ : defaultJumpVelZ) : 0;
+
+        const defaultPosOffset = isMoving ? JUMP_FORWARD_OFFSET : 0;
+        const defaultForwardVel = isMoving ? JUMP_FORWARD_VEL : 0;
+
+        return {
+            eyePos,
+            spawnEyeZ,
+            armSpeed: this.getThrowArmSpeed(this.throwClick),
+            isMoving,
+            moveYawOffset: this.moveDirToYawOffset(info.moveDir),
+            posOffset: useRefMoving && ref.posOffset !== null ? ref.posOffset : defaultPosOffset,
+            forwardVel: useRefMoving && ref.fwdVel !== null ? ref.fwdVel : defaultForwardVel,
+            worldPosX: useRefStanding && ref.worldPosX !== null ? ref.worldPosX : 0,
+            worldPosY: useRefStanding && ref.worldPosY !== null ? ref.worldPosY : 0,
+            worldVelX: useRefStanding && ref.worldVelX !== null ? ref.worldVelX : 0,
+            worldVelY: useRefStanding && ref.worldVelY !== null ? ref.worldVelY : 0,
+            jumpVelZ,
+        };
+    }
+
+    /** Where a grenade thrown at `targetAngles` spawns and how fast it leaves the hand. */
+    private buildThrow(targetAngles: { pitch: number, yaw: number }, t: ThrowParams): { spawn: Vec3, velocity: Vec3 } {
+        const fwd = MathUtil.getAdjustedForward(targetAngles.pitch, targetAngles.yaw);
+        const moveRad = (targetAngles.yaw + t.moveYawOffset) * DEG2RAD;
+
         const throwOrigin = {
-            x: eyePos.x + (isMoving ? Math.cos(moveRad) * effPosOffset : 0) + worldPosX,
-            y: eyePos.y + (isMoving ? Math.sin(moveRad) * effPosOffset : 0) + worldPosY,
-            z: spawnEyeZ,
+            x: t.eyePos.x + (t.isMoving ? Math.cos(moveRad) * t.posOffset : 0) + t.worldPosX,
+            y: t.eyePos.y + (t.isMoving ? Math.sin(moveRad) * t.posOffset : 0) + t.worldPosY,
+            z: t.spawnEyeZ,
         };
         const spawn = MathUtil.pointAhead(throwOrigin, fwd, ARM_REACH_DISTANCE);
         const velocity = {
-            x: fwd.x * armSpeed + (isMoving ? Math.cos(moveRad) * effFwdVel : 0) + worldVelX,
-            y: fwd.y * armSpeed + (isMoving ? Math.sin(moveRad) * effFwdVel : 0) + worldVelY,
-            z: fwd.z * armSpeed + jumpV,
+            x: fwd.x * t.armSpeed + (t.isMoving ? Math.cos(moveRad) * t.forwardVel : 0) + t.worldVelX,
+            y: fwd.y * t.armSpeed + (t.isMoving ? Math.sin(moveRad) * t.forwardVel : 0) + t.worldVelY,
+            z: fwd.z * t.armSpeed + t.jumpVelZ,
         };
         return { spawn, velocity };
     }
@@ -1882,7 +2293,7 @@ class LineupScanner {
     getAllGrenades() {
         const a = [];
         for (const cls of GRENADE_CLASSES) {
-            for (const e of Instance.FindEntitiesByClass(cls)) {
+            for (const e of EntityUtil.findByClass(cls)) {
                 const name = e.GetEntityName() || "";
                 if (name.startsWith("sim_nade_") || name.startsWith("sim_smk_")) continue;
                 a.push(e);
@@ -1922,16 +2333,16 @@ class LineupScanner {
         const preState = this.scanPreState;
         this.scanPreState = null;
         if (!preState) return;
-    
+
         Console.SetConvar("sv_grenade_trajectory_time_spectator", preState.trajectoryTimeSpectator);
-    
+
         const humans   = preState.pawns.filter(p => !p.isBot && playersService.isPlayableTeam(p.team));
-        const tBotSnaps  = preState.pawns.filter(p => p.isBot && p.team === 2);
-        const ctBotSnaps = preState.pawns.filter(p => p.isBot && p.team === 3);
-    
-        for (let i = 0; i < tBotSnaps.length; i++)  Console.ServerCommand("bot_add_t");
-        for (let i = 0; i < ctBotSnaps.length; i++) Console.ServerCommand("bot_add_ct");
-    
+        const tBotSnaps  = preState.pawns.filter(p => p.isBot && p.team === TEAM_T);
+        const ctBotSnaps = preState.pawns.filter(p => p.isBot && p.team === TEAM_CT);
+
+        for (let i = 0; i < tBotSnaps.length; i++)  Console.ServerCommand(playersService.botAddCommand(TEAM_T));
+        for (let i = 0; i < ctBotSnaps.length; i++) Console.ServerCommand(playersService.botAddCommand(TEAM_CT));
+
         const expectedBots = tBotSnaps.length + ctBotSnaps.length;
         for (let i = 0; i < 60; i++) {
             let playerPawns = 0;
@@ -1945,7 +2356,7 @@ class LineupScanner {
             await scheduler.waitForTicks(1);
         }
         await scheduler.waitForTicks(2);
-    
+
         const placePawn = (pawn: CSPlayerPawn, snap: PawnSnapshot, pos: Vec3 = snap) => {
             positions.doTeleport(pawn, {
                 x: pos.x, y: pos.y, z: pos.z,
@@ -1954,7 +2365,7 @@ class LineupScanner {
                 weapon: snap.weapon,
             }, false);
         };
-    
+
         for (const p of humans) {
             const ctrl = Instance.GetPlayerController(p.slot);
             if (!playersService.isValidEnt(ctrl)) continue;
@@ -1962,9 +2373,9 @@ class LineupScanner {
             if (!playersService.isValidEnt(pawn)) continue;
             placePawn(pawn, p, (p.slot === 0 && lineupMenus.scanOrigin) ? lineupMenus.scanOrigin : p);
         }
-    
+
         const allBots = playersService.getBots();
-        const placeBots = (team: number, snaps: PawnSnapshot[]) => {
+        const placeBots = (team: PlayableTeam, snaps: PawnSnapshot[]) => {
             const ctrls = allBots.filter(b => b.GetTeamNumber() === team);
             for (let i = 0; i < snaps.length && i < ctrls.length; i++) {
                 const ctrl = ctrls[i];
@@ -1974,9 +2385,9 @@ class LineupScanner {
                 if (snaps[i].ducking) bots.BotAnchors.duck.set(pawn, ctrl, true);
             }
         };
-        placeBots(2, tBotSnaps);
-        placeBots(3, ctBotSnaps);
-    
+        placeBots(TEAM_T, tBotSnaps);
+        placeBots(TEAM_CT, ctBotSnaps);
+
         glow.updateAllGlows(true);
         markers.renderPosBalloons();
     }
@@ -1985,12 +2396,12 @@ class LineupScanner {
     startScanExecution(params: { yawRange: number, pitchRange: number, stepSize: number }) {
         const pawn = playersService.getHostPawn();
         if (!pawn) return;
-    
+
         this.scanPreState = this.captureScanPreState();
-    
+
         Console.SetConvar("sv_grenade_trajectory_time_spectator", 0);
         Console.ServerCommand("bot_kick");
-    
+
         const yR = params.yawRange;
         const pR = params.pitchRange;
         let   st = params.stepSize;
@@ -2000,15 +2411,18 @@ class LineupScanner {
         const sp = ang.pitch - pR, ep = ang.pitch + pR;
         const numY = ((ey - sy) / st) + 1;
         const numP = ((ep - sp) / st) + 1;
-        lineupMenus.foundLineups = []; this.scanQueue = []; this.activeProjectiles = [];
+        lineupMenus.foundLineups = [];
+        this.scanQueue = [];
+        this.activeProjectiles = [];
         this.scanTicksElapsed = 0;
         throws.grenadeTracker.clear();
         throws.knownProjectileEntities = this.snapshotAllGrenades();
+        const throwParams = this.createThrowParams(this.scanEyePos!);
         for (let yi = 0; yi < numY; yi++) {
             const y = sy + yi * st;
             for (let pi = 0; pi < numP; pi++) {
                 const p = sp + pi * st;
-                const r = this.buildThrow({ pitch: p, yaw: y }, this.scanEyePos!);
+                const r = this.buildThrow({ pitch: p, yaw: y }, throwParams);
                 this.scanQueue.push({ pitch: p, yaw: y, vx: r.velocity.x, vy: r.velocity.y, vz: r.velocity.z, spawn: r.spawn });
             }
         }
@@ -2026,7 +2440,7 @@ class LineupScanner {
 
     async finalizeScan(wasAborted: boolean): Promise<void> {
         for (const p of this.activeProjectiles) {
-            const e = Instance.FindEntityByName(p.id);
+            const e = EntityUtil.findByName(p.id);
             if (playersService.isValidEnt(e)) e.Kill();
         }
         Console.ServerCommand(`ent_fire sim_nade_* kill`);
@@ -2035,17 +2449,19 @@ class LineupScanner {
         cvars.applyPipPreview(SETTINGS.pip_preview.value);
         cvars.applyGrenadeTrails(SETTINGS.grenade_trails.value);
         const done = this.totalScanAngles - this.scanQueue.length - this.activeProjectiles.length;
-        this.isScanning = false; this.scanQueue = []; this.activeProjectiles = [];
+        this.isScanning = false;
+        this.scanQueue = [];
+        this.activeProjectiles = [];
         hudLayouts.updatePersistentOverlay();
-    
+
         TextUtil.printToConsole(wasAborted
             ? `> Scan aborted — ${done}/${this.totalScanAngles} angles, ${lineupMenus.foundLineups.length} lineups.`
             : `> Scan done: ${lineupMenus.foundLineups.length} valid paths.`);
-    
+
         lineupMenus.hideScanProgressPanel();
-    
+
         await this.restoreScanPreState();
-    
+
         if (lineupMenus.foundLineups.length > 0) {
             lineupMenus.foundLineups.sort((a, b) => a.duration - b.duration);
             lineupMenus.openResultMenu(2);
@@ -2053,13 +2469,13 @@ class LineupScanner {
             if (lineupMenus.LU_UI.scanReopenToolbar) toolbar.reopenToolbarAtLineup(lineupMenus.LU_UI.scanReopenSubIdx);
         } else {
             hudLayouts.refreshHud("LineupEmptyUI", "No lineups found");
-            scheduler.waitForTicks(120).then(() => {
+            scheduler.waitForTicks(LINEUP_EMPTY_HINT_TICKS).then(() => {
                 hudLayouts.closeHud("LineupEmptyUI");
                 if (lineupMenus.LU_UI.scanReopenToolbar) toolbar.reopenToolbarAtLineup(lineupMenus.LU_UI.scanReopenSubIdx);
             });
         }
-    
-        await scheduler.waitForTicks(32);
+
+        await scheduler.waitForTicks(SCAN_SOUND_STOP_DELAY_TICKS);
         Console.ServerCommand(`stopsound`);
         Console.ServerCommand(`volume 1`);
         Sounds.playSound(wasAborted && lineupMenus.foundLineups.length === 0 ? "error" : "success");
@@ -2069,10 +2485,10 @@ class LineupScanner {
         if (!this.isScanning) return;
         this.scanTicksElapsed++;
         lineupMenus.updateScanProgressPanel();
-    
+
         const nadeType    = GrenadeCatalog.grenadeClassToType(this.scannedGrenadeClass);
         const maxInFlight = SETTINGS.lineup_max_projectiles.value;
-    
+
         const spawnThisTick = (this.scanTicksElapsed % 2) === 0;
         if (spawnThisTick && this.scanQueue.length > 0 && this.activeProjectiles.length < maxInFlight) {
             const node = this.scanQueue.shift()!;
@@ -2089,10 +2505,10 @@ class LineupScanner {
             }
             if (playersService.isValidEnt(spawned)) {
                 spawned.SetEntityName(id);
-                Instance.EntFireAtTarget({ target: spawned, input: "DisableShadow" });
+                EntityUtil.fireOn(spawned, "DisableShadow");
                 if (menuInput.hideScanGrenade) {
-                    Instance.EntFireAtTarget({ target: spawned, input: "setscale", value: "0" });
-                    Instance.EntFireAtTarget({ target: spawned, input: "Alpha", value: "0" });
+                    EntityUtil.fireOn(spawned, "setscale", { value: "0" });
+                    EntityUtil.fireOn(spawned, "Alpha", { value: "0" });
                 }
                 this.activeProjectiles.push({
                     id, ent: spawned,
@@ -2102,7 +2518,7 @@ class LineupScanner {
                 });
             }
         }
-    
+
         for (let i = this.activeProjectiles.length - 1; i >= 0; i--) {
             const item = this.activeProjectiles[i];
             item.age++;
@@ -2114,14 +2530,14 @@ class LineupScanner {
                 const timedOut = item.spawnGameTime !== null && (now - item.spawnGameTime) >= GRENADE_MAX_LIFETIME_G;
                 if (stopped || timedOut) {
                     this.checkAndAddLineup(item, ent.GetAbsOrigin(), now);
-                    Instance.EntFireAtTarget({ target: ent, input: "kill" });
+                    EntityUtil.fireOn(ent, "kill");
                     this.activeProjectiles.splice(i, 1);
                 } else if (item.age > MAX_SCAN_TICKS) {
-                    Instance.EntFireAtTarget({ target: ent, input: "kill" });
+                    EntityUtil.fireOn(ent, "kill");
                     this.activeProjectiles.splice(i, 1);
                 }
             } else if (item.spawnGameTime !== null) {
-                Instance.EntFireAtName({ name: "inferno", input: "kill" });
+                EntityUtil.fireByName("inferno", "kill");
                 if (item.path.length > 0) this.checkAndAddLineup(item, item.path[item.path.length - 1], now);
                 this.activeProjectiles.splice(i, 1);
             } else if (item.age > 10) {
@@ -2147,7 +2563,7 @@ class LineupScanner {
 
     // LINEUP: ZONE RENDERING
     drawTargetZone(pawn: CSPlayerPawn | null | undefined) {
-        const focusIdx = (lineupMenus.LU_UI.targetOpen && lineupMenus.LU_UI.targetRow === 1) ? lineupMenus.LU_UI.targetZoneIdx : lineupMenus.activeZoneIndex;
+        const focusIdx = (Menus.isOpen("lineupTarget") && lineupMenus.LU_UI.targetRow === 1) ? lineupMenus.LU_UI.targetZoneIdx : lineupMenus.activeZoneIndex;
         for (let i = 0; i < MAX_ZONES; i++) {
             const z = lineupMenus.zones[i];
             const [r, g, b] = ZONE_COLORS[i];
@@ -2178,14 +2594,14 @@ class LineupScanner {
 
     // LINEUP: RENDERING OVERLAYS
     drawLineupOverlay() {
-        if (!lineupMenus.LU_UI.resultOpen || !lineupMenus.foundLineups.length) return;
+        if (!Menus.isOpen("lineupResult") || !lineupMenus.foundLineups.length) return;
         const lu = lineupMenus.foundLineups[lineupMenus.LU_UI.resultIndex];
         if (lu?.path?.length > 1) {
             const baseColor = ZONE_COLORS[lu.zoneIndex ?? 0];
             const r = Math.min(255, baseColor[0] + 100);
             const g = Math.min(255, baseColor[1] + 100);
             const b = Math.min(255, baseColor[2] + 100);
-    
+
             for (let j = 0; j < lu.path.length - 1; j++) {
                 DebugDraw.drawLine(lu.path[j], lu.path[j+1], r, g, b, 0.15);
             }
@@ -2226,7 +2642,7 @@ class ThrowTracker {
 
     private captureThrowInputs(pawn: CSPlayerPawn, state: ThrowInputState | null | undefined): ThrowInputState | null | undefined {
         const throwing = pawn.WasInputJustReleased(CSInputs.ATTACK) || pawn.WasInputJustReleased(CSInputs.ATTACK2) ||
-                         pawn.IsInputPressed(CSInputs.ATTACK)       || pawn.IsInputPressed(CSInputs.ATTACK2);
+            pawn.IsInputPressed(CSInputs.ATTACK)       || pawn.IsInputPressed(CSInputs.ATTACK2);
         if (!throwing) return state;
         const s = state ?? this.newThrowInputState();
         if (pawn.IsInputPressed(CSInputs.ATTACK))  s.leftclick  = true;
@@ -2272,7 +2688,7 @@ class ThrowTracker {
 
     private findNewGrenadeProjectile() {
         for (const cls of GRENADE_CLASSES) {
-            for (const ent of Instance.FindEntitiesByClass(cls)) {
+            for (const ent of EntityUtil.findByClass(cls)) {
                 if (!this.knownProjectileEntities.has(ent)) return { ent, cls };
             }
         }
@@ -2281,25 +2697,25 @@ class ThrowTracker {
 
     trackAndCatchReferenceThrow(pawn: CSPlayerPawn) {
         this.capturedRefState = this.captureThrowInputs(pawn, this.capturedRefState);
-    
+
         const found = this.findNewGrenadeProjectile();
         if (!found || !found.ent.IsValid()) return;
-    
+
         const engineSpawn = found.ent.GetAbsOrigin();
         const engineVel   = found.ent.GetAbsVelocity();
         found.ent.Kill();
-    
+
         const thrown = this.determineThrowTypeFromState(this.capturedRefState ?? this.DEFAULT_THROW_INPUT);
         if (!thrown.valid) {
             Sounds.playSound("error");
             this.capturedRefState = null;
             return;
         }
-    
+
         scanner.scannedGrenadeClass = found.cls;
         scanner.throwClick = thrown.clickStr;
         scanner.throwType  = thrown.typeStr;
-    
+
         const anchor = playersService.playerStateHistory[0] || {
             eyePos: pawn.GetEyePosition(),
             origin: pawn.GetAbsOrigin(),
@@ -2308,19 +2724,19 @@ class ThrowTracker {
         const currentAngles = pawn.GetEyeAngles();
         const fwdRef      = MathUtil.getAdjustedForward(currentAngles.pitch, currentAngles.yaw);
         const armSpeedRef = scanner.getThrowArmSpeed(scanner.throwClick);
-    
+
         const info       = GrenadeCatalog.parseThrowType(scanner.throwType);
         const isMoveRef  = info.moveDir !== "";
         const moveRadRef = (currentAngles.yaw + scanner.moveDirToYawOffset(info.moveDir)) * DEG2RAD;
-    
+
         const eyeX = engineSpawn.x - fwdRef.x * ARM_REACH_DISTANCE;
         const eyeY = engineSpawn.y - fwdRef.y * ARM_REACH_DISTANCE;
         const velX = engineVel.x   - fwdRef.x * armSpeedRef;
         const velY = engineVel.y   - fwdRef.y * armSpeedRef;
-    
+
         scanner.refThrow.eyeZ     = engineSpawn.z - fwdRef.z * ARM_REACH_DISTANCE;
         scanner.refThrow.jumpVelZ = info.isJump ? (engineVel.z - fwdRef.z * armSpeedRef) : null;
-    
+
         if (isMoveRef) {
             scanner.refThrow.posOffset = (eyeX - anchor.eyePos.x) * Math.cos(moveRadRef) + (eyeY - anchor.eyePos.y) * Math.sin(moveRadRef);
             scanner.refThrow.fwdVel    = velX * Math.cos(moveRadRef) + velY * Math.sin(moveRadRef);
@@ -2337,7 +2753,7 @@ class ThrowTracker {
         scanner.refThrow.throwClick = scanner.throwClick;
         lineupMenus.scanOrigin = anchor.origin;
         scanner.scanEyePos = anchor.eyePos;
-    
+
         lineupMenus.isWaitingForReference = false;
         lineupMenus.closeScanSetupMenu(false);
         scanner.startScanExecution({
@@ -2362,16 +2778,20 @@ class ThrowTracker {
     }
 
     updateNoblindState() {
-        Instance.EntFireAtName({ name: "noblind_balloon_*", input: "Kill" });
+        EntityUtil.killByName("noblind_balloon_*");
         flashbangs.noblindBalloons.clear();
         if (!SETTINGS.noblind.value) return;
-        const projectiles = Instance.FindEntitiesByClass("flashbang_projectile");
+        const projectiles = EntityUtil.findByClass("flashbang_projectile");
         for (const flash of projectiles) {
             if (!flash.IsValid()) continue;
             this.noblindBalloonId++;
             const pos = flash.GetAbsOrigin();
             const balloonName = `noblind_balloon_${this.noblindBalloonId}`;
-            Console.ServerCommand(`ent_create prop_door_rotating { targetname "${balloonName}" model "models/props/de_overpass/balloon.vmdl" origin "${pos.x} ${pos.y} ${pos.z}" solid 6 rendercolor "255 255 255" disableshadows 1 }`);
+            Console.ServerCommand(
+                `ent_create prop_door_rotating { targetname "${balloonName}" ` +
+                `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z}" ` +
+                `solid 6 rendercolor "255 255 255" disableshadows 1 }`
+            );
             flashbangs.noblindBalloons.set(flash, balloonName);
         }
     }
@@ -2398,20 +2818,20 @@ class ThrowTracker {
     doRethrow(pawn: CSPlayerPawn, typeStr: string | null | undefined) {
         const key = typeStr ? typeStr.toLowerCase().trim() : "last";
         const rec = this.lastGrenades[key];
-        if (!rec) { TextUtil.printToConsole(`> No recorded ${key} to rethrow.`); Sounds.playSound("error"); return; }
+        if (!rec) { Feedback.error(`> No recorded ${key} to rethrow.`); return; }
         this.spawnRecordedGrenade(pawn, rec);
         Sounds.playSound("click");
     }
 
     processGrenades(pawn: CSPlayerPawn, now: number) {
         if (scanner.isScanning) return;
-    
+
         if (!SETTINGS.print_nade.value && !SETTINGS.autosave_lineups.value &&
             this.grenadeTracker.size === 0) return;
-    
+
         const currentNades = scanner.getAllGrenades();
         const currentSet = new Set(currentNades);
-    
+
         for (const [ent, data] of this.grenadeTracker) {
             if (!currentSet.has(ent) || !ent.IsValid()) {
                 if (!data.isSimulated && SETTINGS.print_nade.value && !data.reported) {
@@ -2420,7 +2840,7 @@ class ThrowTracker {
                 this.grenadeTracker.delete(ent);
             }
         }
-    
+
         for (const ent of currentNades) {
             if (!ent.IsValid()) continue;
             const existing = this.grenadeTracker.get(ent);
@@ -2435,10 +2855,10 @@ class ThrowTracker {
                 }
                 continue;
             }
-    
+
             let ownerName = "Unknown";
             const className = ent.GetClassName();
-    
+
             if (SETTINGS.autosave_lineups.value) {
                 if (this.determineThrowTypeFromState(this.autosaveRefState ?? this.DEFAULT_THROW_INPUT).valid) {
                     const anchor = playersService.playerStateHistory[0] || {
@@ -2453,7 +2873,7 @@ class ThrowTracker {
                 }
                 this.autosaveRefState = null;
             }
-    
+
             if (SETTINGS.print_nade.value) {
                 try {
                     const owner = ent.GetOwner();
@@ -2503,9 +2923,9 @@ class ExecuteRecorder {
     updateExecuteUI() {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-    
+
         hudLayouts.setCachedClass(layout, "pu_rec_status", "Hidden", this.activeRecordSlot === -1);
-    
+
         let recordText;
         if (this.activeRecordSlot !== -1) {
             recordText = `Finish P${this.activeRecordSlot + 1}`;
@@ -2520,24 +2940,24 @@ class ExecuteRecorder {
 
     private startNewRecording() {
         this.stopAllPlayback();
-    
+
         let nextSlot = this.executeRecordings.findIndex(r => r === null);
         if (nextSlot === -1) nextSlot = 0;
-    
+
         this.activeRecordSlot = nextSlot;
         this.executeRecordings[nextSlot] = {
             grenades: [],
             weaponChanges: [],
             frames: [],
             shots: [],
-            team: 2,
+            team: TEAM_T,
             duration: 0,
         };
         this.recordStartTime = Instance.GetGameTime();
-    
+
         this.recordReopenToolbar = toolbar.hideToolbarForMenu();
         hudLayouts.updatePersistentOverlay();
-    
+
         const hostPawn = playersService.getHostPawn();
         if (playersService.isValidEnt(hostPawn)) {
             const rawTeam = hostPawn.GetTeamNumber();
@@ -2548,7 +2968,7 @@ class ExecuteRecorder {
                 this.executeRecordings[nextSlot]!.weaponChanges.push({ time: 0, weapon: weapons.getWeaponDataName(active) });
             }
         }
-    
+
         if (nextSlot > 0) {
             const prevRecs: Recording[] = [];
             for (let i = 0; i < nextSlot; i++) if (this.executeRecordings[i]) prevRecs.push(this.executeRecordings[i]!);
@@ -2564,11 +2984,11 @@ class ExecuteRecorder {
                 this.timingPlaybackStartTime = this.recordStartTime;
             }
         }
-    
+
         this.playbackGrenades = [];
         this.setPlaybackIndicator(null);
         this.updateExecuteUI();
-    
+
         TextUtil.printToConsole(`> Started recording P${nextSlot + 1}`);
     }
 
@@ -2589,14 +3009,14 @@ class ExecuteRecorder {
             }
             return;
         }
-    
+
         const rec = this.executeRecordings[this.activeRecordSlot]!;
-    
+
         let maxTime = 0;
         if (rec.frames.length > 0) maxTime = rec.frames[rec.frames.length - 1].t;
         for (const g of rec.grenades) maxTime = Math.max(maxTime, g.time);
         rec.duration = maxTime;
-    
+
         if (rec.frames.length === 0 && rec.grenades.length === 0) {
             this.executeRecordings[this.activeRecordSlot] = null;
             TextUtil.printToConsole(`> Execute P${this.activeRecordSlot + 1} was empty. Discarded.`);
@@ -2606,7 +3026,7 @@ class ExecuteRecorder {
         botPlayback.stopRecordingBotPlayback();
         this.activeRecordSlot = -1;
         this.timingPlaybackGrenades = [];
-    
+
         if (this.recordReopenToolbar) {
             this.recordReopenToolbar = false;
             toolbar.reopenToolbarAtExecute(0);
@@ -2643,25 +3063,24 @@ class ExecuteRecorder {
     handleReplayAction() {
         this.finishActiveRecording();
         this.stopAllPlayback();
-    
+
         const doPlayback = () => {
             GrenadeCatalog.killAllGrenades();
             if (this.executeMode === "bot") { botPlayback.startBotExecutes(false, "play"); return; }
-            if (!this.prepareUtilPlayback()) { TextUtil.printToConsole("> No UTIL executes to play."); Sounds.playSound("error"); return; }
+            if (!this.prepareUtilPlayback()) { Feedback.error("> No UTIL executes to play."); return; }
             this.setPlaybackIndicator("replay");
-            TextUtil.printToConsole(`> Playing ${this.playbackGrenades.length} grenades...`);
-            Sounds.playSound("success");
+            Feedback.success(`> Playing ${this.playbackGrenades.length} grenades...`);
         };
-    
+
         if (SETTINGS.exec_countdown.value) {
             const recs = this.getExecuteRecordings();
             let maxDur = 0;
             for (const r of recs) maxDur = Math.max(maxDur, r.duration);
-    
+
             const startCountdown = () => {
                 countdown.startCountdownThen(doPlayback, { showIndicator: "replay", maxDuration: maxDur });
             };
-    
+
             if (this.executeMode === "bot") {
                 botPlayback.primeBotsForPlayback(recs).then(startCountdown);
             } else {
@@ -2673,17 +3092,20 @@ class ExecuteRecorder {
     }
 
     handleLoopAction() {
-        if (this.loopPlaybackActive) { this.stopLoopPlayback(); Sounds.playSound("click"); return; }
+        if (this.loopPlaybackActive) {
+            this.stopLoopPlayback();
+            Sounds.playSound("click");
+            return;
+        }
         this.finishActiveRecording();
-    
+
         if (this.executeMode === "bot") {
             if (!botPlayback.startBotExecutes(true, "loop")) return;
         } else {
-            if (!this.prepareUtilPlayback()) { TextUtil.printToConsole("> No UTIL executes to loop."); Sounds.playSound("error"); return; }
+            if (!this.prepareUtilPlayback()) { Feedback.error("> No UTIL executes to loop."); return; }
             this.loopPlaybackActive = true;
             this.setPlaybackIndicator("loop");
-            TextUtil.printToConsole(`> Looping ${this.playbackGrenades.length} grenades...`);
-            Sounds.playSound("success");
+            Feedback.success(`> Looping ${this.playbackGrenades.length} grenades...`);
         }
         this.updateExecuteUI();
     }
@@ -2705,8 +3127,7 @@ class ExecuteRecorder {
         this.finishActiveRecording();
         this.stopAllPlayback();
         this.executeMode = this.executeMode === "bot" ? "util" : "bot";
-        TextUtil.printToConsole(`> Execute mode: ${this.executeMode.toUpperCase()}`);
-        Sounds.playSound("click");
+        Feedback.click(`> Execute mode: ${this.executeMode.toUpperCase()}`);
         this.updateExecuteUI();
     }
 
@@ -2715,8 +3136,7 @@ class ExecuteRecorder {
         for (let i = this.executeRecordings.length - 1; i >= 0; i--) {
             if (this.executeRecordings[i] !== null) {
                 this.executeRecordings[i] = null;
-                TextUtil.printToConsole(`> Cleared Execute P${i + 1}`);
-                Sounds.playSound("cleared_position");
+                Feedback.report(`> Cleared Execute P${i + 1}`, "cleared_position");
                 break;
             }
         }
@@ -2726,8 +3146,7 @@ class ExecuteRecorder {
     handleClearAllAction() {
         this.finishActiveRecording();
         this.executeRecordings = this.newExecuteRecordings();
-        TextUtil.printToConsole("> Cleared all executes.");
-        Sounds.playSound("cleared_all");
+        Feedback.report("> Cleared all executes.", "cleared_all");
         this.updateExecuteUI();
     }
 
@@ -2747,17 +3166,17 @@ class ExecuteRecorder {
     private framesEqual(a: RecordingFrame | undefined, b: RecordingFrame | undefined): boolean {
         if (!a || !b) return false;
         return Math.abs(a.x - b.x) < 0.0001 &&
-               Math.abs(a.y - b.y) < 0.0001 &&
-               Math.abs(a.z - b.z) < 0.0001 &&
-               Math.abs(a.pitch - b.pitch) < 0.0001 &&
-               Math.abs(a.yaw - b.yaw) < 0.0001 &&
-               Math.abs(a.roll - b.roll) < 0.0001 &&
-               Math.abs(a.vx - b.vx) < 0.0001 &&
-               Math.abs(a.vy - b.vy) < 0.0001 &&
-               Math.abs(a.vz - b.vz) < 0.0001 &&
-               a.duck === b.duck &&
-               a.shooting === b.shooting &&
-               a.attacking2 === b.attacking2;
+            Math.abs(a.y - b.y) < 0.0001 &&
+            Math.abs(a.z - b.z) < 0.0001 &&
+            Math.abs(a.pitch - b.pitch) < 0.0001 &&
+            Math.abs(a.yaw - b.yaw) < 0.0001 &&
+            Math.abs(a.roll - b.roll) < 0.0001 &&
+            Math.abs(a.vx - b.vx) < 0.0001 &&
+            Math.abs(a.vy - b.vy) < 0.0001 &&
+            Math.abs(a.vz - b.vz) < 0.0001 &&
+            a.duck === b.duck &&
+            a.shooting === b.shooting &&
+            a.attacking2 === b.attacking2;
     }
 
     private captureRecordingFrame(pawn: CSPlayerPawn, rec: Recording, elapsed: number) {
@@ -2773,10 +3192,10 @@ class ExecuteRecorder {
             shooting:   pawn.IsInputPressed(CSInputs.ATTACK) ? 1 : 0,
             attacking2: pawn.WasInputJustPressed(CSInputs.ATTACK2) ? 1 : 0,
         };
-    
+
         const last = rec.frames[rec.frames.length - 1];
         if (!this.framesEqual(last, newFrame)) rec.frames.push(newFrame);
-    
+
         const active = pawn.GetActiveWeapon();
         if (playersService.isValidEnt(active)) {
             // GetWeaponDataName also reports knife/weapon subclasses correctly
@@ -2790,12 +3209,12 @@ class ExecuteRecorder {
         if (this.executeMode === "util" && this.timingPlaybackIndex < this.timingPlaybackGrenades.length) {
             const targetElapsed = now - this.timingPlaybackStartTime;
             while (this.timingPlaybackIndex < this.timingPlaybackGrenades.length &&
-                   this.timingPlaybackGrenades[this.timingPlaybackIndex].time <= targetElapsed) {
+                this.timingPlaybackGrenades[this.timingPlaybackIndex].time <= targetElapsed) {
                 const g = this.timingPlaybackGrenades[this.timingPlaybackIndex++];
                 throws.spawnGrenadeWithRadio(pawn, g);
             }
         }
-    
+
         if (botPlayback.recordingBotPlayback.sessions.length > 0) {
             const bElapsed = now - botPlayback.recordingBotPlayback.startTime;
             for (const session of botPlayback.recordingBotPlayback.sessions) botPlayback.updateBotSession(session, bElapsed, true);
@@ -2805,17 +3224,17 @@ class ExecuteRecorder {
     private updateRecording(pawn: CSPlayerPawn, now: number, layout: HudLayout) {
         const elapsed = now - this.recordStartTime;
         const rec = this.executeRecordings[this.activeRecordSlot];
-    
-        if (rec && elapsed < 60) this.captureRecordingFrame(pawn, rec, elapsed);
-    
-        if (elapsed >= 60) {
+
+        if (rec && elapsed < MAX_RECORDING_SECONDS) this.captureRecordingFrame(pawn, rec, elapsed);
+
+        if (elapsed >= MAX_RECORDING_SECONDS) {
             this.handleRecordAction();
         } else {
             const m = Math.floor(elapsed / 60);
             const s = Math.floor(elapsed % 60);
             layout.SetDialogVariableString("pu_rec_timer", "rec_timer", `${m}:${s.toString().padStart(2, '0')}`);
         }
-    
+
         this.playRecordingPreviews(pawn, now);
     }
 
@@ -2823,13 +3242,13 @@ class ExecuteRecorder {
         const elapsed = now - this.playbackStartTime;
         const maxLen = this.playbackEndTime;
         this.setPlaybackTimer(layout, this.loopPlaybackActive, elapsed, maxLen);
-    
+
         while (this.playbackIndex < this.playbackGrenades.length &&
-               this.playbackGrenades[this.playbackIndex].time <= elapsed) {
+            this.playbackGrenades[this.playbackIndex].time <= elapsed) {
             const g = this.playbackGrenades[this.playbackIndex++];
             throws.spawnRecordedGrenade(pawn, g);
         }
-    
+
         if (elapsed > maxLen) {
             if (this.loopPlaybackActive) {
                 GrenadeCatalog.killAllGrenades();
@@ -2843,12 +3262,12 @@ class ExecuteRecorder {
     }
 
     updateExecuteState(pawn: CSPlayerPawn, now: number) {
-    
+
         hudFeed.activeReplayTime = this.getReplayTime(now);
-    
+
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-    
+
         if (this.activeRecordSlot !== -1)        this.updateRecording(pawn, now, layout);
         if (this.playbackGrenades.length > 0)    this.updateUtilPlayback(pawn, now, layout);
         if (botPlayback.botPlaybackState.active)        botPlayback.updateBotPlayback(now);
@@ -2866,7 +3285,7 @@ class BotPlayback {
     primeBotsForPlayback(recordings: Recording[]): Promise<boolean> {
         const botRecordings = recordings.filter(r => r.frames.length > 0);
         if (botRecordings.length === 0) return Promise.resolve(false);
-    
+
         return this.ensureBotsForPlayback(botRecordings).then((ok) => {
             if (!ok) return false;
             const { sessions } = this.buildBotSessions(botRecordings, { fallbackToFirstBot: true });
@@ -2879,20 +3298,20 @@ class BotPlayback {
         const pawn = session.botPawn;
         const rec = session.recording;
         if (!playersService.isValidEnt(pawn) || !pawn.IsAlive() || rec.frames.length === 0) return false;
-    
+
         const frame = rec.frames[0];
-    
+
         const initialWeapon = (rec.weaponChanges.length > 0 && rec.weaponChanges[0].time === 0)
             ? rec.weaponChanges[0].weapon
             : null;
-    
+
         positions.doTeleport(pawn, {
             x: frame.x, y: frame.y, z: frame.z,
             pitch: frame.pitch, yaw: frame.yaw, roll: frame.roll,
             ducking: !!frame.duck,
             weapon: initialWeapon,
         }, false);
-    
+
         session.frameIdx = 0;
         session.weaponIdx = 0;
         session.grenadeIdx = 0;
@@ -2906,8 +3325,7 @@ class BotPlayback {
     startBotExecutes(loopMode: boolean, verb: string): boolean {
         const botRecordings = recorder.getExecuteRecordings().filter(r => r.frames.length > 0);
         if (botRecordings.length === 0) {
-            TextUtil.printToConsole(`> No frame data to ${verb}.`);
-            Sounds.playSound("error");
+            Feedback.error(`> No frame data to ${verb}.`);
             return false;
         }
         this.startBotPlayback(botRecordings, loopMode);
@@ -2939,7 +3357,7 @@ class BotPlayback {
         for (const rec of recordings) {
             const team = playersService.normalizeTeam(rec.team);
             let ctrl = allBots.find(b => b.GetTeamNumber() === team && !used.has(b))
-                    || allBots.find(b => !used.has(b));
+                || allBots.find(b => !used.has(b));
             if (!ctrl && fallbackToFirstBot) ctrl = allBots[0];
             if (!playersService.isValidEnt(ctrl)) continue;
             used.add(ctrl);
@@ -2954,16 +3372,16 @@ class BotPlayback {
     startRecordingBotPlayback(recordings: Recording[]) {
         this.stopRecordingBotPlayback();
         if (recordings.length === 0) return;
-    
+
         const expectedSlot = recorder.activeRecordSlot;
         this.ensureBotsForPlayback(recordings).then((ok) => {
             if (!ok) return;
             if (recorder.activeRecordSlot !== expectedSlot) return;
-    
+
             const { sessions, maxDuration } = this.buildBotSessions(recordings);
             const primed = sessions.filter(s => this.primeBotSession(s));
             if (primed.length === 0) return;
-    
+
             this.recordingBotPlayback.sessions = primed;
             this.recordingBotPlayback.startTime = Instance.GetGameTime();
             this.recordingBotPlayback.maxDuration = maxDuration;
@@ -2992,7 +3410,7 @@ class BotPlayback {
             const team = playersService.normalizeTeam(rec.team);
             neededByTeam.set(team, (neededByTeam.get(team) || 0) + 1);
         }
-    
+
         const missingFor = (team: number, needed: number) =>
             Math.max(0, needed - playersService.getBots().filter(b => b.GetTeamNumber() === team).length);
         const countMissing = () => {
@@ -3000,9 +3418,9 @@ class BotPlayback {
             for (const [team, needed] of neededByTeam) missing += missingFor(team, needed);
             return missing;
         };
-    
+
         if (countMissing() === 0) return Promise.resolve(true);
-    
+
         for (const [team, needed] of neededByTeam) {
             const toSpawn = missingFor(team, needed);
             for (let i = 0; i < toSpawn; i++) Console.ServerCommand(playersService.botAddCommand(team));
@@ -3014,11 +3432,10 @@ class BotPlayback {
     private startBotPlayback(recordings: Recording[], loopMode: boolean) {
         this.stopBotPlayback();
         GrenadeCatalog.killAllGrenades();
-    
+
         this.ensureBotsForPlayback(recordings).then((ok) => {
             if (!ok) {
-                TextUtil.printToConsole("> Could not obtain the bots needed for playback.");
-                Sounds.playSound("error");
+                Feedback.error("> Could not obtain the bots needed for playback.");
                 return;
             }
             this.finalizeStartBotPlayback(recordings, loopMode);
@@ -3027,32 +3444,29 @@ class BotPlayback {
 
     private finalizeStartBotPlayback(recordings: Recording[], loopMode: boolean) {
         const { sessions, maxDuration } = this.buildBotSessions(recordings, { fallbackToFirstBot: true });
-    
+
         if (sessions.length === 0) {
-            TextUtil.printToConsole("> No usable bot available for playback.");
-            Sounds.playSound("error");
+            Feedback.error("> No usable bot available for playback.");
             return;
         }
-    
+
         const primed = sessions.filter(s => this.primeBotSession(s));
-    
+
         if (primed.length === 0) {
-            TextUtil.printToConsole("> Could not prime any bot for playback.");
-            Sounds.playSound("error");
+            Feedback.error("> Could not prime any bot for playback.");
             return;
         }
-    
+
         this.botPlaybackState.active = true;
         this.botPlaybackState.loop = !!loopMode;
         this.botPlaybackState.sessions = primed;
         this.botPlaybackState.startTime = Instance.GetGameTime();
         this.botPlaybackState.maxDuration = maxDuration;
         recorder.loopPlaybackActive = !!loopMode;
-    
+
         recorder.setPlaybackIndicator(loopMode ? "loop" : "replay");
-    
-        TextUtil.printToConsole(`> Playing ${primed.length} bot execute(s)${loopMode ? " (LOOP)" : ""}...`);
-        Sounds.playSound("success");
+
+        Feedback.success(`> Playing ${primed.length} bot execute(s)${loopMode ? " (LOOP)" : ""}...`);
         recorder.updateExecuteUI();
     }
 
@@ -3061,9 +3475,9 @@ class BotPlayback {
         this.botPlaybackState.active = false;
         this.botPlaybackState.loop = false;
         recorder.loopPlaybackActive = false;
-    
+
         this.releasePlaybackSessions(this.botPlaybackState);
-    
+
         recorder.setPlaybackIndicator(null);
         recorder.updateExecuteUI();
     }
@@ -3071,16 +3485,16 @@ class BotPlayback {
     updateBotPlayback(now: number) {
         if (!this.botPlaybackState.active) return;
         const elapsed = now - this.botPlaybackState.startTime;
-    
+
         const layout = hudLayouts.getHudLayout();
         if (layout) recorder.setPlaybackTimer(layout, this.botPlaybackState.loop, elapsed, this.botPlaybackState.maxDuration);
-    
+
         for (const session of this.botPlaybackState.sessions) this.updateBotSession(session, elapsed, false);
-    
+
         const allDone = this.botPlaybackState.sessions.every(s =>
             s.dead || (s.frameIdx >= s.recording.frames.length - 1 && s.grenadeIdx >= s.recording.grenades.length)
         );
-    
+
         if (allDone || elapsed > this.botPlaybackState.maxDuration + 1.0) {
             if (this.botPlaybackState.loop) {
                 GrenadeCatalog.killAllGrenades();
@@ -3103,9 +3517,9 @@ class BotPlayback {
 
     updateBotSession(session: BotSession, elapsed: number, playSounds: boolean = false) {
         const rec = session.recording;
-    
+
         if (session.dead) return;
-    
+
         let pawn = session.botPawn;
         if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) {
             if (session.initialized) {
@@ -3122,38 +3536,38 @@ class BotPlayback {
             }
             if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) return;
         }
-    
+
         if (!session.initialized) {
             if (!this.primeBotSession(session)) return;
             pawn = session.botPawn;
         }
-    
+
         while (session.weaponIdx < rec.weaponChanges.length &&
-               rec.weaponChanges[session.weaponIdx].time <= elapsed) {
+            rec.weaponChanges[session.weaponIdx].time <= elapsed) {
             const wc = rec.weaponChanges[session.weaponIdx++];
             weapons.equipWeaponOnPawn(pawn, wc.weapon);
         }
-    
+
         while (session.grenadeIdx < rec.grenades.length &&
-               rec.grenades[session.grenadeIdx].time <= elapsed) {
+            rec.grenades[session.grenadeIdx].time <= elapsed) {
             const g = rec.grenades[session.grenadeIdx++];
             throws.spawnGrenadeWithRadio(pawn, g, playSounds);
         }
-    
+
         const frames = rec.frames;
         if (frames.length === 0) return;
-    
+
         let frameIdx = session.frameIdx;
         while (frameIdx < frames.length - 1 && frames[frameIdx + 1].t <= elapsed) frameIdx++;
         const frame = frames[frameIdx];
         if (!frame) return;
-    
+
         if (frame.duck !== session.lastDuckState) {
             const ctrl = session.botController;
             if (playersService.isValidEnt(ctrl)) bots.BotAnchors.duck.set(pawn, ctrl, frame.duck);
             session.lastDuckState = frame.duck;
         }
-    
+
         const ctrl = session.botController;
         const holdingGrenade = bots.botHoldingGrenade(pawn);
         if (!holdingGrenade) {
@@ -3174,14 +3588,14 @@ class BotPlayback {
             }
             session.lastAttack2State = false;
         }
-    
+
         const targetPos = { x: frame.x, y: frame.y, z: frame.z };
         const bodyAngles = { pitch: 0, yaw: frame.yaw, roll: 0 };
         const eyeAngles  = { pitch: frame.pitch, yaw: frame.yaw, roll: frame.roll };
-    
+
         pawn.Move({ position: targetPos, angles: bodyAngles, velocity: { x: frame.vx, y: frame.vy, z: frame.vz } });
         try { pawn.SetEyeAngles(eyeAngles); } catch (e) {}
-    
+
         session.frameIdx = frameIdx;
     }
 }
@@ -3257,13 +3671,13 @@ class Countdown {
         if (!this.COUNTDOWN_STATE.active) return;
         const elapsed = now - this.COUNTDOWN_STATE.startTime;
         const remaining = this.COUNTDOWN_STATE.duration - elapsed;
-    
+
         if (remaining <= 0) {
             const onComplete = this.stopCountdown({ finished: true });
             if (onComplete) onComplete();
             return;
         }
-    
+
         const remainingInt = Math.ceil(remaining);
         if (remainingInt !== this.COUNTDOWN_STATE.lastBeepSecond) {
             Sounds.playSound("counter_beep");
@@ -3290,11 +3704,11 @@ class GrenadeHistory {
         const type = projectile.GetGrenadeType();
         const def  = GrenadeCatalog.grenadeDefByType(type);
         if (!def) return;
-    
+
         const controller  = playersService.isValidEnt(thrower) ? thrower.GetPlayerController() : null;
         const throwerName = playersService.isValidEnt(controller) ? controller.GetPlayerName() : "Unknown";
         const slot        = playersService.isValidEnt(controller) ? controller.GetPlayerSlot() : -1;
-    
+
         const hostPawn = playersService.getHostPawn();
         let anchor;
         if (thrower === hostPawn && playersService.playerStateHistory.length > 0) {
@@ -3307,17 +3721,17 @@ class GrenadeHistory {
                 ducking: playersService.isPawnDucking(thrower),
             };
         }
-    
+
         const state = slot !== -1 ? throws.pawnThrowInputTracker.get(slot) : null;
         const info  = throws.determineThrowTypeFromState(state);
         const displayThrow = info.valid
             ? GrenadeCatalog.formatThrowName(info.typeStr, info.clickStr)
             : "UNKNOWN THROW";
         if (slot !== -1) throws.pawnThrowInputTracker.delete(slot);
-    
+
         const pos = projectile.GetAbsOrigin();
         const now = Instance.GetGameTime();
-    
+
         const entry = {
             type: type,
             nadeKey: def.key,
@@ -3335,13 +3749,13 @@ class GrenadeHistory {
             airTime: null,
             path: [MathUtil.vecCopy(pos)],
         };
-    
+
         this.grenadeHistory.unshift(entry);
         if (this.grenadeHistory.length > MAX_GRENADE_HISTORY) this.grenadeHistory.pop();
         this.grenadeHistoryTracking.set(projectile, entry);
-    
+
         if (this.GH_UI.open) this.GH_UI.index++;
-    
+
         if (this.GH_UI.index >= this.grenadeHistory.length) this.GH_UI.index = Math.max(0, this.grenadeHistory.length - 1);
         if (this.GH_UI.open) this.updateGrenadeHistoryVisuals();
     }
@@ -3375,12 +3789,11 @@ class GrenadeHistory {
 
     openGrenadeHistoryMenu() {
         if (this.grenadeHistory.length === 0) {
-            TextUtil.printToConsole("> No grenades in history.");
-            Sounds.playSound("error");
+            Feedback.error("> No grenades in history.");
             return;
         }
-        if (toolbar.isModalOpen() || lineupMenus.anyLineupMenuOpen()) return;
-    
+        if (!Menus.requestOpen("grenadeHistory")) return;
+
         this.GH_UI.reopenToolbar = toolbar.hideToolbarForMenu();
         this.GH_UI.open = true;
         this.GH_UI.index = 0;
@@ -3415,7 +3828,7 @@ class GrenadeHistory {
         if (!layout || this.grenadeHistory.length === 0) return;
         const entry = this.grenadeHistory[this.GH_UI.index];
         if (!entry) return;
-    
+
         layout.SetDialogVariableString("pu_rh_row_0", "rh_index", `${this.GH_UI.index + 1} / ${this.grenadeHistory.length}`);
         layout.SetDialogVariableString("pu_rethrow_history", "rh_topinfo", entry.displayThrow);
         layout.SetDialogVariableString("pu_rh_row_2", "rh_nade", entry.nadeName);
@@ -3433,13 +3846,13 @@ class GrenadeHistory {
     }
 
     grenadeHistoryInput(pawn: CSPlayerPawn) {
-    
+
         if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
             this.closeGrenadeHistoryMenu();
             playersService.closeBuyMenuForPawn(pawn);
             return;
         }
-    
+
         if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
             const entry = this.grenadeHistory[this.GH_UI.index];
             if (entry && entry.throwerPos) {
@@ -3453,7 +3866,7 @@ class GrenadeHistory {
             playersService.closeBuyMenuForPawn(pawn);
             return;
         }
-    
+
         if (pawn.WasInputJustPressed(CSInputs.USE)) {
             const entry = this.grenadeHistory[this.GH_UI.index];
             if (entry) {
@@ -3489,8 +3902,8 @@ class PositionStore {
     }
 
     private generateSpawnsFromEntities() {
-        const terroristSpawns = Instance.FindEntitiesByClass("info_player_terrorist");
-        const counterterroristSpawns = Instance.FindEntitiesByClass("info_player_counterterrorist");
+        const terroristSpawns = EntityUtil.findByClass("info_player_terrorist");
+        const counterterroristSpawns = EntityUtil.findByClass("info_player_counterterrorist");
         const allTeams = [
             { entities: terroristSpawns, prefix: "T" },
             { entities: counterterroristSpawns, prefix: "CT" },
@@ -3520,7 +3933,6 @@ class PositionStore {
         const map = Instance.GetMapName();
         if (!masterData[map]) masterData[map] = { history: [] };
         const history = masterData[map].history;
-        const p = 100000;
         const hostPawn = playersService.getHostPawn();
         let weaponName = null;
         let team = 0;
@@ -3533,20 +3945,21 @@ class PositionStore {
             const controller = hostPawn.GetPlayerController();
             if (playersService.isValidEnt(controller)) {
                 const rawTeam = controller.GetTeamNumber();
-                team = playersService.normalizeTeam(rawTeam, 0);
+                team = playersService.normalizeTeam(rawTeam, TEAM_UNASSIGNED);
             }
         }
         const newEntry = {
-            x: (origin.x * p) / p, y: (origin.y * p) / p, z: (origin.z * p) / p,
-            pitch: (angles.pitch * p) / p, yaw: (angles.yaw * p) / p, roll: (angles.roll * p) / p,
+            x: roundPosition(origin.x), y: roundPosition(origin.y), z: roundPosition(origin.z),
+            pitch: roundPosition(angles.pitch), yaw: roundPosition(angles.yaw), roll: roundPosition(angles.roll),
             ducking: !!ducking,
             weapon: weaponName,
             team: team,
         };
         history.unshift(newEntry);
-        if (history.length > 10) history.pop();
+        if (history.length > MAX_SAVED_POSITIONS) history.pop();
         Instance.SetSaveData(JSON.stringify(masterData));
-        TextUtil.printToConsole(`> Saved position [${playersService.teamLabel(team)}]: X: ${newEntry.x} Y: ${newEntry.y} Z: ${newEntry.z} Pitch: ${newEntry.pitch} Yaw: ${newEntry.yaw} Roll: ${newEntry.roll}${newEntry.ducking ? " [DUCK]" : ""}${newEntry.weapon ? ` [${newEntry.weapon}]` : ""}; (Total Slots: ${history.length})`);
+        const coords = `X: ${newEntry.x} Y: ${newEntry.y} Z: ${newEntry.z} Pitch: ${newEntry.pitch} Yaw: ${newEntry.yaw} Roll: ${newEntry.roll}`;
+        TextUtil.printToConsole(`> Saved position [${playersService.teamLabel(team)}]: ${coords}${TextUtil.positionTags(newEntry)}; (Total Slots: ${history.length})`);
         markers.renderPosBalloons();
     }
 
@@ -3593,8 +4006,8 @@ class PositionStore {
                 if (entry.ducking) bots.showDuckHint(targetPawn);
             }
         }
-    
-        Instance.EntFireAtTarget({ target: targetPawn, input: "SetHealth", value: 100 });
+
+        EntityUtil.fireOn(targetPawn, "SetHealth", { value: 100 });
     }
 
     savePawnPosition(pawn: CSPlayerPawn) {
@@ -3604,23 +4017,38 @@ class PositionStore {
 
     handleAddSpawn(argStr: string) {
         const parsed = TextUtil.parseAddSpawnArgs(argStr);
-        if (!parsed) { TextUtil.printToConsole("> Usage: settings --addspawn { label \"...\" id \"...\" origin \"x y z\" angles \"pitch yaw roll\" color \"r g b a\" [idangle \"pitch yaw roll\"] [idcolor \"r g b a\"] }"); return; }
+        if (!parsed) {
+            TextUtil.printToConsole(
+                "> Usage: settings --addspawn { label \"...\" id \"...\" origin \"x y z\" angles \"pitch yaw roll\" " +
+                "color \"r g b a\" [idangle \"pitch yaw roll\"] [idcolor \"r g b a\"] }"
+            );
+            return;
+        }
         const { label, id, origin: originStr, angles: anglesStr, color: colorStr } = parsed;
-        if (!label || !id || !originStr || !anglesStr || !colorStr) { TextUtil.printToConsole("> Missing required fields: label, id, origin, angles, color"); return; }
+        if (!label || !id || !originStr || !anglesStr || !colorStr) {
+            TextUtil.printToConsole("> Missing required fields: label, id, origin, angles, color");
+            return;
+        }
         const origin = TextUtil.parseNumberList(originStr, 3);
         const angles = TextUtil.parseNumberList(anglesStr, 3);
         const color  = TextUtil.parseNumberList(colorStr, 4, parseInt);
-        if (!origin || !angles || !color) { TextUtil.printToConsole("> Invalid format for origin (3 floats), angles (3 floats), or color (4 ints)"); return; }
-        if ([...origin, ...angles, ...color].some(n => isNaN(n))) { TextUtil.printToConsole("> Invalid numeric values."); return; }
+        if (!origin || !angles || !color) {
+            TextUtil.printToConsole("> Invalid format for origin (3 floats), angles (3 floats), or color (4 ints)");
+            return;
+        }
+        if ([...origin, ...angles, ...color].some(n => isNaN(n))) {
+            TextUtil.printToConsole("> Invalid numeric values.");
+            return;
+        }
         const [x, y, z] = origin;
         const [pitch, yaw, roll] = angles;
         const [r, g, b, a] = color;
-    
+
         const idAngList   = parsed.idangle ? TextUtil.parseNumberList(parsed.idangle, 3) : null;
         const idColorList = parsed.idcolor ? TextUtil.parseNumberList(parsed.idcolor, 4, parseInt) : null;
         const idAng   = (idAngList   && !idAngList.some(n => isNaN(n)))   ? { pitch: idAngList[0], yaw: idAngList[1], roll: idAngList[2] } : null;
         const idColor = (idColorList && !idColorList.some(n => isNaN(n))) ? { r: idColorList[0], g: idColorList[1], b: idColorList[2], a: idColorList[3] } : null;
-    
+
         const newSpawn = {
             label, id: parseInt(id) || 0,
             pos: { x, y, z }, ang: { pitch, yaw, roll }, color: { r, g, b, a },
@@ -3642,7 +4070,7 @@ class PositionMarkers {
 
     renderPosBalloons() {
         const prefix = '#pos_balloon_';
-        Instance.EntFireAtName({ name: `${prefix}*`, input: "Kill" });
+        EntityUtil.killByName(`${prefix}*`);
         for (const [ent, data] of this.balloonData) if (data.type === 'pos') this.balloonData.delete(ent);
         if (!SETTINGS.posballoons.value) return;
         const history = positions.getHistory();
@@ -3653,26 +4081,32 @@ class PositionMarkers {
             const pos = { x: entry.x, y: entry.y, z: entry.z };
             const label = `Position ${id}`;
             const color = { r: 255, g: 0, b: 0, a: 255 };
-            Console.ServerCommand(`ent_create prop_door_rotating { targetname "${tpName}" model "models/props/de_overpass/balloon.vmdl" origin "${pos.x} ${pos.y} ${pos.z}" solid 4 health 1 rendercolor "${color.r} ${color.g} ${color.b}" renderamt ${color.a} distance "0" collisiongroup 2 damagefilter bullet_and_knife}`);
+            Console.ServerCommand(
+                `ent_create prop_door_rotating { targetname "${tpName}" ` +
+                `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z}" ` +
+                `solid 4 health 1 rendercolor "${color.r} ${color.g} ${color.b}" renderamt ${color.a} ` +
+                `distance "0" collisiongroup 2 damagefilter bullet_and_knife}`
+            );
             Console.ServerCommand(`ent_create env_hudhint { "message" "${label}" "targetname" "${tpName}_hint" }`);
             scheduler.waitForTicks(10).then(() => {
-                const balloon = Instance.FindEntityByName(tpName);
+                const balloon = EntityUtil.findByName(tpName);
                 if (!balloon) return;
                 const keepAngle = SETTINGS.posballoons_keepangle.value;
                 this.balloonData.set(balloon, { type: 'pos', entry, keepAngle });
                 const triggerTeleport = (activator: CSPlayerPawn | undefined) => {
                     if (!playersService.isValidEnt(activator)) return;
-                    if (teleportMenu.TP_STATE.open) return;
+                    if (Menus.isBlocked("posBalloonTeleport")) return;
                     const stored = this.balloonData.get(balloon);
                     if (!stored || stored.type !== 'pos') return;
                     positions.doTeleport(activator, stored.entry, stored.keepAngle);
                     const slot = playersService.getPawnSlot(activator);
                     if (slot === 0) Sounds.playSound("teleported");
-                    Instance.EntFireAtTarget({ target: Instance.FindEntityByName(`${tpName}_hint`)!, input: "ShowHudHint", activator });
-                    Instance.EntFireAtTarget({ target: balloon, input: "Close" });
+                    const hint = EntityUtil.findByName(`${tpName}_hint`);
+                    if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator });
+                    EntityUtil.fireOn(balloon, "Close");
                 };
-                Instance.ConnectOutput(balloon, "OnTakeDamage", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
-                Instance.ConnectOutput(balloon, "OnOpen", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
+                EntityUtil.onOutput(balloon, "OnTakeDamage", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
+                EntityUtil.onOutput(balloon, "OnOpen", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
             });
         });
     }
@@ -3716,9 +4150,9 @@ class PositionMarkers {
         const id = spawn.id;
         const hintName = `#spawn_square_${idx}_hint`;
         const beamNames = [];
-    
+
         this.spawnSquareCommandQueue.push(`ent_create env_hudhint { "message" "${label}" "targetname" "${hintName}" }`);
-    
+
         for (let i = 0; i < 4; i++) {
             const beamName = `#spawn_square_beam_${idx}_${i}`;
             beamNames.push(beamName);
@@ -3732,7 +4166,7 @@ class PositionMarkers {
             );
             this.spawnSquareTeleportQueue.push({ name: beamName, position: corners[i] });
         }
-    
+
         if (id != null) {
             const idAng = spawn.idAng || { pitch: 0, yaw: 0, roll: 0 };
             const idColor = spawn.idColor || { r: 255, g: 255, b: 255, a: Math.trunc(color.a * 0.5) };
@@ -3748,7 +4182,7 @@ class PositionMarkers {
             );
             this.spawnSquareTeleportQueue.push({ name: worldtextName, position: center });
         }
-    
+
         return { hintName, beamNames, center };
     }
 
@@ -3768,7 +4202,7 @@ class PositionMarkers {
     }
 
     renderSpawnSquares() {
-        Instance.EntFireAtName({ name: `#spawn_square_*`, input: "Kill" });
+        EntityUtil.killByName(`#spawn_square_*`);
         this.resetSpawnSquareState();
         const spawns = positions.getSpawns();
         if (spawns.length === 0) return;
@@ -3781,8 +4215,8 @@ class PositionMarkers {
     updateSpawnSquare(spawn: Spawn, idx: number) {
         if (this.spawnSquareData[idx]) {
             const old = this.spawnSquareData[idx];
-            if (old.hintName) Instance.EntFireAtName({ name: old.hintName, input: "Kill" });
-            if (old.beamNames) for (const bn of old.beamNames) Instance.EntFireAtName({ name: bn, input: "Kill" });
+            if (old.hintName) EntityUtil.killByName(old.hintName);
+            if (old.beamNames) for (const bn of old.beamNames) EntityUtil.killByName(bn);
             this.spawnSquareData[idx] = null;
         }
         this.spawnSquareData[idx] = this.buildSpawnSquare(spawn, idx);
@@ -3855,8 +4289,7 @@ class PositionMarkers {
 
     processSpawnSquareInteractions() {
         if (!SETTINGS.spawnsquares.value) return;
-        if (countdown.COUNTDOWN_STATE.active) return;
-        if (teleportMenu.TP_STATE.open || lineupMenus.LU_UI.targetOpen || lineupMenus.LU_UI.resultOpen || grenadeHistoryService.GH_UI.open) return;
+        if (Menus.isBlocked("spawnSquareTeleport")) return;
         playersService.getValidPlayers().forEach(validPlayer => {
             const pawn = validPlayer.GetPlayerPawn();
             if (!pawn || validPlayer.IsBot()) return;
@@ -3873,8 +4306,8 @@ class PositionMarkers {
                 ducking: !!sq.spawn.ducking,
             };
             playersService.closeBuyMenu(validPlayer.GetPlayerSlot());
-            const hint = Instance.FindEntityByName(sq.hintName);
-            if (hint) Instance.EntFireAtTarget({ target: hint, input: "ShowHudHint", activator: pawn });
+            const hint = EntityUtil.findByName(sq.hintName);
+            if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator: pawn });
             positions.doTeleport(pawn, entry, SETTINGS.spawnsquares_keepangle.value);
             if (validPlayer.GetPlayerSlot() === 0) Sounds.playSound("teleported");
         });
@@ -3899,10 +4332,9 @@ class GlowService {
             Console.ServerCommand(`ent_fire ${bridgeName} kill`);
             Console.ServerCommand(`ent_fire ${proxyName} kill`);
         }
-        const isTeleportTargeted = teleportMenu.getTeleportHighlightedController() === controller;
-        const isTargeted = isTeleportTargeted;
+        const isTargeted = teleportMenu.getTeleportHighlightedController() === controller;
         const shouldGlow = SETTINGS.xray.value || isTargeted;
-        const color = isTargeted ? "255 0 0" : (controller.GetTeamNumber() === 2 ? "222 155 53" : "93 121 174");
+        const color = isTargeted ? "255 0 0" : (controller.GetTeamNumber() === TEAM_T ? "222 155 53" : "93 121 174");
         if (!this.createdGlowProxies[uniqueId]) {
             const pawn = controller.GetPlayerPawn();
             if (!playersService.isValidEnt(pawn)) return;
@@ -3910,16 +4342,25 @@ class GlowService {
             pawn.SetEntityName(pawnName);
             this.createdGlowProxies[uniqueId] = true;
             const stateFlag = shouldGlow ? "" : "StartDisabled 1";
-            Console.ServerCommand(`ent_create prop_dynamic { targetname ${bridgeName} model ${pawn.GetModelName()} disableshadows 1 parentname ${pawnName} parentAttachmentName !bonemerge rendercolor "255 255 255" renderamt 0 solid 0 ${stateFlag} }`);
-            Console.ServerCommand(`ent_create prop_dynamic { targetname ${proxyName} model ${pawn.GetModelName()} glowstate 3 glowcolor "${color}" disableshadows 1 parentname ${bridgeName} parentAttachmentName !bonemerge rendercolor "255 255 255" renderamt 0 solid 0 ${stateFlag} }`);
+            Console.ServerCommand(
+                `ent_create prop_dynamic { targetname ${bridgeName} model ${pawn.GetModelName()} ` +
+                `disableshadows 1 parentname ${pawnName} parentAttachmentName !bonemerge ` +
+                `rendercolor "255 255 255" renderamt 0 solid 0 ${stateFlag} }`
+            );
+            Console.ServerCommand(
+                `ent_create prop_dynamic { targetname ${proxyName} model ${pawn.GetModelName()} ` +
+                `glowstate 3 glowcolor "${color}" disableshadows 1 ` +
+                `parentname ${bridgeName} parentAttachmentName !bonemerge ` +
+                `rendercolor "255 255 255" renderamt 0 solid 0 ${stateFlag} }`
+            );
         } else {
             if (shouldGlow) {
-                Instance.EntFireAtName({ name: bridgeName, input: "TurnOn" });
-                Instance.EntFireAtName({ name: proxyName, input: "TurnOn" });
-                Instance.EntFireAtName({ name: proxyName, input: "SetGlowOverride", value: color });
+                EntityUtil.fireByName(bridgeName, "TurnOn");
+                EntityUtil.fireByName(proxyName, "TurnOn");
+                EntityUtil.fireByName(proxyName, "SetGlowOverride", { value: color });
             } else {
-                Instance.EntFireAtName({ name: bridgeName, input: "TurnOff" });
-                Instance.EntFireAtName({ name: proxyName, input: "TurnOff" });
+                EntityUtil.fireByName(bridgeName, "TurnOff");
+                EntityUtil.fireByName(proxyName, "TurnOff");
             }
         }
     }
@@ -3944,9 +4385,9 @@ class FlashbangTracker {
                 const className = tr.hitEntity.GetClassName() || "";
                 let modelName = "";
                 const hitModelEntity = tr.hitEntity as Entity & { GetModelName?: () => string };
-                    if (typeof hitModelEntity.GetModelName === "function") modelName = hitModelEntity.GetModelName().toLowerCase();
+                if (typeof hitModelEntity.GetModelName === "function") modelName = hitModelEntity.GetModelName().toLowerCase();
                 const isGlass = className === "func_breakable_surf" || className === "func_breakable" ||
-                                modelName.includes("glass") || modelName.includes("window");
+                    modelName.includes("glass") || modelName.includes("window");
                 if (isGlass) { ignoredEntities.push(tr.hitEntity); continue; }
             }
             return false;
@@ -3962,20 +4403,17 @@ class FlashbangTracker {
             if (!this.checkFlashLineOfSight(eyePos, flashPos)) return;
             const dirToFlash = MathUtil.vecSub(flashPos, eyePos);
             const dist = MathUtil.vecMag(dirToFlash);
-            if (dist > 1500) return;
+            if (dist > FLASH_MAX_DISTANCE) return;
             const playerForward = playersService.getEyeForward(pawn);
             const dirNorm = MathUtil.vecNorm(dirToFlash);
             const dot = MathUtil.vecDot(playerForward, dirNorm);
             const clampedDot = MathUtil.clamp(dot, -1, 1);
             const angle = Math.acos(clampedDot) * (180 / Math.PI);
-            let maxDuration = 0;
-            if (angle <= 53) maxDuration = 4.0;
-            else if (angle <= 72) maxDuration = 1.0;
-            else if (angle <= 101) maxDuration = 0.2;
-            else maxDuration = 0.05;
-            const distFactor = Math.max(0, 1.0 - (dist / 1500));
+            const tier = FLASH_ANGLE_TIERS.find(t => angle <= t.maxAngle);
+            const maxDuration = tier ? tier.duration : FLASH_MIN_DURATION;
+            const distFactor = Math.max(0, 1.0 - (dist / FLASH_MAX_DISTANCE));
             const finalDuration = maxDuration * distFactor;
-            if (finalDuration > 0.05) {
+            if (finalDuration > FLASH_REPORT_THRESHOLD) {
                 const durClass = MathUtil.getSeverityColor(finalDuration, 0.0, 4.0, false);
                 hudFeed.addHudMessage([
                     [controller.GetPlayerName() + " ", "Grey"],
@@ -3991,7 +4429,7 @@ class FlashbangTracker {
         if (scanner.isScanning) return;
         if (!SETTINGS.print_flash.value && !SETTINGS.noblind.value &&
             this.activeFlashes.length === 0 && this.noblindBalloons.size === 0) return;
-        const projectiles = Instance.FindEntitiesByClass("flashbang_projectile");
+        const projectiles = EntityUtil.findByClass("flashbang_projectile");
         projectiles.forEach(proj => {
             if (!this.activeFlashes.find(f => f.ent === proj)) this.activeFlashes.push({ ent: proj, lastPos: null });
         });
@@ -4001,7 +4439,7 @@ class FlashbangTracker {
             else {
                 const balloonName = this.noblindBalloons.get(flash.ent);
                 if (balloonName) {
-                    const balloon = Instance.FindEntityByName(balloonName);
+                    const balloon = EntityUtil.findByName(balloonName);
                     balloon?.Kill();
                     this.noblindBalloons.delete(flash.ent);
                 }
@@ -4018,17 +4456,21 @@ class FlashbangTracker {
                     throws.noblindBalloonId++;
                     const pos = flash.GetAbsOrigin();
                     balloonName = `noblind_balloon_${throws.noblindBalloonId}`;
-                    Console.ServerCommand(`ent_create prop_door_rotating { targetname "${balloonName}" model "models/props/de_overpass/balloon.vmdl" origin "${pos.x} ${pos.y} ${pos.z-210}" solid 6 rendercolor "255 255 255" disableshadows 1 modelscale 2 renderamt 0 }`);
+                    Console.ServerCommand(
+                        `ent_create prop_door_rotating { targetname "${balloonName}" ` +
+                        `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z-210}" ` +
+                        `solid 6 rendercolor "255 255 255" disableshadows 1 modelscale 2 renderamt 0 }`
+                    );
                     this.noblindBalloons.set(flash, balloonName);
                 } else {
-                    let balloon = Instance.FindEntityByName(balloonName);
+                    let balloon = EntityUtil.findByName(balloonName);
                     if (!balloon) continue;
                     const pos = flash.GetAbsOrigin();
                     balloon.Teleport({ position: { x: pos.x, y: pos.y, z: pos.z - 210 } });
                 }
             }
         } else {
-            for (const [, balloonName] of this.noblindBalloons) Instance.EntFireAtName({ name: balloonName, input: "Kill" });
+            for (const [, balloonName] of this.noblindBalloons) EntityUtil.killByName(balloonName);
             this.noblindBalloons.clear();
         }
     }
@@ -4050,32 +4492,32 @@ class SpottedDetector {
         if (viewerPawn === targetPawn) return false;
         if (!viewerPawn.IsAlive() || !targetPawn.IsAlive()) return false;
         if (viewerPawn.IsNoclipping() || targetPawn.IsNoclipping()) return false;
-    
+
         const viewerEye = viewerPawn.GetEyePosition();
         const viewerFwd = playersService.getEyeForward(viewerPawn);
         const targetOrigin = targetPawn.GetAbsOrigin();
         const duck = playersService.isPawnDucking(targetPawn);
-    
+
         const dx = targetOrigin.x - viewerEye.x;
         const dy = targetOrigin.y - viewerEye.y;
-        const dz = (targetOrigin.z + (duck ? 27 : 36)) - viewerEye.z;
+        const dz = (targetOrigin.z + (duck ? SPOTTED_TARGET_HEIGHT_CROUCH : SPOTTED_TARGET_HEIGHT_STAND)) - viewerEye.z;
         const distSq = dx*dx + dy*dy + dz*dz;
         if (distSq < 1 || distSq > SPOTTED_MAX_DIST_SQ) return false;
-    
+
         const dot = dx * viewerFwd.x + dy * viewerFwd.y + dz * viewerFwd.z;
         if (dot <= 0 || dot * dot < SPOTTED_HALF_FOV_COS_SQ * distSq) return false;
-    
+
         const traceStart = MathUtil.pointAhead(viewerEye, viewerFwd, 4);
-    
+
         const yaw = targetPawn.GetAbsAngles().yaw * DEG2RAD;
         const fwdX = Math.cos(yaw);
         const fwdY = Math.sin(yaw);
         const rightX = Math.sin(yaw);
         const rightY = -Math.cos(yaw);
-    
+
         const localPoints = duck ? SPOTTED_POINTS_CROUCH : SPOTTED_POINTS_STAND;
         const samplePoints = [{ pos: targetPawn.GetEyePosition(), traceHitboxes: false }];
-    
+
         for (const [f, r, u, useHitboxes] of localPoints) {
             samplePoints.push({
                 pos: {
@@ -4086,12 +4528,12 @@ class SpottedDetector {
                 traceHitboxes: useHitboxes,
             });
         }
-    
+
         let anyHit = false;
         for (const pt of samplePoints) {
             let ignore: Entity[] = [viewerPawn];
             let isHullHit = false;
-    
+
             for (let step = 0; step < 4; step++) {
                 const trHull = Instance.TraceLine({
                     start: traceStart,
@@ -4109,9 +4551,9 @@ class SpottedDetector {
                 }
                 break;
             }
-    
+
             if (isHullHit) anyHit = true;
-    
+
             if (SETTINGS.debugmode.value) {
                 Instance.DebugSphere({
                     center: pt.pos,
@@ -4120,10 +4562,10 @@ class SpottedDetector {
                     duration: 0
                 });
             }
-    
+
             if (anyHit && !SETTINGS.debugmode.value) return true;
         }
-    
+
         return anyHit;
     }
 
@@ -4137,14 +4579,14 @@ class SpottedDetector {
             return;
         }
         if (scanner.isScanning) return;
-    
+
         if (++this.spottedTickCounter < SPOTTED_CHECK_INTERVAL && !SETTINGS.debugmode.value) return;
         this.spottedTickCounter = 0;
-    
+
         const controllers = playersService.getValidPlayers();
         const activeViewers = [];
         let anyMoved = false;
-    
+
         for (const ctrl of controllers) {
             const pawn = ctrl.GetPlayerPawn();
             if (playersService.isValidEnt(pawn) && pawn.IsAlive() && !pawn.IsNoclipping()) {
@@ -4152,18 +4594,18 @@ class SpottedDetector {
                 const pos = pawn.GetAbsOrigin();
                 const ang = pawn.GetEyeAngles();
                 const state = this.pawnStates.get(slot);
-    
+
                 let moved = false;
                 if (!state) {
                     moved = true;
                 } else {
                     moved = (Math.abs(pos.x - state.x) > 0.1 ||
-                             Math.abs(pos.y - state.y) > 0.1 ||
-                             Math.abs(pos.z - state.z) > 0.1 ||
-                             Math.abs(ang.pitch - state.pitch) > 0.1 ||
-                             Math.abs(ang.yaw - state.yaw) > 0.1);
+                        Math.abs(pos.y - state.y) > 0.1 ||
+                        Math.abs(pos.z - state.z) > 0.1 ||
+                        Math.abs(ang.pitch - state.pitch) > 0.1 ||
+                        Math.abs(ang.yaw - state.yaw) > 0.1);
                 }
-    
+
                 if (moved) {
                     this.pawnStates.set(slot, { x: pos.x, y: pos.y, z: pos.z, pitch: ang.pitch, yaw: ang.yaw });
                     anyMoved = true;
@@ -4171,7 +4613,7 @@ class SpottedDetector {
                 activeViewers.push({ ctrl, pawn, slot, moved });
             }
         }
-    
+
         if (!anyMoved && activeViewers.length > 0 && !SETTINGS.debugmode.value) {
             for (let i = 0; i < activeViewers.length; i++) {
                 for (let j = 0; j < activeViewers.length; j++) {
@@ -4181,41 +4623,41 @@ class SpottedDetector {
             }
             return;
         }
-    
+
         for (let i = 0; i < activeViewers.length; i++) {
             const viewer = activeViewers[i];
-    
+
             for (let j = 0; j < activeViewers.length; j++) {
                 if (i === j) continue;
                 const target = activeViewers[j];
-    
+
                 const key = `${viewer.slot}|${target.slot}`;
                 const pairKey = viewer.slot < target.slot ? `${viewer.slot}|${target.slot}` : `${target.slot}|${viewer.slot}`;
-    
+
                 if (!viewer.moved && !target.moved && !SETTINGS.debugmode.value) {
                     this.keepSpottedAlive(key, now);
                     continue;
                 }
-    
+
                 const canSee = this.canSeePawn(viewer.pawn, target.pawn);
                 this.spottedState.set(key, canSee);
-    
+
                 if (!canSee) continue;
-    
+
                 const last = this.spottedLastSeen.get(key);
                 if (last === undefined || (now - last) > SPOTTED_STICKY_SECONDS) {
                     const viewerName = viewer.ctrl.GetPlayerName();
                     const targetName = target.ctrl.GetPlayerName();
-    
+
                     let data = this.pairData.get(pairKey);
-    
+
                     if (data) {
                         if (data.firstSeenBy !== viewer.slot) {
                             const delta = now - data.firstSeenAt;
-                            if (delta >= 0 && delta < 5.0) {
+                            if (delta >= 0 && delta < SPOTTED_PAIR_WINDOW_SECONDS) {
                                 const firstController = Instance.GetPlayerController(data.firstSeenBy);
                                 const firstName = firstController ? firstController.GetPlayerName() : "Someone";
-    
+
                                 hudFeed.addHudMessage([
                                     [firstName, "Green"],
                                     [" spotted ", "Default"],
@@ -4223,7 +4665,7 @@ class SpottedDetector {
                                     [" first", "Default"],
                                     [` [+${delta.toFixed(3)}s]`, "Olive"],
                                 ], "spotted", null, pairKey);
-    
+
                                 this.pairData.delete(pairKey);
                             }
                         }
@@ -4240,7 +4682,7 @@ class SpottedDetector {
                 this.spottedLastSeen.set(key, now);
             }
         }
-    
+
         if (this.spottedLastSeen.size > 0) {
             for (const [key, t] of this.spottedLastSeen) {
                 if (now - t > SPOTTED_STICKY_SECONDS) {
@@ -4251,7 +4693,7 @@ class SpottedDetector {
         }
         if (this.pairData.size > 0) {
             for (const [pairKey, data] of this.pairData) {
-                if (now - data.firstSeenAt > 5.0) this.pairData.delete(pairKey);
+                if (now - data.firstSeenAt > SPOTTED_PAIR_WINDOW_SECONDS) this.pairData.delete(pairKey);
             }
         }
     }
@@ -4325,23 +4767,23 @@ class TeleportMenu {
     }
 
     private hidePositionVisualizer() {
-        const vis = Instance.FindEntityByName(MASTER_POSVIS_NAME);
-        if (vis) Instance.EntFireAtTarget({ target: vis, input: "TurnOff" });
+        const vis = EntityUtil.findByName(MASTER_POSVIS_NAME);
+        if (vis) EntityUtil.fireOn(vis, "TurnOff");
     }
 
     private updateTeleportPositionVisualizer() {
-        const vis = Instance.FindEntityByName(MASTER_POSVIS_NAME);
+        const vis = EntityUtil.findByName(MASTER_POSVIS_NAME);
         if (!vis) return;
         if (this.TP_STATE.phase === 2 && this.TP_STATE.mode === 'position') {
             const dests = this.getTeleportDestinations();
             const dest = dests[this.TP_STATE.selectedDestIndex];
             if (dest && dest.entry) {
                 vis.Teleport({ position: { x: dest.entry.x, y: dest.entry.y, z: dest.entry.z - 36.5 } });
-                Instance.EntFireAtTarget({ target: vis, input: "TurnOn" });
+                EntityUtil.fireOn(vis, "TurnOn");
                 return;
             }
         }
-        Instance.EntFireAtTarget({ target: vis, input: "TurnOff" });
+        EntityUtil.fireOn(vis, "TurnOff");
     }
 
     fillCarouselTrack<T>(layout: HudLayout, trackId: string, varPrefix: string, items: T[], selectedIndex: number, getName: (item: T) => string, maxLen: number): number {
@@ -4363,16 +4805,16 @@ class TeleportMenu {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         hudLayouts.setFocusedRow(layout, "pu_tp_row_", 3, this.TP_STATE.phase);
-    
+
         this.TP_STATE.selectedSourceIndex = this.fillCarouselTrack(layout, "pu_tp_r0_track", "tp_r0_",
             this.getTeleportSources(), this.TP_STATE.selectedSourceIndex, ctrl => ctrl.GetPlayerName(), 16);
-    
+
         layout.SetHasClass("pu_tp_mode_player", "Selected", this.TP_STATE.mode === 'player');
         layout.SetHasClass("pu_tp_mode_position", "Selected", this.TP_STATE.mode === 'position');
-    
+
         this.TP_STATE.selectedDestIndex = this.fillCarouselTrack(layout, "pu_tp_r2_track", "tp_r2_",
             this.getTeleportDestinations(), this.TP_STATE.selectedDestIndex, d => d.displayName, 20);
-    
+
         this.syncTeleportGlows();
         this.updateTeleportPositionVisualizer();
     }
@@ -4401,13 +4843,21 @@ class TeleportMenu {
         this.resetCarouselShift(layout, trackId);
         scheduler.waitForTicks(1).then(() => {
             const l = hudLayouts.getHudLayout();
-            if (!l) { this.tpAnimating = false; if (onComplete) onComplete(); return; }
+            if (!l) {
+                this.tpAnimating = false;
+                if (onComplete) onComplete();
+                return;
+            }
             l.SetHasClass(trackId, "NoTransition", false);
             l.SetHasClass(trackId, dir > 0 ? "ShiftLeft" : "ShiftRight", true);
             Sounds.playSound("click");
             scheduler.waitForTicks(16).then(() => {
                 const l2 = hudLayouts.getHudLayout();
-                if (!l2) { this.tpAnimating = false; if (onComplete) onComplete(); return; }
+                if (!l2) {
+                    this.tpAnimating = false;
+                    if (onComplete) onComplete();
+                    return;
+                }
                 this.resetCarouselShift(l2, trackId);
                 if (onComplete) onComplete(); else this.updateTeleportVisuals();
                 scheduler.waitForTicks(1).then(() => {
@@ -4420,10 +4870,8 @@ class TeleportMenu {
     }
 
     openTeleportMenu() {
-        if (this.TP_STATE.open) return;
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) return;
-        this.TP_STATE.reopenToolbar = toolbar.PU_STATE.toolbarOpen;
+        if (!Menus.requestOpen("teleport")) return;
+        this.TP_STATE.reopenToolbar = Menus.isOpen("toolbar");
         this.TP_STATE.open = true;
         this.TP_STATE.phase = 0;
         this.TP_STATE.mode = 'player';
@@ -4554,7 +5002,7 @@ class LineupMenus {
         targetZoneIdx: 0,
         targetZoneBackup: null as Zone | null,
         targetReopenToolbar: false,
-    
+
         scanSetupOpen: false,
         scanRow: 0,
         scanYawRange: 5,
@@ -4562,7 +5010,7 @@ class LineupMenus {
         scanStepSize: 0.2,
         scanReopenToolbar: false,
         scanReopenSubIdx: 1,
-    
+
         resultOpen: false,
         resultIndex: 0,
         resultReopenToolbar: false,
@@ -4570,12 +5018,8 @@ class LineupMenus {
     };
 
     // LINEUP MENUS (Target / Scan Setup / Result)
-    anyLineupMenuOpen() {
-        return this.LU_UI.targetOpen || this.LU_UI.scanSetupOpen || this.LU_UI.resultOpen;
-    }
-
     openTargetMenu(preferredZoneIdx?: number) {
-        if (toolbar.isModalOpen() || grenadeHistoryService.GH_UI.open) return;
+        if (!Menus.requestOpen("lineupTarget")) return;
         this.LU_UI.targetReopenToolbar = toolbar.hideToolbarForMenu();
         this.LU_UI.targetOpen = true;
         this.LU_UI.targetRow = 0;
@@ -4623,7 +5067,7 @@ class LineupMenus {
     }
 
     targetMenuInput(pawn: CSPlayerPawn) {
-    
+
         if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
             if (this.LU_UI.targetRow === 1) {
                 if (this.zones[this.LU_UI.targetZoneIdx].points.length < 3 && this.LU_UI.targetZoneBackup) {
@@ -4643,25 +5087,26 @@ class LineupMenus {
             }
             return;
         }
-    
+
         if (!pawn.WasInputJustPressed(CSInputs.USE)) return;
-    
+
         const zoneIdx = this.LU_UI.targetZoneIdx;
         if (this.LU_UI.targetRow === 0) {
             const z = this.zones[zoneIdx];
             this.LU_UI.targetZoneBackup = (z.points.length > 0 || z.min)
                 ? { points: z.points.slice(), min: z.min ? { ...z.min } : null, max: z.max ? { ...z.max } : null }
                 : null;
-            z.points = []; z.min = null; z.max = null;
+            z.points = [];
+            z.min = null;
+            z.max = null;
             this.activeZoneIndex = zoneIdx;
-    
+
             const sp = playersService.getAimTraceEnd(pawn);
             z.points.push(sp);
             TextUtil.printToConsole(`> Zone ${zoneIdx+1} point 1/3 at ${Math.round(sp.x)},${Math.round(sp.y)},${Math.round(sp.z)}`);
-    
+
             this.LU_UI.targetRow = 1;
-            TextUtil.printToConsole(`> Editing zone ${zoneIdx+1} (${ZONE_NAMES[zoneIdx]}).`);
-            Sounds.playSound("click");
+            Feedback.click(`> Editing zone ${zoneIdx+1} (${ZONE_NAMES[zoneIdx]}).`);
             this.updateTargetMenuVisuals();
         } else {
             const z = this.zones[zoneIdx];
@@ -4688,20 +5133,20 @@ class LineupMenus {
     openScanSetupMenu() {
         const hasAnyZone = this.zones.some(z => z.min !== null);
         if (!hasAnyZone) {
-            TextUtil.printToConsole("> Define at least one target zone first.");
-            Sounds.playSound("error"); return;
+            Feedback.error("> Define at least one target zone first.");
+            return;
         }
-        if (toolbar.isModalOpen() || grenadeHistoryService.GH_UI.open) return;
+        if (!Menus.requestOpen("lineupScanSetup")) return;
         this.LU_UI.scanReopenToolbar = toolbar.hideToolbarForMenu();
         if (this.LU_UI.scanReopenToolbar) this.LU_UI.scanReopenSubIdx = 1;
         this.LU_UI.scanSetupOpen = true;
         this.LU_UI.scanRow = 0;
-    
+
         scanner.resetRefThrow();
         throws.knownProjectileEntities = scanner.snapshotAllGrenades();
         throws.capturedRefState = null;
         this.isWaitingForReference = true;
-    
+
         hudLayouts.setHudClass("pu_lineup_scan", "Active", true);
         this.updateScanSetupVisuals();
         hudLayouts.updatePersistentOverlay();
@@ -4767,10 +5212,10 @@ class LineupMenus {
         this.LU_UI.resultOpen = true;
         this.LU_UI.resultIndex = 0;
         this.LU_UI.resultReopenSubIdx = reopenSubIdx !== undefined ? reopenSubIdx : 2;
-    
+
         this.LU_UI.resultReopenToolbar = toolbar.hideToolbarForMenu() || this.LU_UI.scanReopenToolbar;
         this.LU_UI.scanReopenToolbar = false;
-    
+
         hudLayouts.setHudClass("pu_lineup_result", "Active", true);
         this.updateResultMenuVisuals();
         hudLayouts.updatePersistentOverlay();
@@ -4791,7 +5236,7 @@ class LineupMenus {
         const lu = this.foundLineups[this.LU_UI.resultIndex];
         const zoneName = ZONE_NAMES[lu.zoneIndex ?? 0];
         const throwStr = GrenadeCatalog.formatThrowName(scanner.throwType, scanner.throwClick);
-    
+
         layout.SetDialogVariableString("pu_lr_row_0", "lr_index", `${this.LU_UI.resultIndex+1} / ${this.foundLineups.length}`);
         layout.SetDialogVariableString("pu_lineup_result", "lr_topinfo", throwStr);
         layout.SetDialogVariableString("pu_lr_row_2", "lr_time",  `${lu.duration.toFixed(2)}s`);
@@ -4845,16 +5290,16 @@ class LineupMenus {
 
     updateScanProgressPanel() {
         if (!scanner.isScanning) return;
-    
-        if (++this.scanHintKeepAliveCounter >= 30) {
+
+        if (++this.scanHintKeepAliveCounter >= SCAN_HINT_KEEPALIVE_TICKS) {
             this.scanHintKeepAliveCounter = 0;
-            Instance.EntFireAtName({ name: "LineupScanUI", input: "ShowHudHint", activator: playersService.getHostPawn() ?? undefined });
+            EntityUtil.fireByName("LineupScanUI", "ShowHudHint", { activator: playersService.getHostPawn() ?? undefined });
         }
-    
+
         const elapsedSec = (Date.now() - scanner.scanStartRealMs) / 1000;
         const elapsedInt = Math.floor(elapsedSec);
         if (elapsedInt === this.lastProgressTimeSec) return;
-    
+
         const done = scanner.totalScanAngles - scanner.scanQueue.length - scanner.activeProjectiles.length;
         const layout = hudLayouts.getHudLayout();
         if (layout) {
@@ -4862,7 +5307,7 @@ class LineupMenus {
             layout.SetDialogVariableString("pu_scan_status", "scan_time", `Time passed: ${TextUtil.formatDuration(elapsedInt)}`);
         }
         this.lastProgressTimeSec = elapsedInt;
-    
+
         if (this.foundLineups.length !== this.lastFoundCount) {
             this.lastFoundCount = this.foundLineups.length;
             hudLayouts.refreshHud("LineupScanUI", `Found ${this.foundLineups.length} lineups`);
@@ -4873,7 +5318,7 @@ class LineupMenus {
         if (this.LU_UI.targetOpen) this.closeTargetMenu();
         if (this.LU_UI.scanSetupOpen) this.closeScanSetupMenu(false);
         if (this.LU_UI.resultOpen) this.closeResultMenu();
-        if (grenadeHistoryService.GH_UI.open) grenadeHistoryService.closeGrenadeHistoryMenu();
+        if (Menus.isOpen("grenadeHistory")) grenadeHistoryService.closeGrenadeHistoryMenu();
     }
 }
 
@@ -4887,8 +5332,6 @@ class Toolbar {
         hudLayouts.setHudClass("pu_toolbar", "Hidden", true);
         return true;
     }
-
-    isModalOpen() { return teleportMenu.TP_STATE.open || this.PU_STATE.settingsOpen || this.PU_STATE.weaponMenuOpen; }
 
     reopenToolbarAtCategory(catIdx: number, subIdx: number = 0) {
         this.PU_STATE.toolbarOpen = true;
@@ -4912,7 +5355,7 @@ class Toolbar {
 
     reopenToolbarAtExecute(subIdx: number) { this.reopenToolbarAtCategory(4, subIdx); }
 
-    PU_STATE: { settingsOpen: boolean, toolbarOpen: boolean, activeTab: string, focus: string, selectedCategoryIndex: number, selectedSubIndex: number, categorySubIndices: Record<number, number>, weaponMenuOpen: boolean } = {
+    PU_STATE: ToolbarState = {
         settingsOpen: false, toolbarOpen: false, activeTab: "visuals", focus: "category",
         selectedCategoryIndex: 0, selectedSubIndex: 0, categorySubIndices: {},
         weaponMenuOpen: false,
@@ -4942,17 +5385,20 @@ class Toolbar {
     }
 
     private navigateOpenMenu(dir: number): boolean {
-        if (lineupMenus.LU_UI.targetOpen)    { lineupMenus.targetMenuNavigate(dir);     return true; }
-        if (lineupMenus.LU_UI.scanSetupOpen) { lineupMenus.scanSetupMenuNavigate(dir); return true; }
-        if (lineupMenus.LU_UI.resultOpen)    { lineupMenus.resultMenuNavigate(dir);     return true; }
-        if (grenadeHistoryService.GH_UI.open)          { grenadeHistoryService.grenadeHistoryNavigate(dir); return true; }
+        if (Menus.isOpen("lineupTarget"))    { lineupMenus.targetMenuNavigate(dir);     return true; }
+        if (Menus.isOpen("lineupScanSetup")) { lineupMenus.scanSetupMenuNavigate(dir); return true; }
+        if (Menus.isOpen("lineupResult"))    { lineupMenus.resultMenuNavigate(dir);     return true; }
+        if (Menus.isOpen("grenadeHistory")) {
+            grenadeHistoryService.grenadeHistoryNavigate(dir);
+            return true;
+        }
         return false;
     }
 
     moveToolbarSelection(dir: number) {
-        if (teleportMenu.TP_STATE.open) { teleportMenu.moveTeleportSelection(dir); return; }
+        if (Menus.isOpen("teleport")) { teleportMenu.moveTeleportSelection(dir); return; }
         if (this.navigateOpenMenu(dir)) return;
-        if (!this.PU_STATE.toolbarOpen || this.PU_STATE.settingsOpen) return;
+        if (!Menus.isOpen("toolbar") || Menus.isOpen("settings")) return;
         if (this.PU_STATE.focus === "category") {
             this.PU_STATE.categorySubIndices[this.PU_STATE.selectedCategoryIndex] = this.PU_STATE.selectedSubIndex;
             this.PU_STATE.selectedCategoryIndex = MathUtil.cycleIndex(this.PU_STATE.selectedCategoryIndex, dir, PU_TOOLBAR_CATEGORIES.length);
@@ -4963,21 +5409,23 @@ class Toolbar {
                 this.PU_STATE.selectedSubIndex = MathUtil.cycleIndex(this.PU_STATE.selectedSubIndex, dir, cat.buttons.length);
             }
         }
-        this.updateToolbarSelection(); Sounds.playSound("click");
+        this.updateToolbarSelection();
+        Sounds.playSound("click");
     }
 
     activateToolbarSelection() {
-        if (teleportMenu.TP_STATE.open) { teleportMenu.activateTeleportSelection(); return; }
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) return;
-        if (!this.PU_STATE.toolbarOpen || this.PU_STATE.settingsOpen) return;
+        if (Menus.isOpen("teleport")) { teleportMenu.activateTeleportSelection(); return; }
+        if (Menus.isBlocked("toolbarInput")) return;
+        if (!Menus.isOpen("toolbar") || Menus.isOpen("settings")) return;
         if (this.PU_STATE.focus === "category") {
             const cat = PU_TOOLBAR_CATEGORIES[this.PU_STATE.selectedCategoryIndex];
             if (!cat) return;
             hudLayouts.flashHudElement(cat.id, BUTTON_FLASH_TICKS);
             if (cat.id === "cat_weaponmenu") { weapons.openWeaponMenu(); return; }
             if (cat.id === "cat_settings")    { settings.openSettingsMenu(); return; }
-            this.PU_STATE.focus = "sub"; this.updateToolbarSelection(); Sounds.playSound("click");
+            this.PU_STATE.focus = "sub";
+            this.updateToolbarSelection();
+            Sounds.playSound("click");
         } else {
             const cat = PU_TOOLBAR_CATEGORIES[this.PU_STATE.selectedCategoryIndex];
             if (cat && cat.buttons.length > 0) {
@@ -4991,19 +5439,22 @@ class Toolbar {
     toggleToolbarFocus() {
         if (!this.PU_STATE.toolbarOpen) return;
         this.PU_STATE.focus = this.PU_STATE.focus === "category" ? "sub" : "category";
-        this.updateToolbarSelection(); Sounds.playSound("click");
+        this.updateToolbarSelection();
+        Sounds.playSound("click");
     }
 
     openToolbar() {
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) return;
+        if (!Menus.requestOpen("toolbar")) return;
         this.PU_STATE.toolbarOpen = true;
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-        settings.updateSettingsLayout(); this.updateDynamicToolbarStates();
-        this.updateToolbarSelection(); recorder.updateExecuteUI();
+        settings.updateSettingsLayout();
+        this.updateDynamicToolbarStates();
+        this.updateToolbarSelection();
+        recorder.updateExecuteUI();
         layout.SetHasClass("pu_toolbar", "Hidden", false);
-        hudLayouts.updatePersistentOverlay(); Sounds.playSound("click");
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
     }
 
     closeToolbar() {
@@ -5012,22 +5463,21 @@ class Toolbar {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         layout.SetHasClass("pu_toolbar", "Hidden", true);
-        hudLayouts.updatePersistentOverlay(); Sounds.playSound("click");
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
     }
 
     toggleToolbar() {
-        if (this.PU_STATE.settingsOpen) return;
-        if (this.PU_STATE.weaponMenuOpen) return;
-        if (recorder.activeRecordSlot !== -1) return;
-        if (teleportMenu.TP_STATE.open) { teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); return; }
-        if (lineupMenus.anyLineupMenuOpen()) return;
-        if (grenadeHistoryService.GH_UI.open) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
-        if (this.PU_STATE.toolbarOpen) this.closeToolbar(); else this.openToolbar();
+        if (Menus.isOpen("settings") || Menus.isOpen("weaponMenu")) return;
+        if (Menus.isActive("recording")) return;
+        if (Menus.isOpen("teleport")) { teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); return; }
+        if (Menus.isAnyOpen("lineup")) return;
+        if (Menus.isOpen("grenadeHistory")) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
+        if (Menus.isOpen("toolbar")) this.closeToolbar(); else this.openToolbar();
     }
 
     isToolbarInputBlocked(pawn: CSPlayerPawn): boolean {
-        if (lineupMenus.anyLineupMenuOpen()) return true;
-        if (grenadeHistoryService.GH_UI.open) return true;
+        if (Menus.isBlocked("toolbarInput")) return true;
         if (markers.findAimedSpawnSquare(pawn)) return true;
         if (markers.findAimedPosBalloon(pawn))  return true;
         return false;
@@ -5039,7 +5489,7 @@ class Toolbar {
         const action = TOOLBAR_ACTION_BUTTONS.get(buttonId);
         if (action) { action(playersService.getHostPawn()); return; }
         const m = /^pu_toggle_(.+)_tb$/.exec(buttonId);
-        if (m && PU_TOOLBAR_TOGGLES.includes(m[1])) settings.handleToggleSetting(m[1]);
+        if (m && (PU_TOOLBAR_TOGGLES as readonly string[]).includes(m[1])) settings.handleToggleSetting(m[1]);
     }
 }
 
@@ -5050,14 +5500,8 @@ class MenuInput {
     hideScanGrenade = false;
 
     private shouldMenuNavBeActive() {
-        if (scanner.isScanning) return false;
-        if (recorder.activeRecordSlot !== -1) return false;
-        return toolbar.PU_STATE.toolbarOpen
-            || toolbar.PU_STATE.settingsOpen
-            || toolbar.PU_STATE.weaponMenuOpen
-            || teleportMenu.TP_STATE.open
-            || lineupMenus.anyLineupMenuOpen()
-            || grenadeHistoryService.GH_UI.open;
+        if (Menus.isActive("scanning") || Menus.isActive("recording")) return false;
+        return Menus.isAnyOpen("all");
     }
 
     updateMenuNav() {
@@ -5068,52 +5512,55 @@ class MenuInput {
     }
 
     dispatchMenuInput(pawn: CSPlayerPawn) {
-    
+
         const playerSlot = playersService.getPawnSlot(pawn);
         if (playerSlot === -1) return;
-    
-        if (scanner.isScanning) {
+
+        if (Menus.isActive("scanning")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) scanner.finalizeScan(true);
             if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) this.hideScanGrenade = !this.hideScanGrenade;
             return;
         }
-    
-        if (recorder.activeRecordSlot !== -1) {
+
+        if (Menus.isActive("recording")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
                 recorder.handleRecordAction();
                 playersService.closeBuyMenu(playerSlot);
             }
             return;
         }
-    
-        if (toolbar.PU_STATE.settingsOpen) {
+
+        if (Menus.isOpen("settings")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) settings.closeSettingsMenu();
             if (pawn.WasInputJustPressed(CSInputs.USE)) playersService.closeBuyMenu(playerSlot);
             return;
         }
-    
-        if (toolbar.PU_STATE.weaponMenuOpen) {
+
+        if (Menus.isOpen("weaponMenu")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) weapons.closeWeaponMenu();
             return;
         }
-    
-        if (teleportMenu.TP_STATE.open) {
-            if (pawn.WasInputJustPressed(CSInputs.USE))    { teleportMenu.activateTeleportSelection(); playersService.closeBuyMenu(playerSlot); }
+
+        if (Menus.isOpen("teleport")) {
+            if (pawn.WasInputJustPressed(CSInputs.USE))    {
+                teleportMenu.activateTeleportSelection();
+                playersService.closeBuyMenu(playerSlot);
+            }
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) teleportMenu.backTeleportSelection();
             return;
         }
-    
-        if (lineupMenus.LU_UI.targetOpen)    { lineupMenus.targetMenuInput(pawn);    return; }
-        if (lineupMenus.LU_UI.scanSetupOpen) { lineupMenus.scanSetupMenuInput(pawn); return; }
-        if (lineupMenus.LU_UI.resultOpen)    { lineupMenus.resultMenuInput(pawn);    return; }
-        if (grenadeHistoryService.GH_UI.open)          { grenadeHistoryService.grenadeHistoryInput(pawn); return; }
-    
-        if (!toolbar.PU_STATE.toolbarOpen) {
+
+        if (Menus.isOpen("lineupTarget"))    { lineupMenus.targetMenuInput(pawn);    return; }
+        if (Menus.isOpen("lineupScanSetup")) { lineupMenus.scanSetupMenuInput(pawn); return; }
+        if (Menus.isOpen("lineupResult"))    { lineupMenus.resultMenuInput(pawn);    return; }
+        if (Menus.isOpen("grenadeHistory"))  { grenadeHistoryService.grenadeHistoryInput(pawn); return; }
+
+        if (!Menus.isOpen("toolbar")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) toolbar.openToolbar();
             return;
         }
         if (toolbar.isToolbarInputBlocked(pawn)) return;
-    
+
         if (pawn.WasInputJustPressed(CSInputs.USE)) {
             playersService.closeBuyMenu(playerSlot);
             toolbar.activateToolbarSelection();
@@ -5128,324 +5575,112 @@ class MenuInput {
     }
 }
 
-class Bootstrap {
-    static start(): void {
-        let lastWeaponMenuRefresh = 0;
+/** Routes clicks on the custom HUD layout (settings window, weapon menu, toolbar buttons). */
+class HudClickRouter {
+    static register() {
         Instance.OnCustomHudClicked(({ layout, buttonId }) => {
             if (layout !== hudLayouts.getHudLayout()) return;
-            if (buttonId === "pu_wm_close") { weapons.closeWeaponMenu(); return; }
-            if (buttonId.startsWith("pu_wm_")) {
-                weapons.handleWeaponMenuClick(buttonId.substring("pu_wm_".length));
-                return;
-            }
-            if (buttonId === "pu_settings_close") { settings.closeSettingsMenu(); return; }
-            if (buttonId.startsWith("pu_cat_")) {
-                const tab = PU_SETTINGS_TABS.find(t => buttonId === `pu_cat_${t.id}`);
-                if (tab) settings.setSettingsTab(tab.page);
-                return;
-            }
-            if (buttonId.startsWith("pu_toggle_") && !buttonId.endsWith("_tb")) { settings.handleToggleSetting(buttonId.replace("pu_toggle_", "")); return; }
-            if (buttonId.startsWith("pu_dec_")) { settings.handleStepSetting(buttonId.replace("pu_dec_", ""), -1); return; }
-            if (buttonId.startsWith("pu_inc_")) { settings.handleStepSetting(buttonId.replace("pu_inc_", ""), 1); return; }
-            if (buttonId === "pu_btn_tp") { teleportMenu.openTeleportMenu(); return; }
-            if (buttonId === "pu_btn_rethrow_history") { grenadeHistoryService.openGrenadeHistoryMenu(); return; }
+            HudClickRouter.route(buttonId);
         });
-        commands.registerCommand("lineup_target", (argStr) => {
-            if (lineupMenus.LU_UI.targetOpen) { lineupMenus.closeTargetMenu(); return; }
-            const n = parseInt(argStr?.toString().trim() ?? "");
-            if (!isNaN(n) && n >= 1 && n <= MAX_ZONES) lineupMenus.openTargetMenu(n - 1);
-            else lineupMenus.openTargetMenu(lineupMenus.activeZoneIndex);
+    }
+
+    private static route(buttonId: string) {
+        if (buttonId === "pu_wm_close") { weapons.closeWeaponMenu(); return; }
+        if (buttonId.startsWith("pu_wm_")) {
+            weapons.handleWeaponMenuClick(buttonId.substring("pu_wm_".length));
+            return;
+        }
+        if (buttonId === "pu_settings_close") { settings.closeSettingsMenu(); return; }
+        if (buttonId.startsWith("pu_cat_")) {
+            const tab = PU_SETTINGS_TABS.find(t => buttonId === `pu_cat_${t.id}`);
+            if (tab) settings.setSettingsTab(tab.page);
+            return;
+        }
+        if (buttonId.startsWith("pu_toggle_") && !buttonId.endsWith("_tb")) {
+            settings.handleToggleSetting(buttonId.replace("pu_toggle_", ""));
+            return;
+        }
+        if (buttonId.startsWith("pu_dec_")) { settings.handleStepSetting(buttonId.replace("pu_dec_", ""), -1); return; }
+        if (buttonId.startsWith("pu_inc_")) { settings.handleStepSetting(buttonId.replace("pu_inc_", ""), 1); return; }
+        if (buttonId === "pu_btn_tp") { teleportMenu.openTeleportMenu(); return; }
+        if (buttonId === "pu_btn_rethrow_history") { grenadeHistoryService.openGrenadeHistoryMenu(); return; }
+    }
+}
+
+/** Registers every console command, grouped by topic. Handlers are small static methods. */
+class ConsoleCommands {
+    static registerAll() {
+        ConsoleCommands.registerLineupCommands();
+        ConsoleCommands.registerRethrowCommands();
+        ConsoleCommands.registerPositionCommands();
+        ConsoleCommands.registerMarkerCommands();
+        ConsoleCommands.registerBotCommands();
+        ConsoleCommands.registerToggleCommands();
+        ConsoleCommands.registerExecuteCommands();
+        ConsoleCommands.registerSettingsCommand();
+        ConsoleCommands.registerUiCommands();
+        ConsoleCommands.registerCleanupCommands();
+        ConsoleCommands.registerHelpCommand();
+    }
+
+    private static registerLineupCommands() {
+        commands.registerCommand("lineup_target", ConsoleCommands.lineupTarget);
+        commands.registerCommand("lineup_scan", ConsoleCommands.lineupScan);
+        commands.registerCommand("lineup_abort", ConsoleCommands.lineupAbort);
+        commands.registerCommand("lineup_menu", ConsoleCommands.lineupMenu);
+        commands.registerCommand("lineup_dump", ConsoleCommands.lineupDump);
+        commands.registerCommand("lineup_clear", ConsoleCommands.lineupClear);
+    }
+
+    private static registerRethrowCommands() {
+        commands.registerCommand("rethrow_history", ConsoleCommands.rethrowHistory);
+        commands.registerCommand("rethrow", (argStr) => {
+            const pawn = playersService.getHostPawn();
+            if (!pawn) return;
+            throws.doRethrow(pawn, argStr);
         });
-        commands.registerCommand("lineup_scan", () => {
-            if (lineupMenus.LU_UI.scanSetupOpen) { lineupMenus.closeScanSetupMenu(true); return; }
-            if (scanner.isScanning || lineupMenus.isWaitingForReference) return;
-            lineupMenus.openScanSetupMenu();
-        });
-        commands.registerCommand("lineup_abort", () => {
-            if (scanner.isScanning) {
-                scanner.finalizeScan(true);
-                TextUtil.printToConsole("> Scan aborted.");
-            } else TextUtil.printToConsole("> No scan in progress.");
-        });
-        commands.registerCommand("lineup_menu", () => {
-            if (lineupMenus.LU_UI.resultOpen) { lineupMenus.closeResultMenu(); return; }
-            if (lineupMenus.foundLineups.length === 0) { TextUtil.printToConsole("> No lineups."); Sounds.playSound("error"); return; }
-            lineupMenus.openResultMenu(2);
-        });
-        commands.registerCommand("lineup_dump", () => {
-            if (!lineupMenus.foundLineups.length) { TextUtil.printToConsole("> No lineups to dump. Run lineup_scan first."); return; }
-            if (!lineupMenus.scanOrigin) { TextUtil.printToConsole("> No scan origin recorded — can't dump positions."); return; }
-            TextUtil.printToConsole(`\n> ══════ LINEUP DUMP (${lineupMenus.foundLineups.length}) ══════`);
-            for (const lu of lineupMenus.foundLineups) TextUtil.printToConsole(`;${playersService.setPosCommand(lineupMenus.scanOrigin, { pitch: lu.pitch, yaw: lu.yaw, roll: 0 })};`);
-            TextUtil.printToConsole(`> ═══════════════════════════════════`);
-        });
-        commands.registerCommand("lineup_clear", () => {
-            lineupMenus.foundLineups = [];
-            lineupMenus.zones = lineupMenus.newZones();
-            lineupMenus.activeZoneIndex = 0;
-            lineupMenus.LU_UI.targetZoneIdx = 0;
-            lineupMenus.LU_UI.resultIndex = 0;
-            TextUtil.printToConsole("> Cleared all zones and lineups.");
-        });
-        commands.registerCommand("rethrow_history", () => {
-            if (grenadeHistoryService.GH_UI.open) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
-            grenadeHistoryService.openGrenadeHistoryMenu();
-        });
-        commands.registerCommand("loadpos", (argStr) => {
-            const args = settings.parseSettingsArgs(argStr);
-            let posIndex = null, playerName = null;
-            for (const { key, raw } of args) {
-                if (key.toLowerCase() === "pos") {
-                    const idx = parseInt(raw as string);
-                    if (!isNaN(idx) && idx >= 1 && idx <= 10) posIndex = idx - 1;
-                    else { TextUtil.printToConsole("> Invalid position index. Must be 1-10."); return; }
-                } else if (key.toLowerCase() === "player") playerName = raw || "me";
-                else { TextUtil.printToConsole(`> Unknown argument: --${key}`); return; }
-            }
-        
-            if (posIndex === null || playerName === null) {
-                TextUtil.printToConsole("> Usage: loadpos --pos <1-10> --player <name|me>");
-                TextUtil.printToConsole("> For interactive selection, use the TP menu (prac_teleport).");
-                return;
-            }
-        
-            const history = positions.getHistory();
-            let targetController = null;
-            if (playerName.toLowerCase() === "me") {
-                const hostPawn = playersService.getHostPawn();
-                if (hostPawn) targetController = hostPawn.GetPlayerController();
-            } else {
-                targetController = playersService.findPlayerByName(playerName);
-            }
-            if (!playersService.isValidEnt(targetController)) { TextUtil.printToConsole(`> Could not find player: ${playerName}`); return; }
-        
-            const targetEntry = (posIndex >= 0 && posIndex < history.length) ? history[posIndex] : null;
-            if (!targetEntry) { TextUtil.printToConsole(`> Position ${posIndex+1} does not exist (${history.length} saved).`); return; }
-        
-            const pawn = targetController.GetPlayerPawn();
-            if (!pawn) { TextUtil.printToConsole("> Target player has no pawn."); return; }
-            positions.doTeleport(pawn, targetEntry, false);
-            Sounds.playSound("teleported");
-        });
+    }
+
+    private static registerPositionCommands() {
+        commands.registerCommand("loadpos", ConsoleCommands.loadPos);
+        commands.registerCommand("savepos", ConsoleCommands.savePos);
+        commands.registerCommand("listpos", ConsoleCommands.listPos);
+        commands.registerCommand("printpos", ConsoleCommands.printPos);
+        commands.registerCommand("printplayerpos", ConsoleCommands.printPlayerPos);
+        commands.registerCommand("clearpos", ConsoleCommands.clearPos);
+        commands.registerCommand("listspawns", ConsoleCommands.listSpawns);
+        commands.registerCommand("swap", ConsoleCommands.swapPositions);
+        commands.registerCommand("tp", ConsoleCommands.teleportTo);
+    }
+
+    private static registerMarkerCommands() {
         commands.registerMarkerToggleCommand("spawnsquares", "spawnsquares", "spawnsquares_keepangle", "Spawn squares",     markers.applySpawnSquareVisibility.bind(markers));
         commands.registerMarkerToggleCommand("posballoons",  "posballoons",  "posballoons_keepangle",  "Position balloons", markers.renderPosBalloons.bind(markers));
-        commands.registerCommand("listspawns", () => {
-            let spawns = positions.getSpawns();
-            if (spawns.length === 0) { TextUtil.printToConsole("> No spawns found for this map."); return; }
-            TextUtil.printToConsole(`> Spawns for ${Instance.GetMapName()}:`);
-            spawns.forEach((sp, i) => {
-                TextUtil.printToConsole(`> [${i+1}] ${sp.label} : pos(${sp.pos.x.toFixed(1)}, ${sp.pos.y.toFixed(1)}, ${sp.pos.z.toFixed(1)}) ang(pitch=${sp.ang.pitch.toFixed(1)}, yaw=${sp.ang.yaw.toFixed(1)}) color(${sp.color.r},${sp.color.g},${sp.color.b},${sp.color.a})`);
-            });
-        });
+    }
+
+    private static registerBotCommands() {
+        commands.registerCommand("placebots", ConsoleCommands.placeBots);
+        commands.registerBotStateCommand("bot_duck",   bots.BotAnchors.duck,  "now ducking",  "no longer ducking");
+        commands.registerBotStateCommand("bot_attack", bots.BotAnchors.shoot, "now shooting", "no longer shooting");
+        commands.registerCommand("bot_attack2", ConsoleCommands.botAttack2);
+        commands.registerCommand("bot_place2", ConsoleCommands.botPlace);
+        commands.registerCommand("bot_weapon", ConsoleCommands.botWeapon);
+        commands.registerCommand("banish", ConsoleCommands.banish);
+        commands.registerCommand("kickbots", ConsoleCommands.kickBots);
+    }
+
+    private static registerToggleCommands() {
         commands.registerToggleCommand("noblind", "noblind", "Noblind");
-        commands.registerCommand("swap", (argStr) => {
-            const hostPawn = playersService.getHostPawn();
-            if (!hostPawn) return;
-            let targetPawn = null;
-            const arg = argStr ? argStr.toString().trim() : "";
-            if (arg !== "") {
-                const targetController = playersService.findPlayerByName(arg);
-                if (targetController && targetController.GetPlayerPawn()?.IsValid()) targetPawn = targetController.GetPlayerPawn()!;
-                else { TextUtil.printToConsole(`> Swap failed: Could not find player/bot named '${arg}'.`); return; }
-            } else {
-                const found = bots.findAimedPlayer(hostPawn);
-                if (found) targetPawn = found.GetPlayerPawn();
-                if (!targetPawn) { TextUtil.printToConsole("> Swap failed: No player directly in crosshair."); return; }
-            }
-            const hostEntry   = positions.pawnToTeleportEntry(hostPawn);
-            const targetEntry = positions.pawnToTeleportEntry(targetPawn);
-            positions.doTeleport(hostPawn, targetEntry, false);
-            positions.doTeleport(targetPawn, hostEntry, false);
-            TextUtil.printToConsole("> Swapped positions."); Sounds.playSound("teleported");
-        });
         commands.registerToggleCommand("xray",      "xray",      "X-Ray (Global)");
         commands.registerToggleCommand("godmode",   "godmode",   "Godmode",   { feedback: true });
         commands.registerToggleCommand("autoregen", "autoregen", "AutoRegen", { feedback: true });
-        commands.registerCommand("banish", () => {
-            const hostPawn = playersService.getHostPawn();
-            if (!hostPawn) return;
-            const found = bots.findAimedPlayer(hostPawn);
-            if (!found) { TextUtil.printToConsole("> Banish failed: No player in crosshair."); Sounds.playSound("error"); return; }
-            const name = found.GetPlayerName();
-            if (found.IsBot()) { Console.ServerCommand(`bot_kick "${name}"`); TextUtil.printToConsole(`> Banished bot: ${name}`); }
-            Sounds.playSound("success");
-        });
-        commands.registerCommand("kickbots", () => {
-            bots.clearAllBotStates();
-            Console.ServerCommand("bot_kick");
-            TextUtil.printToConsole("> Kicked all bots.");
-            Sounds.playSound("click");
-        });
-        commands.registerCommand("printpos", () => {
-            const pawn = playersService.getHostPawn();
-            if (pawn) {
-                const pos = pawn.GetAbsOrigin(); const ang = pawn.GetEyeAngles();
-                TextUtil.printToConsole(playersService.setPosCommand(pos, ang));
-            }
-        });
-        commands.registerCommand("savepos", () => {
-            const pawn = playersService.getHostPawn();
-            if (pawn) positions.savePawnPosition(pawn);
-        });
-        commands.registerCommand("listpos", () => {
-            const history = positions.getHistory();
-            TextUtil.printToConsole(`> Total saved positions: ${history.length}`);
-            history.forEach((entry, i) => {
-                TextUtil.printToConsole(
-                    `> [${i}] [${playersService.teamLabel(entry.team)}] ;${playersService.setPosCommand(entry, entry)}${entry.ducking ? " [DUCK]" : ""}${entry.weapon ? ` [${entry.weapon}]` : ""}`
-                );
-            });
-        });
-        commands.registerCommand("printplayerpos", () => {
-            const players = playersService.getValidPlayers();
-            if (players.length === 0) { TextUtil.printToConsole("> No players connected."); return; }
-            for (const controller of players) {
-                const pawn = controller.GetPlayerPawn();
-                if (!playersService.isValidEnt(pawn)) continue;
-                const pos = pawn.GetAbsOrigin(); const ang = pawn.GetEyeAngles();
-                const team = controller.GetTeamNumber();
-                TextUtil.printToConsole(`[${playersService.teamLabel(team, "SPEC")}] ${controller.GetPlayerName()}: ${playersService.setPosCommand(pos, ang)}`);
-            }
-        });
         commands.registerToggleCommand("printflash",   "print_flash",   "Print Flash");
         commands.registerToggleCommand("printnade",    "print_nade",    "Print Nade flight time");
         commands.registerToggleCommand("printdamage",  "print_damage",  "Print Damage (OnPlayerDamage)");
         commands.registerToggleCommand("printspotted", "print_spotted", "Print Spotted");
-        commands.registerCommand("clearpos", (argStr) => {
-            const masterData = positions.readMasterData();
-            const map = Instance.GetMapName();
-            if (!masterData[map] || !masterData[map].history || masterData[map].history.length === 0) {
-                TextUtil.printToConsole("> No positions saved for this map."); return;
-            }
-            const history = masterData[map].history;
-            const val = argStr ? argStr.toString().trim() : "";
-            if (val === "") { masterData[map].history = []; Instance.SetSaveData(JSON.stringify(masterData)); TextUtil.printToConsole("> Cleared ALL saved positions for this map."); Sounds.playSound("cleared_all"); }
-            else {
-                const index = parseInt(val, 10) - 1;
-                if (!isNaN(index) && index >= 0 && index < history.length) { history.splice(index, 1); Instance.SetSaveData(JSON.stringify(masterData)); TextUtil.printToConsole(`> Cleared position [${index + 1}].`); Sounds.playSound("cleared_position"); }
-                else { TextUtil.printToConsole(`> Invalid index. Please provide a number between 1 and ${history.length}.`); return; }
-            }
-            markers.renderPosBalloons();
-        });
-        commands.registerCommand("placebots", (argStr) => {
-            const history = positions.getHistory();
-            if (history.length === 0) { TextUtil.printToConsole("> No positions saved for this map."); return; }
-            const arg = argStr ? argStr.toString().trim().toUpperCase() : "";
-            let teamFilter = null;
-            if (arg === "T") teamFilter = 2;
-            else if (arg === "CT") teamFilter = 3;
-            else if (arg !== "") { TextUtil.printToConsole("> Usage: placebots [T/CT]"); return; }
-            const teamBots = () => playersService.getBots().filter(b => teamFilter === null || b.GetTeamNumber() === teamFilter);
-            const targetCount = Math.min(history.length, 9);
-            const needed = targetCount - teamBots().length;
-            if (needed > 0) {
-                for (let i = 0; i < needed; i++) Console.ServerCommand(playersService.botAddCommand(teamFilter));
-                TextUtil.printToConsole(`> Adding ${needed} bot(s), waiting for spawn...`);
-                scheduler.waitUntil(() => teamBots().length >= targetCount, 60).then(() => bots.placeBotsOnHistory(history, teamFilter));
-            } else bots.placeBotsOnHistory(history, teamFilter);
-        });
-        commands.registerBotStateCommand("bot_duck",   bots.BotAnchors.duck,  "now ducking",  "no longer ducking");
-        commands.registerBotStateCommand("bot_attack", bots.BotAnchors.shoot, "now shooting", "no longer shooting");
-        commands.registerCommand("bot_attack2", (argStr) => {
-            const t = bots.resolveBotFlagTarget(argStr);
-            if (!t) return;
-            const explicitOff = t.flag === "0" || t.flag === "false" || t.flag === "off";
-            if (explicitOff) {
-                bots.BotAnchors.attack2.clear(t.controller.GetPlayerSlot());
-                TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 cleared.`);
-            } else {
-                bots.doOneShotAttack2(t.pawn, t.controller);
-                TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 triggered.`);
-            }
-            Sounds.playSound("click");
-        });
-        commands.registerCommand("bot_place2", () => {
-            const beforeSlots = new Set(playersService.getBots().map(b => b.GetPlayerSlot()));
-            Console.ServerCommand("bot_add");
-            TextUtil.printToConsole("> Adding bot for placement...");
-            scheduler.waitUntil(
-                () => playersService.getBots().some(b => !beforeSlots.has(b.GetPlayerSlot())),
-                90, 2
-            ).then((ok) => {
-                if (ok) {
-                    Console.ServerCommand("bot_place");
-                    Sounds.playSound("click");
-                } else {
-                    TextUtil.printToConsole("> Failed to spawn bot.");
-                    Sounds.playSound("error");
-                }
-            });
-        });
-        commands.registerCommand("bot_weapon", (argStr) => {
-            const args = TextUtil.splitArgs(argStr);
-            const hostPawn = playersService.getHostPawn();
-            if (!hostPawn) return;
-            const getMyWeaponName = () => {
-                const w = hostPawn.GetActiveWeapon();
-                if (!playersService.isValidEnt(w)) { TextUtil.printToConsole("> You have no active weapon."); Sounds.playSound("error"); return null; }
-                let n = "";
-                try {
-                    const d = w.GetData();
-                    if (d) n = d.GetName();
-                } catch(e){}
-                return n || w.GetClassName();
-            };
-            let controller = null;
-            let weaponName = null;
-            if (args.length === 0) {
-                controller = bots.findAimedBotOrReport(hostPawn);
-                if (!controller) return;
-                weaponName = getMyWeaponName();
-                if (!weaponName) return;
-            } else if (args.length === 1) {
-                const a = args[0];
-                if (a.toLowerCase().startsWith("weapon_")) {
-                    controller = bots.findAimedBotOrReport(hostPawn);
-                    if (!controller) return;
-                    weaponName = a;
-                } else {
-                    controller = bots.findBotByNameOrReport(a);
-                    if (!controller) return;
-                    weaponName = getMyWeaponName();
-                    if (!weaponName) return;
-                }
-            } else {
-                controller = bots.findBotByNameOrReport(args[0]);
-                if (!controller) return;
-                const w = args[1];
-                weaponName = w.toLowerCase().startsWith("weapon_") ? w : `weapon_${w}`;
-            }
-            const botPawn = controller.GetPlayerPawn();
-            if (!playersService.isValidEnt(botPawn)) { TextUtil.printToConsole("> Bot has no pawn."); Sounds.playSound("error"); return; }
-            if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
-                TextUtil.printToConsole(`> Gave ${weaponName} to ${controller.GetPlayerName()}.`);
-                Sounds.playSound("click");
-            } else {
-                TextUtil.printToConsole(`> Failed to give ${weaponName} to ${controller.GetPlayerName()}.`);
-                Sounds.playSound("error");
-            }
-        });
-        commands.registerCommand("tp", (argStr) => {
-            const args = argStr ? argStr.toString().trim().split(/\s+/) : [];
-            if (args.length === 0) { TextUtil.printToConsole("> Usage: tp <target> OR tp <source> <target>"); return; }
-            const sourceStr = args.length > 1 ? args[0] : null;
-            const targetStr = args.length > 1 ? args[1] : args[0];
-            const targetController = playersService.findPlayerByName(targetStr);
-            if (!targetController) { TextUtil.printToConsole(`> Could not find target player: ${targetStr}`); return; }
-            const targetPawn = targetController.GetPlayerPawn();
-            if (!targetPawn) { TextUtil.printToConsole(`> Target ${targetStr} has no valid pawn.`); return; }
-            let sourcePawn;
-            if (sourceStr) {
-                const sourceController = playersService.findPlayerByName(sourceStr);
-                if (!sourceController) { TextUtil.printToConsole(`> Could not find source player: ${sourceStr}`); return; }
-                sourcePawn = sourceController.GetPlayerPawn();
-            } else sourcePawn = playersService.getHostPawn();
-            if (!sourcePawn) { TextUtil.printToConsole("> Source player has no pawn."); return; }
-            positions.doTeleport(sourcePawn, positions.pawnToTeleportEntry(targetPawn), false);
-            TextUtil.printToConsole(`> Teleported to ${targetController.GetPlayerName()}.`);
-            Sounds.playSound("teleported");
-        });
-        commands.registerCommand("rethrow", (argStr) => { const pawn = playersService.getHostPawn(); if (!pawn) return; throws.doRethrow(pawn, argStr); });
+    }
+
+    private static registerExecuteCommands() {
         const EXECUTE_COMMANDS = {
             execute_record:     recorder.handleRecordAction.bind(recorder),
             execute_play:       recorder.handleReplayAction.bind(recorder),
@@ -5455,32 +5690,9 @@ class Bootstrap {
             execute_clear_all:  recorder.handleClearAllAction.bind(recorder),
         };
         for (const [name, fn] of Object.entries(EXECUTE_COMMANDS)) commands.registerCommand(name, () => fn());
-        commands.registerCommand("settings", (argStr) => {
-            if (argStr && argStr.trim().startsWith("--addspawn")) {
-                positions.handleAddSpawn(argStr.trim().substring("--addspawn".length).trim());
-                return;
-            }
-            if (argStr && argStr.trim().startsWith("--clearspawns")) {
-                positions.currentSpawns = [];
-                TextUtil.printToConsole(`> Cleared custom spawns for this map.`);
-                markers.renderSpawnSquares();
-                return;
-            }
-            const pairs = settings.parseSettingsArgs(argStr);
-            if (pairs.length === 0) { settings.printSettingsHelp(); return; }
-            const lookup: Record<string, string> = {};
-            for (const key of Object.keys(SETTINGS)) lookup[key.toLowerCase()] = key;
-            for (const { key, raw } of pairs) {
-                const canonical = lookup[key.toLowerCase()];
-                const s = canonical ? SETTINGS[canonical] : null;
-                if (!s) { TextUtil.printToConsole(`> ✗ Unknown setting: "${key}".`); continue; }
-                const result = settings.parseSettingValue(canonical, s, raw);
-                if (result.error) { TextUtil.printToConsole(result.error); continue; }
-                s.value = result.value;
-                TextUtil.printToConsole(`> ✓ ${canonical} = ${result.value}`);
-                settings.applySettingEffect(canonical, result.value);
-            }
-        });
+    }
+
+    private static registerUiCommands() {
         const UI_COMMANDS = {
             prac_toolbar:       toolbar.toggleToolbar.bind(toolbar),
             prac_settings:      settings.toggleSettingsMenu.bind(settings),
@@ -5488,238 +5700,633 @@ class Bootstrap {
             menu_right:         () => toolbar.moveToolbarSelection(1),
             menu_use:           toolbar.activateToolbarSelection.bind(toolbar),
             prac_toolbar_focus: toolbar.toggleToolbarFocus.bind(toolbar),
-            prac_teleport:      () => { if (teleportMenu.TP_STATE.open) teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); else teleportMenu.openTeleportMenu(); },
+            prac_teleport:      () => { if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); else teleportMenu.openTeleportMenu(); },
         };
         for (const [name, fn] of Object.entries(UI_COMMANDS)) commands.registerCommand(name, () => fn());
         for (const alias of ["weaponmenu", "wmenu", "prac_weaponmenu"]) commands.registerCommand(alias, () => weapons.toggleWeaponMenu());
-        // CONSOLE COMMANDS: SHUTDOWN, CLEANUP AND HELP
-        commands.registerCommand("-prac_hud", () => {
-            if (teleportMenu.TP_STATE.open) teleportMenu.closeTeleportMenu(false);
-            lineupMenus.closeLineupAndHistoryMenus();
-            toolbar.closeToolbar();
-            settings.closeSettingsMenu();
-            weapons.closeWeaponMenu();
+    }
+
+    private static registerSettingsCommand() {
+        commands.registerCommand("settings", ConsoleCommands.settingsCommand);
+    }
+
+    private static registerCleanupCommands() {
+        commands.registerCommand("-prac_hud", ConsoleCommands.closeHud);
+        commands.registerCommand("-practiceutils", ConsoleCommands.shutdown);
+    }
+
+    private static registerHelpCommand() {
+        commands.registerCommand("practiceutils", ConsoleCommands.printHelp);
+    }
+
+    // ---- command handlers ----------------------------------------------------
+
+    private static lineupTarget(argStr: string) {
+        if (Menus.isOpen("lineupTarget")) { lineupMenus.closeTargetMenu(); return; }
+        const n = parseInt(argStr?.toString().trim() ?? "");
+        if (!isNaN(n) && n >= 1 && n <= MAX_ZONES) lineupMenus.openTargetMenu(n - 1);
+        else lineupMenus.openTargetMenu(lineupMenus.activeZoneIndex);
+    }
+
+    private static lineupScan() {
+        if (Menus.isOpen("lineupScanSetup")) { lineupMenus.closeScanSetupMenu(true); return; }
+        if (scanner.isScanning || lineupMenus.isWaitingForReference) return;
+        lineupMenus.openScanSetupMenu();
+    }
+
+    private static lineupAbort() {
+        if (scanner.isScanning) {
+            scanner.finalizeScan(true);
+            TextUtil.printToConsole("> Scan aborted.");
+        } else TextUtil.printToConsole("> No scan in progress.");
+    }
+
+    private static lineupMenu() {
+        if (Menus.isOpen("lineupResult")) { lineupMenus.closeResultMenu(); return; }
+        if (lineupMenus.foundLineups.length === 0) { Feedback.error("> No lineups."); return; }
+        lineupMenus.openResultMenu(2);
+    }
+
+    private static lineupDump() {
+        if (!lineupMenus.foundLineups.length) {
+            TextUtil.printToConsole("> No lineups to dump. Run lineup_scan first.");
+            return;
+        }
+        if (!lineupMenus.scanOrigin) {
+            TextUtil.printToConsole("> No scan origin recorded — can't dump positions.");
+            return;
+        }
+        TextUtil.printToConsole(`\n> ══════ LINEUP DUMP (${lineupMenus.foundLineups.length}) ══════`);
+        for (const lu of lineupMenus.foundLineups) TextUtil.printToConsole(`;${playersService.setPosCommand(lineupMenus.scanOrigin, { pitch: lu.pitch, yaw: lu.yaw, roll: 0 })};`);
+        TextUtil.printToConsole(`> ═══════════════════════════════════`);
+    }
+
+    private static lineupClear() {
+        lineupMenus.foundLineups = [];
+        lineupMenus.zones = lineupMenus.newZones();
+        lineupMenus.activeZoneIndex = 0;
+        lineupMenus.LU_UI.targetZoneIdx = 0;
+        lineupMenus.LU_UI.resultIndex = 0;
+        TextUtil.printToConsole("> Cleared all zones and lineups.");
+    }
+
+    private static rethrowHistory() {
+        if (Menus.isOpen("grenadeHistory")) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
+        grenadeHistoryService.openGrenadeHistoryMenu();
+    }
+
+    private static loadPos(argStr: string) {
+        const args = settings.parseSettingsArgs(argStr);
+        let posIndex = null, playerName = null;
+        for (const { key, raw } of args) {
+            if (key.toLowerCase() === "pos") {
+                const idx = parseInt(raw as string);
+                if (!isNaN(idx) && idx >= 1 && idx <= MAX_SAVED_POSITIONS) posIndex = idx - 1;
+                else { TextUtil.printToConsole(`> Invalid position index. Must be 1-${MAX_SAVED_POSITIONS}.`); return; }
+            } else if (key.toLowerCase() === "player") playerName = raw || "me";
+            else { TextUtil.printToConsole(`> Unknown argument: --${key}`); return; }
+        }
+
+        if (posIndex === null || playerName === null) {
+            TextUtil.printToConsole("> Usage: loadpos --pos <1-10> --player <name|me>");
+            TextUtil.printToConsole("> For interactive selection, use the TP menu (prac_teleport).");
+            return;
+        }
+
+        const history = positions.getHistory();
+        let targetController = null;
+        if (playerName.toLowerCase() === "me") {
+            const hostPawn = playersService.getHostPawn();
+            if (hostPawn) targetController = hostPawn.GetPlayerController();
+        } else {
+            targetController = playersService.findPlayerByName(playerName);
+        }
+        if (!playersService.isValidEnt(targetController)) {
+            TextUtil.printToConsole(`> Could not find player: ${playerName}`);
+            return;
+        }
+
+        const targetEntry = (posIndex >= 0 && posIndex < history.length) ? history[posIndex] : null;
+        if (!targetEntry) {
+            TextUtil.printToConsole(`> Position ${posIndex+1} does not exist (${history.length} saved).`);
+            return;
+        }
+
+        const pawn = targetController.GetPlayerPawn();
+        if (!pawn) { TextUtil.printToConsole("> Target player has no pawn."); return; }
+        positions.doTeleport(pawn, targetEntry, false);
+        Sounds.playSound("teleported");
+    }
+
+    private static savePos() {
+        const pawn = playersService.getHostPawn();
+        if (pawn) positions.savePawnPosition(pawn);
+    }
+
+    private static listPos() {
+        const history = positions.getHistory();
+        TextUtil.printToConsole(`> Total saved positions: ${history.length}`);
+        history.forEach((entry, i) => {
+            TextUtil.printToConsole(
+                `> [${i}] [${playersService.teamLabel(entry.team)}] ;${playersService.setPosCommand(entry, entry)}${TextUtil.positionTags(entry)}`
+            );
         });
-        commands.registerCommand("-practiceutils", () => {
-            if (teleportMenu.TP_STATE.open) teleportMenu.closeTeleportMenu(false);
-            if (toolbar.PU_STATE.weaponMenuOpen) weapons.closeWeaponMenu();
-            lineupMenus.closeLineupAndHistoryMenus();
-            recorder.stopLoopPlayback();
-            botPlayback.stopBotPlayback();
-            botPlayback.stopRecordingBotPlayback();
-            countdown.stopCountdown();
-        
-            if (recorder.activeRecordSlot !== -1) {
-                recorder.activeRecordSlot = -1;
-                recorder.timingPlaybackGrenades = [];
-                recorder.recordReopenToolbar = false;
+    }
+
+    private static printPos() {
+        const pawn = playersService.getHostPawn();
+        if (pawn) {
+            const pos = pawn.GetAbsOrigin();
+            const ang = pawn.GetEyeAngles();
+            TextUtil.printToConsole(playersService.setPosCommand(pos, ang));
+        }
+    }
+
+    private static printPlayerPos() {
+        const players = playersService.getValidPlayers();
+        if (players.length === 0) { TextUtil.printToConsole("> No players connected."); return; }
+        for (const controller of players) {
+            const pawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn)) continue;
+            const pos = pawn.GetAbsOrigin();
+            const ang = pawn.GetEyeAngles();
+            const team = controller.GetTeamNumber();
+            TextUtil.printToConsole(`[${playersService.teamLabel(team, "SPEC")}] ${controller.GetPlayerName()}: ${playersService.setPosCommand(pos, ang)}`);
+        }
+    }
+
+    private static clearPos(argStr: string) {
+        const masterData = positions.readMasterData();
+        const map = Instance.GetMapName();
+        if (!masterData[map] || !masterData[map].history || masterData[map].history.length === 0) {
+            TextUtil.printToConsole("> No positions saved for this map.");
+            return;
+        }
+        const history = masterData[map].history;
+        const val = argStr ? argStr.toString().trim() : "";
+        if (val === "") {
+            masterData[map].history = [];
+            Instance.SetSaveData(JSON.stringify(masterData));
+            Feedback.report("> Cleared ALL saved positions for this map.", "cleared_all");
+        }
+        else {
+            const index = parseInt(val, 10) - 1;
+            if (!isNaN(index) && index >= 0 && index < history.length) {
+                history.splice(index, 1);
+                Instance.SetSaveData(JSON.stringify(masterData));
+                Feedback.report(`> Cleared position [${index + 1}].`, "cleared_position");
             }
-        
-            if (toolbar.PU_STATE.toolbarOpen) {
-                toolbar.PU_STATE.toolbarOpen = false;
-                hudLayouts.setHudClass("pu_toolbar", "Hidden", true);
-            }
-            if (toolbar.PU_STATE.settingsOpen) {
-                toolbar.PU_STATE.settingsOpen = false;
-                hudLayouts.setHudClass("pu_settings", "Hidden", true);
-            }
-        
-            lineupMenus.lastFoundCount = -1;
-            lineupMenus.lastProgressTimeSec = -1;
-            lineupMenus.scanHintKeepAliveCounter = 0;
-        
-            if (scanner.isScanning) {
-                scanner.isScanning = false;
-                scanner.scanQueue = [];
-                scanner.activeProjectiles = [];
-                if (scanner.scanPreState) scanner.restoreScanPreState();
-            } else {
-                scanner.scanPreState = null;
-            }
-        
-            grenadeHistoryService.grenadeHistory = [];
-            grenadeHistoryService.grenadeHistoryTracking.clear();
-            throws.pawnThrowInputTracker.clear();
-        
-            for (const name of ["#pos_balloon_*", "#spawn_square_*", MASTER_POSVIS_NAME, "LineupScanUI", "LineupEmptyUI"]) Instance.EntFireAtName({ name, input: "kill" });
-            for (const name of ["#bridge_*", "#glowproxy_*", "#bullet_and_knife*", "#noblind_balloon_*", BEAM_ANCHOR_NAME, BEAM_HELPER_NAME + "*"]) {
-                Instance.EntFireAtName({ name, input: "kill" });
-            }
-            for (const a of bots.ALL_BOT_ANCHORS) Instance.EntFireAtName({ name: `${a.prefix}_*`, input: "kill" });
-            Instance.EntFireAtName({ name: "pu_duck_hint", input: "kill" });
-            for (const a of bots.ALL_BOT_ANCHORS) a.anchors.clear();
-            floatingTexts.clearFloatingTexts();
-            Console.ServerCommand("ent_fire practiceutils kill");
-            markers.resetSpawnSquareState();
-        
-            menuInput.updateMenuNav();
-        });
-        commands.registerCommand("practiceutils", () => {
-            TextUtil.printToConsole(`\n> ═══════════════════════════════════════`);
-            TextUtil.printToConsole(`> Available practiceutils commands:`);
-            TextUtil.printToConsole(`> ═══════════════════════════════════════`);
-            const help = [
-                ["practiceutils", "Show this help."],
-                ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
-                ["lineup_scan", "Open scan setup (yaw/pitch/step). Throw a grenade to begin."],
-                ["lineup_abort", "Abort a running scan (console command — use while scanning)."],
-                ["lineup_menu", "Open/close the lineup results menu."],
-                ["lineup_dump", "Print all found lineups into the console."],
-                ["lineup_clear", "Clear all zones and lineup results."],
-                ["rethrow_history", "Open/close the grenade rethrow history menu."],
-                ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
-                ["spawnsquares [on/off] [keepangle]", "Toggle spawn squares (optional keepAngle)."],
-                ["posballoons [on/off] [keepangle]", "Toggle position balloons (optional keepAngle)."],
-                ["listspawns", "List spawn points for current map."],
-                ["swap [player]", "Swap positions with target (crosshair or name)."],
-                ["xray [on/off]", "Toggle global X-Ray glow."],
-                ["godmode [on/off]", "Toggle godmode (players/bots are healed after damage)."],
-                ["autoregen [on/off]", "Toggle auto-regeneration (sv_regeneration_force_on)."],
-                ["banish", "Banish crosshair target (spectator for players, bot_kick for bots)."],
-                ["noblind [on/off]", "Prevent flashbangs from blinding (spawns blocking balloons)."],
-                ["printpos", "Print your current position/angles."],
-                ["savepos", "Save current position/angles (+ duck state + weapon + team)."],
-                ["listpos", "List saved positions."],
-                ["printplayerpos", "Print positions of all players."],
-                ["printflash [on/off]", "Toggle flashbang duration reporting."],
-                ["printnade [on/off]", "Toggle grenade flight time reporting."],
-                ["printdamage [on/off]", "Toggle damage reporting."],
-                ["printspotted [on/off]", "Print a chat message when a player spots an enemy."],
-                ["clearpos [index]", "Clear saved position(s). Without index clears all."],
-                ["placebots [T/CT]", "Place bots on saved positions."],
-                ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
-                ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
-                ["bot_attack2 [name] [0/1]", "One-shot bot attack2 (crosshair or by name). Pass 0 to clear."],
-                ["bot_place2", "Place a bot at crosshair (auto-adds one if none exist)."],
-                ["bot_weapon [name] [weapon]", "Give a weapon to a bot (crosshair or by name)."],
-                ["kickbots", "Kick all bots."],
-                ["tp [source] <target>", "Teleport source to target (default source is you)."],
-                ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
-                ["execute_record", "Start/stop recording an execute."],
-                ["execute_play", "Play the recorded execute."],
-                ["execute_loop", "Loop the recorded execute until stopped."],
-                ["execute_mode", "Toggle execute mode between UTIL and BOT."],
-                ["execute_clear_last", "Clear the last recorded execute."],
-                ["execute_clear_all", "Clear all recorded executes."],
-                ["settings [--setting value ...]", "View or change settings."],
-                ["settings --addspawn { ... }", "Add/update a custom spawn."],
-                ["settings --clearspawns", "Remove all custom spawns for this map."],
-                ["prac_toolbar", "Toggle the on-screen toolbar (bind to a key!)."],
-                ["menu_left",  "Navigate left / select previous item in the active menu."],
-                ["menu_right", "Navigate right / select next item in the active menu."],
-                ["menu_use",   "Activate the selected item in the active menu."],
-                ["prac_toolbar_focus", "Toggle toolbar focus row."],
-                ["prac_teleport", "Open/close the Teleport menu directly."],
-                ["prac_settings", "Toggle the fullscreen settings window."],
-                ["-prac_hud", "Close the toolbar and settings window."],
-                ["-practiceutils", "Clean up all entities created by the script."],
-                ["weaponmenu / wmenu", "Open/close the weapon/buy menu."],
-            ];
-            for (const [cmd, desc] of help) TextUtil.printToConsole(`> ${cmd.padEnd(34)} ${desc}`);
-            TextUtil.printToConsole(`> ═══════════════════════════════════════`);
-        });
-        Instance.SetThink(() => {
-            scheduler.runSchedulerTick();
-            const pawn = playersService.getHostPawn();
-            const now = Instance.GetGameTime();
-        
-            countdown.updateCountdown(now);
-        
-            if (scanner.isScanning) {
-                hudFeed.activeReplayTime = null;
-                if (pawn) {
-                    playersService.updatePlayerStateHistory(pawn);
-                    throws.processGrenades(pawn, now);
-                    menuInput.dispatchMenuInput(pawn);
-                }
-                scanner.drawTargetZone(pawn);
-                scanner.processScanPhysics(now);
-                lineupMenus.updateScanProgressPanel();
-                Instance.SetNextThink(Instance.GetGameTime());
+            else {
+                TextUtil.printToConsole(`> Invalid index. Please provide a number between 1 and ${history.length}.`);
                 return;
             }
-        
-            if (pawn) {
-                recorder.updateExecuteState(pawn, now);
-                playersService.updatePlayerStateHistory(pawn);
-                throws.updateAutosaveState(pawn);
-            }
-            throws.updateAllPawnThrowInputs();
-            floatingTexts.updateFloatingTexts();
-            grenadeHistoryService.updateGrenadeHistoryTracking();
-        
-            if (pawn && lineupMenus.isWaitingForReference) throws.trackAndCatchReferenceThrow(pawn);
-        
-            if (pawn) throws.processGrenades(pawn, now);
-            flashbangs.updateFlashbangTracking();
-            spottedService.updateSpottedDetection(now);
-            if (pawn) menuInput.dispatchMenuInput(pawn);
-            throws.pruneDeadEntities(now);
-            scanner.drawTargetZone(pawn);
-            scanner.drawLineupOverlay();
-            grenadeHistoryService.drawGrenadeHistoryTrail();
-            scanner.processScanPhysics(now);
-        
-            markers.processSpawnSquareInteractions();
-            markers.processSpawnSquareQueue();
-            bots.processBotWeaponEquip();
-        
-            cvars.syncCvarsFromEngine();
-        
-            if (toolbar.PU_STATE.weaponMenuOpen) {
-                if (now - lastWeaponMenuRefresh >= 0.5) {
-                    lastWeaponMenuRefresh = now;
-                    weapons.refreshWeaponMenuState();
-                }
-            }
-        
-            settings.tickSettingsSync();
-            hudFeed.updateHudMessages();
-        
-            Instance.SetNextThink(Instance.GetGameTime());
+        }
+        markers.renderPosBalloons();
+    }
+
+    private static listSpawns() {
+        let spawns = positions.getSpawns();
+        if (spawns.length === 0) { TextUtil.printToConsole("> No spawns found for this map."); return; }
+        TextUtil.printToConsole(`> Spawns for ${Instance.GetMapName()}:`);
+        spawns.forEach((sp, i) => {
+            const pos = `pos(${sp.pos.x.toFixed(1)}, ${sp.pos.y.toFixed(1)}, ${sp.pos.z.toFixed(1)})`;
+            const ang = `ang(pitch=${sp.ang.pitch.toFixed(1)}, yaw=${sp.ang.yaw.toFixed(1)})`;
+            const color = `color(${sp.color.r},${sp.color.g},${sp.color.b},${sp.color.a})`;
+            TextUtil.printToConsole(`> [${i+1}] ${sp.label} : ${pos} ${ang} ${color}`);
         });
-        Instance.OnActivate(() => {
-            const mapName = Instance.GetMapName();
-        
+    }
+
+    private static swapPositions(argStr: string) {
+        const hostPawn = playersService.getHostPawn();
+        if (!hostPawn) return;
+        let targetPawn = null;
+        const arg = argStr ? argStr.toString().trim() : "";
+        if (arg !== "") {
+            const targetController = playersService.findPlayerByName(arg);
+            if (targetController && targetController.GetPlayerPawn()?.IsValid()) targetPawn = targetController.GetPlayerPawn()!;
+            else { TextUtil.printToConsole(`> Swap failed: Could not find player/bot named '${arg}'.`); return; }
+        } else {
+            const found = bots.findAimedPlayer(hostPawn);
+            if (found) targetPawn = found.GetPlayerPawn();
+            if (!targetPawn) { TextUtil.printToConsole("> Swap failed: No player directly in crosshair."); return; }
+        }
+        const hostEntry   = positions.pawnToTeleportEntry(hostPawn);
+        const targetEntry = positions.pawnToTeleportEntry(targetPawn);
+        positions.doTeleport(hostPawn, targetEntry, false);
+        positions.doTeleport(targetPawn, hostEntry, false);
+        Feedback.report("> Swapped positions.", "teleported");
+    }
+
+    private static teleportTo(argStr: string) {
+        const args = argStr ? argStr.toString().trim().split(/\s+/) : [];
+        if (args.length === 0) { TextUtil.printToConsole("> Usage: tp <target> OR tp <source> <target>"); return; }
+        const sourceStr = args.length > 1 ? args[0] : null;
+        const targetStr = args.length > 1 ? args[1] : args[0];
+        const targetController = playersService.findPlayerByName(targetStr);
+        if (!targetController) { TextUtil.printToConsole(`> Could not find target player: ${targetStr}`); return; }
+        const targetPawn = targetController.GetPlayerPawn();
+        if (!targetPawn) { TextUtil.printToConsole(`> Target ${targetStr} has no valid pawn.`); return; }
+        let sourcePawn;
+        if (sourceStr) {
+            const sourceController = playersService.findPlayerByName(sourceStr);
+            if (!sourceController) { TextUtil.printToConsole(`> Could not find source player: ${sourceStr}`); return; }
+            sourcePawn = sourceController.GetPlayerPawn();
+        } else sourcePawn = playersService.getHostPawn();
+        if (!sourcePawn) { TextUtil.printToConsole("> Source player has no pawn."); return; }
+        positions.doTeleport(sourcePawn, positions.pawnToTeleportEntry(targetPawn), false);
+        Feedback.report(`> Teleported to ${targetController.GetPlayerName()}.`, "teleported");
+    }
+
+    private static placeBots(argStr: string) {
+        const history = positions.getHistory();
+        if (history.length === 0) { TextUtil.printToConsole("> No positions saved for this map."); return; }
+        const arg = argStr ? argStr.toString().trim().toUpperCase() : "";
+        let teamFilter: PlayableTeam | null = null;
+        if (arg === "T") teamFilter = TEAM_T;
+        else if (arg === "CT") teamFilter = TEAM_CT;
+        else if (arg !== "") { TextUtil.printToConsole("> Usage: placebots [T/CT]"); return; }
+        const teamBots = () => playersService.getBots().filter(b => teamFilter === null || b.GetTeamNumber() === teamFilter);
+        const targetCount = Math.min(history.length, MAX_PLACED_BOTS);
+        const needed = targetCount - teamBots().length;
+        if (needed > 0) {
+            for (let i = 0; i < needed; i++) Console.ServerCommand(playersService.botAddCommand(teamFilter));
+            TextUtil.printToConsole(`> Adding ${needed} bot(s), waiting for spawn...`);
+            scheduler.waitUntil(() => teamBots().length >= targetCount, 60).then(() => bots.placeBotsOnHistory(history, teamFilter));
+        } else bots.placeBotsOnHistory(history, teamFilter);
+    }
+
+    private static botAttack2(argStr: string) {
+        const t = bots.resolveBotFlagTarget(argStr);
+        if (!t) return;
+        const explicitOff = t.flag === "0" || t.flag === "false" || t.flag === "off";
+        if (explicitOff) {
+            bots.BotAnchors.attack2.clear(t.controller.GetPlayerSlot());
+            TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 cleared.`);
+        } else {
+            bots.doOneShotAttack2(t.pawn, t.controller);
+            TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 triggered.`);
+        }
+        Sounds.playSound("click");
+    }
+
+    private static botPlace() {
+        const beforeSlots = new Set(playersService.getBots().map(b => b.GetPlayerSlot()));
+        Console.ServerCommand("bot_add");
+        TextUtil.printToConsole("> Adding bot for placement...");
+        scheduler.waitUntil(
+            () => playersService.getBots().some(b => !beforeSlots.has(b.GetPlayerSlot())),
+            90, 2
+        ).then((ok) => {
+            if (ok) {
+                Console.ServerCommand("bot_place");
+                Sounds.playSound("click");
+            } else {
+                Feedback.error("> Failed to spawn bot.");
+            }
+        });
+    }
+
+    private static botWeapon(argStr: string) {
+        const args = TextUtil.splitArgs(argStr);
+        const hostPawn = playersService.getHostPawn();
+        if (!hostPawn) return;
+        const getMyWeaponName = () => {
+            const w = hostPawn.GetActiveWeapon();
+            if (!playersService.isValidEnt(w)) { Feedback.error("> You have no active weapon."); return null; }
+            let n = "";
             try {
-                Instance.Precache({
-                    resources: ["models/props/de_overpass/balloon.vmdl", ...Sounds.getCustomSoundResources()],
-                    entities: Object.keys(KNIFE_SUBCLASSES),
-                });
-            } catch (e) {
-                Console.Log(`> Precache skipped: ${e}`);
+                const d = w.GetData();
+                if (d) n = d.GetName();
+            } catch(e){}
+            return n || w.GetClassName();
+        };
+        let controller = null;
+        let weaponName = null;
+        if (args.length === 0) {
+            controller = bots.findAimedBotOrReport(hostPawn);
+            if (!controller) return;
+            weaponName = getMyWeaponName();
+            if (!weaponName) return;
+        } else if (args.length === 1) {
+            const a = args[0];
+            if (a.toLowerCase().startsWith("weapon_")) {
+                controller = bots.findAimedBotOrReport(hostPawn);
+                if (!controller) return;
+                weaponName = a;
+            } else {
+                controller = bots.findBotByNameOrReport(a);
+                if (!controller) return;
+                weaponName = getMyWeaponName();
+                if (!weaponName) return;
             }
-        
-            playersService.worldEntity = Instance.FindEntityByClass("worldent");
-            glow.updateAllGlows(true);
-            Console.ServerCommand(`ent_create filter_damage_type { targetname "bullet_and_knife" damagetype 6 }`);
-            Console.ServerCommand(`ent_create prop_dynamic { targetname "${MASTER_POSVIS_NAME}" model "models/props/de_nuke/hr_nuke/metal_pipe_001/metal_pipe_001c_valve_handle_low.vmdl" disableshadows 1 modelscale 5 solid 0 rendercolor "255 0 0" glowstate 3 glowcolor "255 0 0" StartDisabled 1 }`);
-            Console.ServerCommand(`ent_create env_beam { targetname "${BEAM_ANCHOR_NAME}" origin "0 0 0" rendercolor "255 0 0" renderamt 0 BoltWidth 1 life 0 texture "materials/effects/yellowflare.vmat" spawnflags 1 }`);
-            [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]].forEach(([x, y], i) => {
-                Console.ServerCommand(`ent_create info_target {targetname "${BEAM_HELPER_NAME}_${i}" origin "${x} ${y} 0" };`);
-            });
-        
-            Console.ServerCommand(`ent_create env_hudhint { targetname "pu_duck_hint" message "Press [Duck]" }`);
-        
-            cvars.applyAutoregen(SETTINGS.autoregen.value);
-            cvars.applyPipPreview(SETTINGS.pip_preview.value);
-            cvars.applyGrenadeTrails(SETTINGS.grenade_trails.value);
-            cvars.applyBotMimic(SETTINGS.bot_mimic.value);
-        
-            hudLayouts.ensureHudLayout();
-            scheduler.waitForTicks(5).then(() => {
-                settings.updateSettingsLayout();
-                toolbar.updateDynamicToolbarStates();
-                for (const ctrl of playersService.getValidPlayers()) if (playersService.isValidEnt(ctrl)) hudLayouts.showWelcomeText(ctrl.GetPlayerSlot());
-            });
-        
-            menuInput.menuNavActive = false;
-            Console.ServerCommand("-menu_nav");
-        
+        } else {
+            controller = bots.findBotByNameOrReport(args[0]);
+            if (!controller) return;
+            const w = args[1];
+            weaponName = w.toLowerCase().startsWith("weapon_") ? w : `weapon_${w}`;
+        }
+        const botPawn = controller.GetPlayerPawn();
+        if (!playersService.isValidEnt(botPawn)) { Feedback.error("> Bot has no pawn."); return; }
+        if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
+            Feedback.click(`> Gave ${weaponName} to ${controller.GetPlayerName()}.`);
+        } else {
+            Feedback.error(`> Failed to give ${weaponName} to ${controller.GetPlayerName()}.`);
+        }
+    }
+
+    private static banish() {
+        const hostPawn = playersService.getHostPawn();
+        if (!hostPawn) return;
+        const found = bots.findAimedPlayer(hostPawn);
+        if (!found) { Feedback.error("> Banish failed: No player in crosshair."); return; }
+        const name = found.GetPlayerName();
+        if (found.IsBot()) {
+            Console.ServerCommand(`bot_kick "${name}"`);
+            TextUtil.printToConsole(`> Banished bot: ${name}`);
+        }
+        Sounds.playSound("success");
+    }
+
+    private static kickBots() {
+        bots.clearAllBotStates();
+        Console.ServerCommand("bot_kick");
+        Feedback.click("> Kicked all bots.");
+    }
+
+    private static settingsCommand(argStr: string) {
+        if (argStr && argStr.trim().startsWith("--addspawn")) {
+            positions.handleAddSpawn(argStr.trim().substring("--addspawn".length).trim());
+            return;
+        }
+        if (argStr && argStr.trim().startsWith("--clearspawns")) {
             positions.currentSpawns = [];
-            Console.ServerCommand(`OnActivateCallback; execifexists practiceutils/maps/${mapName}.cfg; execifexists practiceutils/settings.cfg`);
+            TextUtil.printToConsole(`> Cleared custom spawns for this map.`);
             markers.renderSpawnSquares();
+            return;
+        }
+        const pairs = settings.parseSettingsArgs(argStr);
+        if (pairs.length === 0) { settings.printSettingsHelp(); return; }
+        const lookup = new Map<string, SettingKey>(SETTING_KEYS.map(k => [k.toLowerCase(), k]));
+        for (const { key, raw } of pairs) {
+            const canonical = lookup.get(key.toLowerCase());
+            if (!canonical) { TextUtil.printToConsole(`> ✗ Unknown setting: "${key}".`); continue; }
+            const result = settings.parseSettingValue(canonical, SETTINGS[canonical], raw);
+            if (result.error) { TextUtil.printToConsole(result.error); continue; }
+            if (result.value === undefined) continue;
+            settings.assignSetting(canonical, result.value);
+            TextUtil.printToConsole(`> ✓ ${canonical} = ${result.value}`);
+            if (isBoolSettingKey(canonical) && typeof result.value === "boolean") settings.applySettingEffect(canonical, result.value);
+        }
+    }
+
+    private static closeHud() {
+        if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
+        lineupMenus.closeLineupAndHistoryMenus();
+        toolbar.closeToolbar();
+        settings.closeSettingsMenu();
+        weapons.closeWeaponMenu();
+    }
+
+    /** `-practiceutils`: closes every menu, stops playback/scans and removes all entities the script created. */
+    private static shutdown() {
+        ConsoleCommands.closeMenus();
+        ConsoleCommands.stopPlaybackAndRecording();
+        ConsoleCommands.hideToolbarAndSettings();
+        ConsoleCommands.resetScanState();
+        ConsoleCommands.resetGrenadeHistory();
+        ConsoleCommands.destroyScriptEntities();
+        for (const a of bots.ALL_BOT_ANCHORS) a.anchors.clear();
+        floatingTexts.clearFloatingTexts();
+        Console.ServerCommand("ent_fire practiceutils kill");
+        markers.resetSpawnSquareState();
+
+        menuInput.updateMenuNav();
+    }
+
+    private static closeMenus() {
+        if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
+        if (Menus.isOpen("weaponMenu")) weapons.closeWeaponMenu();
+        lineupMenus.closeLineupAndHistoryMenus();
+    }
+
+    private static stopPlaybackAndRecording() {
+        recorder.stopLoopPlayback();
+        botPlayback.stopBotPlayback();
+        botPlayback.stopRecordingBotPlayback();
+        countdown.stopCountdown();
+
+        if (recorder.activeRecordSlot !== -1) {
+            recorder.activeRecordSlot = -1;
+            recorder.timingPlaybackGrenades = [];
+            recorder.recordReopenToolbar = false;
+        }
+    }
+
+    private static hideToolbarAndSettings() {
+        if (Menus.isOpen("toolbar")) {
+            toolbar.PU_STATE.toolbarOpen = false;
+            hudLayouts.setHudClass("pu_toolbar", "Hidden", true);
+        }
+        if (Menus.isOpen("settings")) {
+            toolbar.PU_STATE.settingsOpen = false;
+            hudLayouts.setHudClass("pu_settings", "Hidden", true);
+        }
+    }
+
+    private static resetScanState() {
+        lineupMenus.lastFoundCount = -1;
+        lineupMenus.lastProgressTimeSec = -1;
+        lineupMenus.scanHintKeepAliveCounter = 0;
+
+        if (scanner.isScanning) {
+            scanner.isScanning = false;
+            scanner.scanQueue = [];
+            scanner.activeProjectiles = [];
+            if (scanner.scanPreState) scanner.restoreScanPreState();
+        } else {
+            scanner.scanPreState = null;
+        }
+    }
+
+    private static resetGrenadeHistory() {
+        grenadeHistoryService.grenadeHistory = [];
+        grenadeHistoryService.grenadeHistoryTracking.clear();
+        throws.pawnThrowInputTracker.clear();
+    }
+
+    private static destroyScriptEntities() {
+        for (const name of ["#pos_balloon_*", "#spawn_square_*", MASTER_POSVIS_NAME, "LineupScanUI", "LineupEmptyUI"]) EntityUtil.fireByName(name, "kill");
+        for (const name of ["#bridge_*", "#glowproxy_*", "#bullet_and_knife*", "#noblind_balloon_*", BEAM_ANCHOR_NAME, BEAM_HELPER_NAME + "*"]) {
+            EntityUtil.fireByName(name, "kill");
+        }
+        for (const a of bots.ALL_BOT_ANCHORS) EntityUtil.fireByName(`${a.prefix}_*`, "kill");
+        EntityUtil.fireByName("pu_duck_hint", "kill");
+    }
+
+    private static printHelp() {
+        TextUtil.printToConsole(`\n> ═══════════════════════════════════════`);
+        TextUtil.printToConsole(`> Available practiceutils commands:`);
+        TextUtil.printToConsole(`> ═══════════════════════════════════════`);
+        for (const [command, description] of COMMAND_HELP) TextUtil.printToConsole(`> ${command.padEnd(34)} ${description}`);
+        TextUtil.printToConsole(`> ═══════════════════════════════════════`);
+    }
+}
+
+/** The per-tick think function. */
+class GameLoop {
+    private static lastWeaponMenuRefresh = 0;
+
+    static register() {
+        Instance.SetThink(GameLoop.tick);
+    }
+
+    private static tick() {
+        scheduler.runSchedulerTick();
+        const pawn = playersService.getHostPawn();
+        const now = Instance.GetGameTime();
+
+        countdown.updateCountdown(now);
+
+        if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
+        else GameLoop.tickNormally(pawn, now);
+
+        Instance.SetNextThink(Instance.GetGameTime());
+    }
+
+    /** While a lineup scan runs only the scan itself, grenade tracking and menu input are serviced. */
+    private static tickWhileScanning(pawn: CSPlayerPawn | null | undefined, now: number) {
+        hudFeed.activeReplayTime = null;
+        if (pawn) {
+            playersService.updatePlayerStateHistory(pawn);
+            throws.processGrenades(pawn, now);
+            menuInput.dispatchMenuInput(pawn);
+        }
+        scanner.drawTargetZone(pawn);
+        scanner.processScanPhysics(now);
+        lineupMenus.updateScanProgressPanel();
+    }
+
+    private static tickNormally(pawn: CSPlayerPawn | null | undefined, now: number) {
+        if (pawn) {
+            recorder.updateExecuteState(pawn, now);
+            playersService.updatePlayerStateHistory(pawn);
+            throws.updateAutosaveState(pawn);
+        }
+        throws.updateAllPawnThrowInputs();
+        floatingTexts.updateFloatingTexts();
+        grenadeHistoryService.updateGrenadeHistoryTracking();
+
+        if (pawn && lineupMenus.isWaitingForReference) throws.trackAndCatchReferenceThrow(pawn);
+
+        if (pawn) throws.processGrenades(pawn, now);
+        flashbangs.updateFlashbangTracking();
+        spottedService.updateSpottedDetection(now);
+        if (pawn) menuInput.dispatchMenuInput(pawn);
+        throws.pruneDeadEntities(now);
+        scanner.drawTargetZone(pawn);
+        scanner.drawLineupOverlay();
+        grenadeHistoryService.drawGrenadeHistoryTrail();
+        scanner.processScanPhysics(now);
+
+        markers.processSpawnSquareInteractions();
+        markers.processSpawnSquareQueue();
+        bots.processBotWeaponEquip();
+
+        cvars.syncCvarsFromEngine();
+
+        GameLoop.refreshWeaponMenuPeriodically(now);
+
+        settings.tickSettingsSync();
+        hudFeed.updateHudMessages();
+    }
+
+    private static refreshWeaponMenuPeriodically(now: number) {
+        if (!Menus.isOpen("weaponMenu")) return;
+        if (now - GameLoop.lastWeaponMenuRefresh < WEAPON_MENU_REFRESH_INTERVAL) return;
+        GameLoop.lastWeaponMenuRefresh = now;
+        weapons.refreshWeaponMenuState();
+    }
+}
+
+/** Registers the game event callbacks (activation, grenades, gunfire, player lifecycle, damage). */
+class GameEvents {
+    static registerAll() {
+        GameEvents.registerActivate();
+        GameEvents.registerGrenadeThrow();
+        GameEvents.registerGunFire();
+        GameEvents.registerPlayerLifecycle();
+        GameEvents.registerPlayerDamage();
+    }
+
+    // ---- map / script activation ------------------------------------------------
+    private static registerActivate() {
+        Instance.OnActivate(GameEvents.onActivate);
+    }
+
+    private static onActivate() {
+        const mapName = Instance.GetMapName();
+
+        GameEvents.precacheResources();
+
+        playersService.worldEntity = EntityUtil.findFirstByClass("worldent");
+        glow.updateAllGlows(true);
+        GameEvents.createHelperEntities();
+        GameEvents.applyConvarDefaults();
+
+        hudLayouts.ensureHudLayout();
+        scheduler.waitForTicks(5).then(() => {
+            settings.updateSettingsLayout();
+            toolbar.updateDynamicToolbarStates();
+            for (const ctrl of playersService.getValidPlayers()) if (playersService.isValidEnt(ctrl)) hudLayouts.showWelcomeText(ctrl.GetPlayerSlot());
         });
+
+        menuInput.menuNavActive = false;
+        Console.ServerCommand("-menu_nav");
+
+        positions.currentSpawns = [];
+        Console.ServerCommand(`OnActivateCallback; execifexists practiceutils/maps/${mapName}.cfg; execifexists practiceutils/settings.cfg`);
+        markers.renderSpawnSquares();
+    }
+
+    private static precacheResources() {
+        try {
+            Instance.Precache({
+                resources: [BALLOON_MODEL, ...Sounds.getCustomSoundResources()],
+                entities: Object.keys(KNIFE_SUBCLASSES),
+            });
+        } catch (e) {
+            Console.Log(`> Precache skipped: ${e}`);
+        }
+    }
+
+    /** Hidden helper entities the script relies on (damage filter, position preview, beam anchors, duck hint). */
+    private static createHelperEntities() {
+        Console.ServerCommand(`ent_create filter_damage_type { targetname "bullet_and_knife" damagetype 6 }`);
+        Console.ServerCommand(
+            `ent_create prop_dynamic { targetname "${MASTER_POSVIS_NAME}" ` +
+            `model "${POSVIS_MODEL}" ` +
+            `disableshadows 1 modelscale 5 solid 0 rendercolor "255 0 0" glowstate 3 glowcolor "255 0 0" StartDisabled 1 }`
+        );
+        Console.ServerCommand(
+            `ent_create env_beam { targetname "${BEAM_ANCHOR_NAME}" origin "0 0 0" rendercolor "255 0 0" renderamt 0 ` +
+            `BoltWidth 1 life 0 texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
+        );
+        [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]].forEach(([x, y], i) => {
+            Console.ServerCommand(`ent_create info_target {targetname "${BEAM_HELPER_NAME}_${i}" origin "${x} ${y} 0" };`);
+        });
+
+        Console.ServerCommand(`ent_create env_hudhint { targetname "pu_duck_hint" message "Press [Duck]" }`);
+    }
+
+    private static applyConvarDefaults() {
+        cvars.applyAutoregen(SETTINGS.autoregen.value);
+        cvars.applyPipPreview(SETTINGS.pip_preview.value);
+        cvars.applyGrenadeTrails(SETTINGS.grenade_trails.value);
+        cvars.applyBotMimic(SETTINGS.bot_mimic.value);
+    }
+
+    // ---- grenades & guns ------------------------------------------------------------
+    private static registerGrenadeThrow() {
         Instance.OnGrenadeThrow(({ projectile }) => {
             if (scanner.isScanning) return;
             if (Instance.GetGameTime() < throws.scriptGrenadeSuppressUntil) return;
@@ -5727,7 +6334,7 @@ class Bootstrap {
             if (!thrower) return;
             const type = projectile.GetGrenadeType();
             const typeStr = GrenadeCatalog.getGrenadeTypeString(type);
-        
+
             const nadeData = {
                 type: type,
                 position: projectile.GetAbsOrigin(),
@@ -5746,9 +6353,12 @@ class Bootstrap {
                     rec.grenades.push({ time: Instance.GetGameTime() - recorder.recordStartTime, ...nadeData });
                 }
             }
-        
+
             grenadeHistoryService.addGrenadeToHistory(projectile, thrower);
         });
+    }
+
+    private static registerGunFire() {
         Instance.OnGunFire(({ weapon }) => {
             if (recorder.activeRecordSlot === -1) return;
             const rec = recorder.executeRecordings[recorder.activeRecordSlot];
@@ -5762,7 +6372,13 @@ class Bootstrap {
             if (!Array.isArray(rec.shots)) rec.shots = [];
             rec.shots.push({ time: Instance.GetGameTime() - recorder.recordStartTime, weapon: name });
         });
-        Instance.OnPlayerActivate((event) => { if (event && event.player) hudLayouts.showWelcomeText(event.player.GetPlayerSlot()); });
+    }
+
+    // ---- player lifecycle --------------------------------------------------------------
+    private static registerPlayerLifecycle() {
+        Instance.OnPlayerActivate((event) => {
+            if (event && event.player) hudLayouts.showWelcomeText(event.player.GetPlayerSlot());
+        });
         Instance.OnPlayerReset((event) => {
             if (!event || !event.player || !event.player.IsValid()) return;
             const controller = event.player.GetPlayerController();
@@ -5779,34 +6395,36 @@ class Bootstrap {
                 bots.clearBotStatesForSlot(slot);
                 spottedService.clearSpottedForSlot(slot);
                 throws.pawnThrowInputTracker.delete(slot);
-            }
-            if (slot !== undefined) {
                 const controller = Instance.GetPlayerController(slot);
                 if (controller) {
                     const { uniqueId, bridgeName, proxyName } = glow.getGlowIds(controller);
                     delete glow.createdGlowProxies[uniqueId];
-                    Instance.EntFireAtName({ name: bridgeName, input: "kill" });
-                    Instance.EntFireAtName({ name: proxyName, input: "kill" });
+                    EntityUtil.fireByName(bridgeName, "kill");
+                    EntityUtil.fireByName(proxyName, "kill");
                 }
             }
         });
+    }
+
+    // ---- damage ---------------------------------------------------------------------------
+    private static registerPlayerDamage() {
         Instance.OnPlayerDamage(({ player, damage, inflictor, weapon, hitGroup }) => {
             if (!player) return;
             if (SETTINGS.godmode.value) player.SetHealth(100);
-        
+
             if (SETTINGS.floating_damage_text.value) {
                 const pos = player.GetAbsOrigin();
                 const isDucking = playersService.isPawnDucking(player);
                 floatingTexts.spawnFloatingDamageText(pos, damage, isDucking);
             }
-        
+
             if (!SETTINGS.print_damage.value) return;
-        
+
             const dmgAmount  = Math.floor(damage);
             const targetName = player.GetPlayerController()!.GetPlayerName();
             const weaponIcon = hudFeed.getWeaponIconClass(weapon, inflictor);
             const hitGroupName = (hitGroup != -1 && CSHitGroup[hitGroup]) ? CSHitGroup[hitGroup] : "";
-        
+
             const parts: HudPart[] = [
                 [`${targetName}`, "Grey"],
                 [" received ", "Default"],
@@ -5815,13 +6433,22 @@ class Bootstrap {
                 [null, null, weaponIcon],
                 [hitGroupName ? `(${hitGroupName})` : "", "Olive"],
             ];
-        
+
             if (weaponIcon === "IconInferno") {
                 hudFeed.addHudMessage(parts, "damage", { key: `fire|${targetName}`, accum: 2 });
             } else {
                 hudFeed.addHudMessage(parts, "damage");
             }
         });
+    }
+}
+
+class Bootstrap {
+    static start(): void {
+        HudClickRouter.register();
+        ConsoleCommands.registerAll();
+        GameLoop.register();
+        GameEvents.registerAll();
         Instance.SetNextThink(Instance.GetGameTime());
     }
 }
