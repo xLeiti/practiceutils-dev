@@ -197,7 +197,7 @@ const KILL_ALL_GRENADES_CMD = "ent_fire smokegrenade_projectile kill;" +
 const THROW_TYPE_RE = /^(w|a|s|d|wa|aw|wd|dw|sa|as|sd|ds)?(stand|jump)(duck)?$/;
 const KNIFE_SUBCLASSES: Record<string, number | null> = {
     "weapon_knife":                null,
-    "weapon_knife_bayonet":        500,
+    "weapon_bayonet":              500,
     "weapon_knife_css":            503,
     "weapon_knife_flip":           505,
     "weapon_knife_gut":            506,
@@ -1559,9 +1559,7 @@ class BotService {
 }
 
 /** Weapon equipping, knife handling and the weapon menu. */
-class WeaponService {
-    private currentKnifeKey = "weapon_knife";
-
+class WeaponService {  
     getWeaponDataName(weapon: CSWeaponBase | null | undefined): string | null {
         if (!playersService.isValidEnt(weapon)) return null;
         try {
@@ -1617,7 +1615,7 @@ class WeaponService {
         if (!weaponName) return false;
         const fullName = weaponName.startsWith("weapon_") ? weaponName : `weapon_${weaponName}`;
 
-        if (fullName.startsWith("weapon_knife")) {
+        if (fullName.startsWith("weapon_knife") || fullName === "weapon_bayonet") {
             return this.equipKnifeForPawn(pawn, fullName);
         }
 
@@ -1640,34 +1638,37 @@ class WeaponService {
         if (!playersService.isValidEnt(controller)) return false;
         const isHost = controller.GetPlayerSlot() === 0;
 
+        const oldKnife = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+
         if (controller.IsBot()) {
-            if (!playersService.isValidEnt(pawn.FindWeaponBySlot(CSGearSlot.KNIFE))) {
+            if (!playersService.isValidEnt(oldKnife)) {
                 pawn.GiveNamedItem("weapon_knife", true);
             }
             this.switchToKnifeNextTick(pawn);
             return true;
         }
-        else{
-            // Search all knife entities and kill them if their parent is the pawn
-            const knives = Entities.FindByClass("weapon_knife");
-            for (const knife of knives) {
-                if (knife.GetParent() === pawn) {
-                    try { knife.Kill(); } catch (e) {}
-                }
-            }
-        }
+        else if(oldKnife)
+            pawn.DestroyWeapon(oldKnife)
 
-        const pawnName = this.ensurePawnName(pawn, controller.GetPlayerSlot(), "pu_pawn");
-
-        scheduler.waitForTicks(1).then(() => {
-            if (!playersService.isValidEnt(pawn)) return;
-            Console.ServerCommand(
-                `ent_create ${fullName} { parentname "${pawnName}" parentAttachmentName weapon_centre }`
+        //capture all other knifes - required later to restore subclasses
+        const otherKnives = Entities.FindByClass("weapon_knife") as CSWeaponBase [];
+        
+        // give new knife to the host and change the subclass for all knives. Workaround to give custom knifes (better than ent_create)
+        Console.ServerCommand(`give weapon_knife`
             );
-            this.switchToKnifeNextTick(pawn);
-        });
+        Console.ServerCommand(
+                `subclass_change ${fullName} weapon_knife`
+            );
 
-        if (isHost) this.currentKnifeKey = fullName;
+        //refresh the knife skin    
+        Console.ServerCommand(`alias pu_regenerate_weapon_skins regenerate_weapon_skins; pu_regenerate_weapon_skins`);
+        
+        //revert the subclass for the other knives that we don't want to change
+        otherKnives.forEach(otherKnife => {
+            otherKnife.FireInput({input: "ChangeSubclass", value: `${weapons.getWeaponDataName(otherKnife)}`})
+            
+        });
+        this.switchToKnifeNextTick(pawn);
         if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
         return true;
     }
@@ -1692,7 +1693,6 @@ class WeaponService {
         if (!playersService.isValidEnt(pawn)) return;
 
         const activeName    = this.getWeaponDataName(pawn.GetActiveWeapon());
-        const isKnifeActive = !!activeName && activeName.startsWith("weapon_knife");
 
         // Single lookup path for every tile — armor and knives go through it too.
         const owns = (key: string): boolean => {
@@ -1703,11 +1703,8 @@ class WeaponService {
         };
 
         for (const key of WEAPON_MENU_TILE_KEYS) {
-            const isKnife  = KNIFE_KEY_SET.has(key);
             const equipped = owns(key);
-            const active   = isKnife
-                ? (isKnifeActive && key === this.currentKnifeKey)
-                : (key === activeName);
+            const active   = (key === activeName);
 
             const tileId = `pu_wm_${key}`;
             layout.SetHasClass(tileId, "Equipped", equipped);
@@ -1719,7 +1716,7 @@ class WeaponService {
         const pawn = playersService.getHostPawn();
         if (!playersService.isValidEnt(pawn)) return;
         try {
-            if (itemKey.startsWith("weapon_knife")) {
+            if (itemKey.startsWith("weapon_knife")||itemKey === "weapon_bayonet") {
                 if (this.equipKnifeForPawn(pawn, itemKey)) {
                     Feedback.click(`> Gave ${itemKey}.`);
                 } else {
