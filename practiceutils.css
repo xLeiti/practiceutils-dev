@@ -1140,6 +1140,8 @@
     flow-children: down;
     background-color: #000000cc;
     background-img-opacity: 0.01;
+    border: 1px solid #f5c84173;   /* simple yellow border (pu-gold at ~45%) */
+    border-radius: 3px;
     //world-blur: gaussian(2);
     opacity: 1;
     transform: translateY( 0px );
@@ -1173,6 +1175,7 @@
 .PuWindow.PuWeaponWindow .PuTitle
 {
     font-size: 24px;
+    font-weight: bold;
     margin-bottom: 4px;
 }
 .PuWindow.PuWeaponWindow .PuDivider
@@ -1219,18 +1222,28 @@
 .PuWeaponBlock--smgs  { width: 356px; margin-right: 10px; }
 .PuWeaponBlock--heavy { width: 266px; }
 
-.PuWeaponBlockTitle
+/* Head = full-width box that owns the gold underline + spacing.
+   The title label inside it only is as wide as its text. A full-width (632px)
+   text label was drawing a stray glyph-height vertical line at its right edge
+   on the PISTOLS and RIFLES titles. */
+.PuWeaponBlockHead
 {
     width: 100%;
+    height: fit-children;
+    flow-children: down;
     margin-bottom: 12px;           /* space between the yellow line and the items */
     padding-bottom: 4px;           /* space between the headline and its line */
     border-bottom: 1px solid pu-gold-35;
+}
+
+.PuWeaponBlockTitle
+{
+    horizontal-align: center;      /* no width -> label is only as wide as its text */
     font-size: 17px;
     font-family: Stratum2, 'Arial Unicode MS';
     font-weight: bold;
     letter-spacing: 2px;
     text-transform: uppercase;
-    text-align: center;
     color: pu-gold;
     text-shadow: 1px 1px 1px 1 pu-shadow;
 }
@@ -1373,6 +1386,7 @@
     margin-top: 30px;
 }
 
+
 /* State: In Inventory, Active, or Hovered */
 .PuWeaponTile.Equipped .PuWeaponIcon,
 .PuWeaponTile.Active .PuWeaponIcon,
@@ -1384,6 +1398,18 @@
 .PuWeaponTile.Equipped .PuWeaponLabel,
 .PuWeaponTile.Active .PuWeaponLabel,
 .PuWeaponTile:hover .PuWeaponLabel
+{
+    opacity: 1;
+}
+
+/* Knives: "hover wins".*/
+.PuWeaponRow:hover .PuWeaponTile--knife.Equipped .PuWeaponLabel,
+.PuWeaponRow:hover .PuWeaponTile--knife.Active .PuWeaponLabel
+{
+    opacity: 0;
+}
+.PuWeaponRow:hover .PuWeaponTile--knife.Equipped:hover .PuWeaponLabel,
+.PuWeaponRow:hover .PuWeaponTile--knife.Active:hover .PuWeaponLabel
 {
     opacity: 1;
 }

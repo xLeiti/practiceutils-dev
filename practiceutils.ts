@@ -238,11 +238,6 @@ const WEAPON_MENU_ITEMS = [
 const KNIFE_KEYS = Object.keys(KNIFE_SUBCLASSES).filter(k => KNIFE_SUBCLASSES[k] !== null);
 const KNIFE_KEY_SET = new Set(KNIFE_KEYS);
 const WEAPON_MENU_TILE_KEYS = [...WEAPON_MENU_ITEMS, ...KNIFE_KEYS];
-const WEAPON_MENU_DIRECT_ITEMS = new Set([
-    "weapon_taser", "weapon_healthshot", "weapon_c4",
-    "weapon_smokegrenade", "weapon_flashbang", "weapon_hegrenade",
-    "weapon_molotov", "weapon_incgrenade", "weapon_decoy",
-]);
 const NBSP = "\u00A0";
 const MAX_ZONES = 6;
 const ZONE_COLORS = [[0, 255, 0], [0, 255, 255], [255, 255, 0], [255, 128, 0], [255, 0, 255], [255, 80, 80]];
@@ -348,7 +343,7 @@ const MAX_SPAWN_COMMANDS_PER_TICK = 10;
 const MAX_TELEPORT_COMMANDS_PER_TICK = 15;
 const SQUARE_SIZE = 40;
 const SQUARE_HEIGHT_OFFSET = 12;
-const SPOTTED_FOV_DEG = 90;
+const SPOTTED_FOV_DEG = 110;
 const SPOTTED_HALF_FOV_COS = Math.cos((SPOTTED_FOV_DEG / 2) * DEG2RAD);
 const SPOTTED_HALF_FOV_COS_SQ = SPOTTED_HALF_FOV_COS * SPOTTED_HALF_FOV_COS;
 const SPOTTED_CHECK_INTERVAL = 1;
@@ -507,7 +502,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_lineup_scan",     () => lineupMenus.openScanSetupMenu()],
     ["pu_btn_lineup_menu",     () => {
         if (lineupMenus.foundLineups.length > 0) lineupMenus.openResultMenu(2);
-        else { Feedback.error("> No lineups."); }
+        else { Feedback.error("No lineups."); }
     }],
 ]);
 
@@ -695,6 +690,11 @@ class TextUtil {
 
     static printToConsole(text: string) { Console.Log(text); }
 
+    static printToConsoleDebug(text: string) { 
+        if(SETTINGS.debugmode.value)
+            Console.Log(text); 
+    }
+
     static formatDuration(totalSeconds: number) {
         if (totalSeconds < 60) return `${totalSeconds}s`;
         const minutes = Math.floor(totalSeconds / 60);
@@ -760,7 +760,10 @@ class Feedback {
         Sounds.playSound(sound);
     }
 
-    static error(message: string) { Feedback.report(message, "error"); }
+    static error(message: string) { 
+        Feedback.report(message, "error"); 
+        hudLayouts.refreshHud("ErrorFeedback", `${message}`);
+    }
 
     static click(message: string) { Feedback.report(message, "click"); }
 
@@ -1478,13 +1481,13 @@ class BotService {
 
     findAimedBotOrReport(hostPawn: CSPlayerPawn): CSPlayerController | null {
         const controller = this.findAimedBot(hostPawn);
-        if (!controller) { Feedback.error("> No bot in crosshair."); }
+        if (!controller) { Feedback.error("No bot in crosshair."); }
         return controller;
     }
 
     findBotByNameOrReport(name: string | null | undefined): CSPlayerController | null {
         const controller = this.findBotByName(name);
-        if (!controller) { Feedback.error(`> No bot named '${name}'.`); }
+        if (!controller) { Feedback.error(`No bot named '${name}'.`); }
         return controller;
     }
 
@@ -1553,7 +1556,7 @@ class BotService {
         }
         if (!controller) return null;
         const pawn = controller.GetPlayerPawn();
-        if (!playersService.isValidEnt(pawn)) { Feedback.error("> Bot has no pawn."); return null; }
+        if (!playersService.isValidEnt(pawn)) { Feedback.error("Bot has no pawn."); return null; }
         return { controller, pawn, flag };
     }
 }
@@ -1568,23 +1571,28 @@ class WeaponService {
                 const name = data.GetName();
                 if (name) return name;
             }
-        } catch (e) {}
+        } catch (e) {TextUtil.printToConsole(`Error: ${e}"`);}
         return weapon.GetClassName();
     }
 
     private clearSameSlotFor(pawn: CSPlayerPawn, fullName: string) {
         const destroy = (w: CSWeaponBase | null | undefined) => {
+            TextUtil.printToConsoleDebug(`Trying to destroy item "${fullName}"`);
             if (playersService.isValidEnt(w)) {
-                try { pawn.DestroyWeapon(w); } catch (e) {}
+                TextUtil.printToConsoleDebug(`"${fullName}" is an valid item. Ready to destroy.`);
+                try { pawn.DestroyWeapon(w); } catch (e) {TextUtil.printToConsole(`Error: ${e}"`);}
             }
         };
 
         if (PRIMARY_WEAPON_NAMES.has(fullName)) {
-            for (const oldName of PRIMARY_WEAPON_NAMES) destroy(pawn.FindWeapon(oldName));
+            destroy(pawn.FindWeaponBySlot(CSGearSlot.RIFLE));
         } else if (SECONDARY_WEAPON_NAMES.has(fullName)) {
-            for (const oldName of SECONDARY_WEAPON_NAMES) destroy(pawn.FindWeapon(oldName));
+            destroy(pawn.FindWeaponBySlot(CSGearSlot.PISTOL));
         } else if (MOLOTOV_NAMES.has(fullName)) {
-            for (const oldName of MOLOTOV_NAMES) destroy(pawn.FindWeapon(oldName));
+            for (const oldName of MOLOTOV_NAMES) 
+                destroy(pawn.FindWeapon(oldName));
+        }else{
+             destroy(pawn.FindWeapon(fullName));
         }
     }
 
@@ -1600,7 +1608,7 @@ class WeaponService {
 
     private switchToWeaponSafe(pawn: CSPlayerPawn, weapon: CSWeaponBase | null | undefined) {
         if (!playersService.isValidEnt(weapon)) return;
-        try { pawn.SwitchToWeapon(weapon); } catch (e) {}
+        try { pawn.SwitchToWeapon(weapon); } catch (e) {TextUtil.printToConsole(`Error: ${e}"`);}
     }
 
     // Freshly created weapons only exist on the next tick, so the switch has to wait for it.
@@ -1650,7 +1658,7 @@ class WeaponService {
         else if(oldKnife)
             pawn.DestroyWeapon(oldKnife)
 
-        //capture all other knifes - required later to restore subclasses
+        //capture all other knives - required later to restore subclasses
         const otherKnives = Entities.FindByClass("weapon_knife") as CSWeaponBase [];
         
         // give new knife to the host and change the subclass for all knives. Workaround to give custom knifes (better than ent_create)
@@ -1720,21 +1728,18 @@ class WeaponService {
                 if (this.equipKnifeForPawn(pawn, itemKey)) {
                     Feedback.click(`> Gave ${itemKey}.`);
                 } else {
-                    Feedback.error(`> Failed to give ${itemKey}.`);
+                    Feedback.error(`Failed to give ${itemKey}.`);
                 }
                 this.refreshWeaponMenuState();
                 return;
             }
 
-            if (itemKey.startsWith("item_") || WEAPON_MENU_DIRECT_ITEMS.has(itemKey)) {
-                pawn.GiveNamedItem(itemKey, true);
-            } else {
-                this.equipWeaponOnPawn(pawn, itemKey);
-            }
+            this.equipWeaponOnPawn(pawn, itemKey);
+
             Feedback.click(`> Gave ${itemKey}.`);
             this.refreshWeaponMenuState();
         } catch (e) {
-            Feedback.error(`> Failed to give ${itemKey}: ${e}`);
+            Feedback.error(`Failed to give ${itemKey}: ${e}`);
         }
     }
 }
@@ -1754,7 +1759,7 @@ class HudLayouts {
         const s = combined.replace(/ /g, NBSP).replace(/\n/g, " ");
         EntityUtil.killByName(name);
         Console.ServerCommand(`ent_create env_hudhint { "message" "${s}" "targetname" "${name}" };`);
-        scheduler.waitForTicks(1).then(() => {
+        scheduler.waitForTicks(5).then(() => {
             EntityUtil.fireByName(name, "ShowHudHint", { activator: playersService.getHostPawn() ?? undefined });
         });
     }
@@ -2815,7 +2820,7 @@ class ThrowTracker {
     doRethrow(pawn: CSPlayerPawn, typeStr: string | null | undefined) {
         const key = typeStr ? typeStr.toLowerCase().trim() : "last";
         const rec = this.lastGrenades[key];
-        if (!rec) { Feedback.error(`> No recorded ${key} to rethrow.`); return; }
+        if (!rec) { Feedback.error(`No recorded ${key} to rethrow.`); return; }
         this.spawnRecordedGrenade(pawn, rec);
         Sounds.playSound("click");
     }
@@ -3064,7 +3069,7 @@ class ExecuteRecorder {
         const doPlayback = () => {
             GrenadeCatalog.killAllGrenades();
             if (this.executeMode === "bot") { botPlayback.startBotExecutes(false, "play"); return; }
-            if (!this.prepareUtilPlayback()) { Feedback.error("> No UTIL executes to play."); return; }
+            if (!this.prepareUtilPlayback()) { Feedback.error("No UTIL executes to play."); return; }
             this.setPlaybackIndicator("replay");
             Feedback.success(`> Playing ${this.playbackGrenades.length} grenades...`);
         };
@@ -3099,7 +3104,7 @@ class ExecuteRecorder {
         if (this.executeMode === "bot") {
             if (!botPlayback.startBotExecutes(true, "loop")) return;
         } else {
-            if (!this.prepareUtilPlayback()) { Feedback.error("> No UTIL executes to loop."); return; }
+            if (!this.prepareUtilPlayback()) { Feedback.error("No UTIL executes to loop."); return; }
             this.loopPlaybackActive = true;
             this.setPlaybackIndicator("loop");
             Feedback.success(`> Looping ${this.playbackGrenades.length} grenades...`);
@@ -3322,7 +3327,7 @@ class BotPlayback {
     startBotExecutes(loopMode: boolean, verb: string): boolean {
         const botRecordings = recorder.getExecuteRecordings().filter(r => r.frames.length > 0);
         if (botRecordings.length === 0) {
-            Feedback.error(`> No frame data to ${verb}.`);
+            Feedback.error(`No frame data to ${verb}.`);
             return false;
         }
         this.startBotPlayback(botRecordings, loopMode);
@@ -3432,7 +3437,7 @@ class BotPlayback {
 
         this.ensureBotsForPlayback(recordings).then((ok) => {
             if (!ok) {
-                Feedback.error("> Could not obtain the bots needed for playback.");
+                Feedback.error("Could not obtain the bots needed for playback.");
                 return;
             }
             this.finalizeStartBotPlayback(recordings, loopMode);
@@ -3443,14 +3448,14 @@ class BotPlayback {
         const { sessions, maxDuration } = this.buildBotSessions(recordings, { fallbackToFirstBot: true });
 
         if (sessions.length === 0) {
-            Feedback.error("> No usable bot available for playback.");
+            Feedback.error("No usable bot available for playback.");
             return;
         }
 
         const primed = sessions.filter(s => this.primeBotSession(s));
 
         if (primed.length === 0) {
-            Feedback.error("> Could not prime any bot for playback.");
+            Feedback.error("Could not prime any bot for playback.");
             return;
         }
 
@@ -3591,7 +3596,7 @@ class BotPlayback {
         const eyeAngles  = { pitch: frame.pitch, yaw: frame.yaw, roll: frame.roll };
 
         pawn.Move({ position: targetPos, angles: bodyAngles, velocity: { x: frame.vx, y: frame.vy, z: frame.vz } });
-        try { pawn.SetEyeAngles(eyeAngles); } catch (e) {}
+        try { pawn.SetEyeAngles(eyeAngles); } catch (e) {TextUtil.printToConsole(`Error: ${e}"`);}
 
         session.frameIdx = frameIdx;
     }
@@ -3786,7 +3791,7 @@ class GrenadeHistory {
 
     openGrenadeHistoryMenu() {
         if (this.grenadeHistory.length === 0) {
-            Feedback.error("> No grenades in history.");
+            Feedback.error("No grenades in history.");
             return;
         }
         if (!Menus.requestOpen("grenadeHistory")) return;
@@ -5130,7 +5135,7 @@ class LineupMenus {
     openScanSetupMenu() {
         const hasAnyZone = this.zones.some(z => z.min !== null);
         if (!hasAnyZone) {
-            Feedback.error("> Define at least one target zone first.");
+            Feedback.error("Define at least one target zone first.");
             return;
         }
         if (!Menus.requestOpen("lineupScanSetup")) return;
@@ -5740,7 +5745,7 @@ class ConsoleCommands {
 
     private static lineupMenu() {
         if (Menus.isOpen("lineupResult")) { lineupMenus.closeResultMenu(); return; }
-        if (lineupMenus.foundLineups.length === 0) { Feedback.error("> No lineups."); return; }
+        if (lineupMenus.foundLineups.length === 0) { Feedback.error("No lineups."); return; }
         lineupMenus.openResultMenu(2);
     }
 
@@ -5978,7 +5983,7 @@ class ConsoleCommands {
                 Console.ServerCommand("bot_place");
                 Sounds.playSound("click");
             } else {
-                Feedback.error("> Failed to spawn bot.");
+                Feedback.error("Failed to spawn bot.");
             }
         });
     }
@@ -5989,12 +5994,12 @@ class ConsoleCommands {
         if (!hostPawn) return;
         const getMyWeaponName = () => {
             const w = hostPawn.GetActiveWeapon();
-            if (!playersService.isValidEnt(w)) { Feedback.error("> You have no active weapon."); return null; }
+            if (!playersService.isValidEnt(w)) { Feedback.error("You have no active weapon."); return null; }
             let n = "";
             try {
                 const d = w.GetData();
                 if (d) n = d.GetName();
-            } catch(e){}
+            } catch (e) {TextUtil.printToConsole(`Error: ${e}"`);}
             return n || w.GetClassName();
         };
         let controller = null;
@@ -6023,11 +6028,11 @@ class ConsoleCommands {
             weaponName = w.toLowerCase().startsWith("weapon_") ? w : `weapon_${w}`;
         }
         const botPawn = controller.GetPlayerPawn();
-        if (!playersService.isValidEnt(botPawn)) { Feedback.error("> Bot has no pawn."); return; }
+        if (!playersService.isValidEnt(botPawn)) { Feedback.error("Bot has no pawn."); return; }
         if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
             Feedback.click(`> Gave ${weaponName} to ${controller.GetPlayerName()}.`);
         } else {
-            Feedback.error(`> Failed to give ${weaponName} to ${controller.GetPlayerName()}.`);
+            Feedback.error(`Failed to give ${weaponName} to ${controller.GetPlayerName()}.`);
         }
     }
 
@@ -6035,7 +6040,7 @@ class ConsoleCommands {
         const hostPawn = playersService.getHostPawn();
         if (!hostPawn) return;
         const found = bots.findAimedPlayer(hostPawn);
-        if (!found) { Feedback.error("> Banish failed: No player in crosshair."); return; }
+        if (!found) { Feedback.error("Banish failed: No player in crosshair."); return; }
         const name = found.GetPlayerName();
         if (found.IsBot()) {
             Console.ServerCommand(`bot_kick "${name}"`);

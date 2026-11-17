@@ -208,7 +208,9 @@
                 <!-- LEFT COLUMN: equipment + grenades -->
                 <Panel class="PuWeaponCol PuWeaponCol--left">
                     <Panel class="PuWeaponBlock">
-                        <Label class="PuWeaponBlockTitle" text="EQUIPMENT" />
+                        <Panel class="PuWeaponBlockHead">
+                            <Label class="PuWeaponBlockTitle" text="EQUIPMENT" />
+                        </Panel>
                         <Panel class="PuWeaponBlockContent">
                             <Panel class="PuWeaponRow">
                                 <Button id="pu_wm_item_kevlar" class="PuWeaponTile">
@@ -244,7 +246,9 @@
                     </Panel>
 
                     <Panel class="PuWeaponBlock">
-                        <Label class="PuWeaponBlockTitle" text="GRENADES" />
+                        <Panel class="PuWeaponBlockHead">
+                            <Label class="PuWeaponBlockTitle" text="GRENADES" />
+                        </Panel>
                         <Panel class="PuWeaponBlockContent">
                             <Panel class="PuWeaponRow">
                                 <Button id="pu_wm_weapon_smokegrenade" class="PuWeaponTile">
@@ -283,7 +287,9 @@
                 <!-- MIDDLE COLUMN: pistols, smgs + heavy, rifles -->
                 <Panel class="PuWeaponCol PuWeaponCol--mid">
                     <Panel class="PuWeaponBlock">
-                        <Label class="PuWeaponBlockTitle" text="PISTOLS" />
+                        <Panel class="PuWeaponBlockHead">
+                            <Label class="PuWeaponBlockTitle" text="PISTOLS" />
+                        </Panel>
                         <Panel class="PuWeaponBlockContent">
                             <Panel class="PuWeaponRow">
                                 <Button id="pu_wm_weapon_glock" class="PuWeaponTile">
@@ -334,7 +340,9 @@
 
                     <Panel class="PuWeaponSplit">
                         <Panel class="PuWeaponBlock PuWeaponBlock--smgs">
-                            <Label class="PuWeaponBlockTitle" text="SMGS" />
+                            <Panel class="PuWeaponBlockHead">
+                                <Label class="PuWeaponBlockTitle" text="SMGS" />
+                            </Panel>
                             <Panel class="PuWeaponBlockContent">
                                 <Panel class="PuWeaponRow">
                                     <Button id="pu_wm_weapon_mac10" class="PuWeaponTile">
@@ -372,7 +380,9 @@
                         </Panel>
 
                         <Panel class="PuWeaponBlock PuWeaponBlock--heavy">
-                            <Label class="PuWeaponBlockTitle" text="HEAVY" />
+                            <Panel class="PuWeaponBlockHead">
+                                <Label class="PuWeaponBlockTitle" text="HEAVY" />
+                            </Panel>
                             <Panel class="PuWeaponBlockContent">
                                 <Panel class="PuWeaponRow">
                                     <Button id="pu_wm_weapon_nova" class="PuWeaponTile">
@@ -407,7 +417,9 @@
                     </Panel>
 
                     <Panel class="PuWeaponBlock">
-                        <Label class="PuWeaponBlockTitle" text="RIFLES" />
+                        <Panel class="PuWeaponBlockHead">
+                            <Label class="PuWeaponBlockTitle" text="RIFLES" />
+                        </Panel>
                         <Panel class="PuWeaponBlockContent">
                             <Panel class="PuWeaponRow">
                                 <Button id="pu_wm_weapon_galilar" class="PuWeaponTile">
@@ -464,7 +476,9 @@
                 <!-- RIGHT COLUMN: knives -->
                 <Panel class="PuWeaponCol PuWeaponCol--right">
                     <Panel class="PuWeaponBlock">
-                        <Label class="PuWeaponBlockTitle" text="KNIVES" />
+                        <Panel class="PuWeaponBlockHead">
+                            <Label class="PuWeaponBlockTitle" text="KNIVES" />
+                        </Panel>
                         <Panel class="PuWeaponBlockContent">
                             <Panel class="PuWeaponRow">
                                 <Button id="pu_wm_weapon_bayonet" class="PuWeaponTile PuWeaponTile--knife">
