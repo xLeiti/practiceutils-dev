@@ -67,6 +67,17 @@
 @define pu-msg-skyblue:     #79baf7;
 @define pu-msg-blue:        #5494f0;
 @define pu-msg-periwinkle:  #85a5f7;
+@define pu-nade-smoke:    #cdd2d7;
+@define pu-nade-he:       #96bc73;
+@define pu-nade-decoy:    #e1d282;
+@define pu-nade-flash:    #7da5d7;
+@define pu-nade-molotov:  #e28060;
+@define pu-zone-green:    #6ee16e;
+@define pu-zone-cyan:     #64e1e1;
+@define pu-zone-yellow:   #f0e66e;
+@define pu-zone-orange:   #f5a050;
+@define pu-zone-magenta:  #e16ee1;
+@define pu-zone-red:      #f06e6e;
 
 @define pu-t-quick: 0.12s;
 @define pu-t-fast:  0.15s;
@@ -1414,6 +1425,75 @@
     opacity: 1;
 }
 
+/* ---- Armor tile ------------------------------------------------------------
+   One regular weapon tile (same size, icon and label as its neighbours) that
+   cycles no armor -> kevlar -> kevlar + helmet. The script puts ArmorNone /
+   ArmorKevlar / ArmorHelmet on the tile for the current state and Equipped on it
+   while any armor is worn, so the normal tile rules supply the gold icon + label.
+   Three small dots under the icon show which of the three steps is active. */
+.PuArmorIconBox
+{
+    width: fit-children;
+    height: 32px;
+    horizontal-align: center;
+    overflow: noclip;
+}
+
+/* Only the icon of the current state takes part in layout */
+.PuArmorIcon { visibility: collapse; }
+.PuArmorTile.ArmorNone   .PuArmorIcon--none   { visibility: visible; opacity: 0.55; }
+.PuArmorTile.ArmorKevlar .PuArmorIcon--kevlar { visibility: visible; }
+.PuArmorTile.ArmorHelmet .PuArmorIcon--helmet { visibility: visible; }
+
+/* "No armor": the vest, dimmed, with a diagonal slash through it */
+.PuArmorSlash
+{
+    visibility: collapse;
+    width: 28px;
+    height: 2px;
+    horizontal-align: center;
+    vertical-align: center;
+    background-color: #777777;
+    transform: rotateZ( -45deg );
+    transition-property: background-color;
+    transition-duration: pu-t-quick;
+}
+
+.PuArmorTile.ArmorNone .PuArmorSlash { visibility: visible; }
+.PuArmorTile:hover .PuArmorSlash { background-color: pu-gold; }
+
+.PuArmorDots
+{
+    width: fit-children;
+    height: 5px;
+    flow-children: right;
+    horizontal-align: center;
+    margin-top: 2px;
+}
+
+.PuArmorDot
+{
+    width: 5px;
+    height: 5px;
+    margin: 0px 2px;
+    border-radius: 3px;
+    background-color: #ffffff6e;
+    transition-property: background-color;
+    transition-duration: pu-t-quick;
+}
+
+.PuArmorDot.Active { background-color: pu-gold; }
+
+/* The name is always shown (the tile's own labels only appear while equipped), muted for "No armor" */
+.PuArmorTile .PuArmorLabel
+{
+    opacity: 1;
+    margin-top: 1px;
+}
+
+.PuArmorTile.ArmorNone .PuArmorLabel { color: pu-text-muted; }
+.PuArmorTile.ArmorNone:hover .PuArmorLabel { color: pu-gold-light; }
+
 /* Footer */
 .PuWindow.PuWeaponWindow .PuFooter
 {
@@ -1589,7 +1669,7 @@
 .PuLineup--compact .PuLineup__Value { min-width: 55px; }
 
 .PuLineup--result   { width: 270px; }
-.PuLineup--rethrow  { width: 340px; }
+.PuLineup--rethrow  { width: 380px; }
 
 .PuLineup--result .PuLineup__TopInfo,
 .PuLineup--rethrow .PuLineup__TopInfo
@@ -1622,9 +1702,25 @@
 .PuLineup--result #pu_lr_row_0 .PuLineup__Arrow,
 .PuLineup--rethrow #pu_rh_row_0 .PuLineup__Arrow { margin: 0px 12px; }
 
-.PuLineup--rethrow .PuLineup__Row--cols { width: 280px; }
+/* The panel body fades out towards its edges (opacity-brush), so only ~72% of the width is clearly dark.
+   5 columns in 268px: AIRTIME 46 + GRENADE 60 + THROWER 62 + YAW 50 + PITCH 50 */
+.PuLineup--rethrow .PuLineup__Row--cols { width: 268px; }
 .PuLineup--rethrow .PuLineup__ColLabel,
-.PuLineup--rethrow .PuLineup__ColValue { width: 70px; }
+.PuLineup--rethrow .PuLineup__ColValue { width: 50px; }
+.PuLineup--rethrow .PuLineup__Col--airtime { width: 46px; }
+.PuLineup--rethrow .PuLineup__Col--nade    { width: 60px; }
+.PuLineup--rethrow .PuLineup__Col--thrower { width: 62px; }
+
+.PuLineup .PuLineup__Row--vals:not(.Focused) { saturation: 1.0; brightness: 1.0; }
+.PuLineup .PuLineup__Row--vals .PuLineup__ColValue { color: #8c8c8cdd; }
+.PuLineup .PuLineup__Row--zones:not(.Focused) { saturation: 1.0; }
+
+/* Grenade name tinted like its trail */
+.PuLineup--rethrow .PuLineup__Row--vals .PuLineup__ColValue.NadeSmoke   { color: pu-nade-smoke; }
+.PuLineup--rethrow .PuLineup__Row--vals .PuLineup__ColValue.NadeHe      { color: pu-nade-he; }
+.PuLineup--rethrow .PuLineup__Row--vals .PuLineup__ColValue.NadeDecoy   { color: pu-nade-decoy; }
+.PuLineup--rethrow .PuLineup__Row--vals .PuLineup__ColValue.NadeFlash   { color: pu-nade-flash; }
+.PuLineup--rethrow .PuLineup__Row--vals .PuLineup__ColValue.NadeMolotov { color: pu-nade-molotov; }
 
 
 /* ==========================================================================
@@ -1639,3 +1735,18 @@
     background-color: pu-gold-10;
     box-shadow: inset 0px -2px 0px 0px pu-gold-60;
 }
+
+/* Zone names tinted like their in-world box (see ZONE_COLORS / ZONE_NAMES in practiceutils.ts): the script toggles one
+   ZoneXxx class on each zone carousel label (setup menu) and on #pu_lr_zone (result menu). */
+.PuLineup .PuLineup__CarouselItem.ZoneGreen,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneGreen     { color: pu-zone-green; }
+.PuLineup .PuLineup__CarouselItem.ZoneCyan,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneCyan      { color: pu-zone-cyan; }
+.PuLineup .PuLineup__CarouselItem.ZoneYellow,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneYellow    { color: pu-zone-yellow; }
+.PuLineup .PuLineup__CarouselItem.ZoneOrange,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneOrange    { color: pu-zone-orange; }
+.PuLineup .PuLineup__CarouselItem.ZoneMagenta,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneMagenta   { color: pu-zone-magenta; }
+.PuLineup .PuLineup__CarouselItem.ZoneRed,
+.PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneRed       { color: pu-zone-red; }

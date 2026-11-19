@@ -14,11 +14,13 @@ type HudLayout = Entity & {
     SetDialogVariableString(panelId: string, varName: string, value: string): void,
     SetInputCaptureEnabled(slot: number, enabled: boolean): void,
 };
-type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string };
+type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number] };
 type NadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
 type RecordedGrenade = NadeData & { time: number };
 type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean };
-type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking?: boolean, weapon?: string | null, team?: number };
+type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: number, ducking?: boolean, weapon?: string | null, team?: number };
+/** Per-map save data: each field is a packed base64 string (see the save data codecs). */
+type MapSave = { positions?: string, grenades?: string };
 type Spawn = { label: string, id?: number, pos: Vec3, ang: { pitch: number, yaw: number, roll?: number }, color: Color4, idAng?: Ang3, idColor?: Color4, ducking?: boolean };
 type SpawnSquare = { spawn: Spawn, center: Vec3, hintName: string, beamNames: string[] };
 type Zone = { points: Vec3[], min: Vec3 | null, max: Vec3 | null };
@@ -166,14 +168,15 @@ const isSettingKey = (name: string): name is SettingKey => Object.prototype.hasO
 const isBoolSettingKey = (name: string): name is BoolSettingKey => isSettingKey(name) && SETTINGS[name].type === "bool";
 const isNumberSettingKey = (name: string): name is NumberSettingKey => isSettingKey(name) && SETTINGS[name].type !== "bool";
 const GRENADE_DEFS: GrenadeDef[] = [
-    { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke"      },
-    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he"         },
-    { cls: "decoy_projectile",        match: "decoy",      typeName: "DECOY",      key: "decoy",   voice: "vo_decoy"      },
-    { cls: "flashbang_projectile",    match: "flash",      typeName: "FLASHBANG",  key: "flash",   voice: "vo_flash"      },
-    { cls: "molotov_projectile",      match: "molotov",    typeName: "MOLOTOV",    key: "molotov", voice: "vo_molotov"    },
-    { cls: "incgrenade_projectile",   match: "incgrenade", typeName: "INCENDIARY", key: "molotov", voice: "vo_incendiary" },
+    { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke", trail: [205, 210, 215] },
+    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he", trail: [150, 188, 115] },
+    { cls: "decoy_projectile",        match: "decoy",      typeName: "DECOY",      key: "decoy",   voice: "vo_decoy", trail: [225, 210, 130] },
+    { cls: "flashbang_projectile",    match: "flash",      typeName: "FLASHBANG",  key: "flash",   voice: "vo_flash", trail: [125, 165, 215] },
+    { cls: "molotov_projectile",      match: "molotov",    typeName: "MOLOTOV",    key: "molotov", voice: "vo_molotov", trail: [226, 128, 96] },
+    { cls: "incgrenade_projectile",   match: "incgrenade", typeName: "INCENDIARY", key: "molotov", voice: "vo_incendiary", trail: [226, 128, 96] },
 ];
 const GRENADE_CLASSES = GRENADE_DEFS.map(d => d.cls);
+const GRENADE_KEYS = Array.from(new Set(GRENADE_DEFS.map(d => d.key)));   // smoke, he, decoy, flash, molotov
 const LONG_WEAPONS = new Set([
     "IconAk47", "IconAwp", "IconM4a1", "IconM4a1Silencer", "IconM4a1SilencerOff", "IconSg556",
     "IconAug", "IconGalilar", "IconFamas", "IconScar20", "IconG3sg1", "IconSsg08",
@@ -218,8 +221,12 @@ const KNIFE_SUBCLASSES: Record<string, number | null> = {
     "weapon_knife_skeleton":       525,
     "weapon_knife_kukri":          526,
 };
+type ArmorState = "none" | "kevlar" | "helmet";
+const ARMOR_STATES: ArmorState[] = ["none", "kevlar", "helmet"];
+const ARMOR_STATE_NAME: Record<ArmorState, string> = { none: "No armor", kevlar: "Kevlar", helmet: "Kevlar + Helmet" };
+const ARMOR_STATE_CLASS: Record<ArmorState, string> = { none: "ArmorNone", kevlar: "ArmorKevlar", helmet: "ArmorHelmet" };
 const WEAPON_MENU_ITEMS = [
-    "item_kevlar", "item_assaultsuit", "item_defuser",
+    "item_defuser",
     "weapon_healthshot", "weapon_taser", "weapon_c4",
     "weapon_glock", "weapon_usp_silencer", "weapon_hkp2000", "weapon_p250",
     "weapon_fiveseven", "weapon_tec9", "weapon_cz75a", "weapon_deagle",
@@ -251,7 +258,7 @@ const SCAN_PITCH_MIN = 1;
 const SCAN_PITCH_MAX = 90;
 const SCAN_STEP_MIN = 0.02;
 const SCAN_STEP_MAX = 5;
-const MAX_GRENADE_HISTORY = 50;
+const MAX_GRENADE_HISTORY = 30;
 const MAX_EXECUTE_SLOTS = 10;
 const MAX_MESSAGES = 20;
 const HUD_SYNC_RATE = 3;
@@ -487,7 +494,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_zoom", (pawn) => {
         if (!pawn) return;
         toolbar.zoomState = !toolbar.zoomState;
-        Console.ServerCommand(`alias pu_fov_cs_debug fov_cs_debug ${toolbar.zoomState ? 35 : 90}; pu_fov_cs_debug`);
+        Console.ServerCommand(`alias pu_fov_cs_debug fov_cs_debug ${toolbar.zoomState ? 40 : 0}; pu_fov_cs_debug`);
         Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 35)" : "OFF (fov 0)"}.`);
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
@@ -899,8 +906,8 @@ class PlayerService {
     botAddCommand(team: PlayableTeam | null) { return team === TEAM_T ? "bot_add_t" : (team === TEAM_CT ? "bot_add_ct" : "bot_add"); }
 
     // Console snippet that puts a player at `pos` looking along `ang`, ready to paste into the console.
-    setPosCommand(pos: Vec3, ang: Ang3) {
-        return `setpos ${pos.x} ${pos.y} ${pos.z}; setang ${ang.pitch} ${ang.yaw} ${ang.roll}`;
+    setPosCommand(pos: Vec3, ang: { pitch: number, yaw: number, roll?: number }) {
+        return `setpos ${pos.x} ${pos.y} ${pos.z}; setang ${ang.pitch} ${ang.yaw} ${ang.roll ?? 0}`;
     }
 
     findPlayerByName(nameFragment: string | null | undefined): CSPlayerController | null | undefined {
@@ -1619,13 +1626,21 @@ class WeaponService {
         });
     }
 
+    // True when the weapon in the pawn's hands is exactly this one (compared by weapon data name, so m4a1 != m4a1_silencer).
+    isHoldingWeapon(pawn: CSPlayerPawn, fullName: string): boolean {
+        return this.getWeaponDataName(pawn.GetActiveWeapon()) === fullName;
+    }
+
     equipWeaponOnPawn(pawn: CSPlayerPawn, weaponName: string | null | undefined): boolean {
         if (!weaponName) return false;
-        const fullName = weaponName.startsWith("weapon_") ? weaponName : `weapon_${weaponName}`;
+        const fullName = weaponName.startsWith("weapon_") || weaponName.startsWith("item_") ? weaponName : `weapon_${weaponName}`;
 
         if (fullName.startsWith("weapon_knife") || fullName === "weapon_bayonet") {
             return this.equipKnifeForPawn(pawn, fullName);
         }
+
+        // Already holding this exact weapon: nothing to do.
+        if (this.isHoldingWeapon(pawn, fullName)) return true;
 
         this.clearSameSlotFor(pawn, fullName);
 
@@ -1681,6 +1696,21 @@ class WeaponService {
         return true;
     }
 
+    getArmorState(pawn: CSPlayerPawn): ArmorState {
+        let armor = 0, helmet = false;
+        try { armor = pawn.GetArmor(); } catch { /* treated as no armor */ }
+        try { helmet = pawn.HasHelmet(); } catch { /* treated as no helmet */ }
+        if (armor <= 0) return "none";
+        return helmet ? "helmet" : "kevlar";
+    }
+
+    setArmorState(pawn: CSPlayerPawn, state: ArmorState) {
+        const amount = state === "none" ? 0 : 100;
+        const helmet = state === "helmet";
+        if (pawn.GetArmor() !== amount) pawn.SetArmor(amount);
+        if (pawn.HasHelmet() !== helmet) pawn.SetHasHelmet(helmet);
+    }
+
     // HUD UI: WEAPON MENU
     openWeaponMenu() {
         if (!Menus.requestOpen("weaponMenu")) return;
@@ -1702,11 +1732,8 @@ class WeaponService {
 
         const activeName    = this.getWeaponDataName(pawn.GetActiveWeapon());
 
-        // Single lookup path for every tile — armor and knives go through it too.
+        // Single lookup path for every tile (knives go through it too).
         const owns = (key: string): boolean => {
-            if (key === "item_kevlar") {
-                try { return (pawn.GetArmor ? pawn.GetArmor() : 0) > 0; } catch { return false; }
-            }
             try { return playersService.isValidEnt(pawn.FindWeapon(key)); } catch { return false; }
         };
 
@@ -1718,12 +1745,30 @@ class WeaponService {
             layout.SetHasClass(tileId, "Equipped", equipped);
             layout.SetHasClass(tileId, "Active",   active);
         }
+
+        // Armor tile: icon, step dots and name follow the current state; gold ("Equipped") while any armor is worn.
+        const armor = this.getArmorState(pawn);
+        for (const state of ARMOR_STATES) {
+            layout.SetHasClass("pu_wm_armor_cycle", ARMOR_STATE_CLASS[state], armor === state);
+            layout.SetHasClass(`pu_wm_armor_dot_${state}`, "Active", armor === state);
+        }
+        layout.SetHasClass("pu_wm_armor_cycle", "Equipped", armor !== "none");
+        layout.SetDialogVariableString("pu_wm_armor_cycle", "armor_name", ARMOR_STATE_NAME[armor]);
     }
 
     handleWeaponMenuClick(itemKey: string) {
         const pawn = playersService.getHostPawn();
         if (!playersService.isValidEnt(pawn)) return;
         try {
+            if (itemKey === "armor_cycle") {
+                // no armor -> kevlar -> kevlar + helmet -> no armor
+                const next = ARMOR_STATES[(ARMOR_STATES.indexOf(this.getArmorState(pawn)) + 1) % ARMOR_STATES.length];
+                this.setArmorState(pawn, next);
+                Feedback.click(`> Armor: ${ARMOR_STATE_NAME[next]}.`);
+                this.refreshWeaponMenuState();
+                return;
+            }
+
             if (itemKey.startsWith("weapon_knife")||itemKey === "weapon_bayonet") {
                 if (this.equipKnifeForPawn(pawn, itemKey)) {
                     Feedback.click(`> Gave ${itemKey}.`);
@@ -1733,6 +1778,8 @@ class WeaponService {
                 this.refreshWeaponMenuState();
                 return;
             }
+
+            if (this.isHoldingWeapon(pawn, itemKey)) return;
 
             this.equipWeaponOnPawn(pawn, itemKey);
 
@@ -2362,7 +2409,7 @@ class LineupScanner {
         const placePawn = (pawn: CSPlayerPawn, snap: PawnSnapshot, pos: Vec3 = snap) => {
             positions.doTeleport(pawn, {
                 x: pos.x, y: pos.y, z: pos.z,
-                pitch: snap.pitch, yaw: snap.yaw, roll: snap.roll,
+                pitch: snap.pitch, yaw: snap.yaw,
                 ducking: snap.ducking,
                 weapon: snap.weapon,
             }, false);
@@ -3309,7 +3356,7 @@ class BotPlayback {
 
         positions.doTeleport(pawn, {
             x: frame.x, y: frame.y, z: frame.z,
-            pitch: frame.pitch, yaw: frame.yaw, roll: frame.roll,
+            pitch: frame.pitch, yaw: frame.yaw,
             ducking: !!frame.duck,
             weapon: initialWeapon,
         }, false);
@@ -3689,9 +3736,359 @@ class Countdown {
     }
 }
 
-/** History of thrown grenades with trails and the re-throw menu. */
+// ============================================================================
+// SAVE DATA CODECS: compact binary packed into base64 strings
+// ============================================================================
+// Everything the script persists (saved positions, grenade history) is stored per map as one
+// base64 string. Layout of both blobs (integers are LEB128 varints, signed ones zigzag-mapped):
+//
+//   positions: version | string table (weapons) | count | entries
+//     entry  = x | y | z | pitch | yaw | flags   (flags = ducking | team << 1 | (weapon# + 1) << 3)
+//
+//   grenades:  version | string table (names, throw labels) | count | entries
+//     entry  = type | thrower# | throwLabel# | airTime+1 (0 = unknown)
+//              position | pitch | yaw | velocity | angularVelocity | throwYaw | throwPitch | throwerPos
+//              trail length | trail residuals
+//
+// Roll is always 0 and is not stored. Numbers are quantised first, so everything after that is exact
+// integer maths: a decode reproduces the quantised values bit-for-bit.
+// Grenade trail points are stored as the residual of a linear extrapolation (2*p[n-1] - p[n-2]). A
+// grenade arc is nearly linear between two ticks, so the residuals are tiny (1-2 bytes per axis).
+const POSITION_SAVE_VERSION = 1;
+const GRENADE_SAVE_PRECISION = 10000;   // step of 0.0001 -> max rounding error 0.00005
+const GRENADE_SAVE_VERSION = 2;         // bump whenever the layout or the precision changes
+const GRENADE_SAVE_MAX_CHARS = 262144;  // soft cap per map; the oldest grenades are dropped first
+const GRENADE_SAVE_MIN_INTERVAL = 1.0;  // seconds between writes
+const GRENADE_SAVE_MAX_PATH = 100000;   // sanity limit while decoding
+const B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const B64_LOOKUP: Record<string, number> = (() => {
+    const map: Record<string, number> = {};
+    for (let i = 0; i < B64_ALPHABET.length; i++) map[B64_ALPHABET[i]] = i;
+    return map;
+})();
+
+class ByteWriter {
+    readonly bytes: number[] = [];
+
+    /** Unsigned LEB128 varint (7 bits per byte). */
+    uint(n: number) {
+        while (n >= 128) {
+            this.bytes.push((n % 128) + 128);
+            n = Math.floor(n / 128);
+        }
+        this.bytes.push(n);
+    }
+
+    /** Signed varint via zigzag: 0, -1, 1, -2, 2 -> 0, 1, 2, 3, 4. */
+    int(n: number) { this.uint(n < 0 ? -2 * n - 1 : 2 * n); }
+
+    static toBase64(bytes: number[]): string {
+        const A = B64_ALPHABET;
+        const out: string[] = [];
+        let i = 0;
+        for (; i + 2 < bytes.length; i += 3) {
+            const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+            out.push(A[n >> 18] + A[(n >> 12) & 63] + A[(n >> 6) & 63] + A[n & 63]);
+        }
+        const rest = bytes.length - i;
+        if (rest === 1) {
+            const n = bytes[i] << 16;
+            out.push(A[n >> 18] + A[(n >> 12) & 63]);
+        } else if (rest === 2) {
+            const n = (bytes[i] << 16) | (bytes[i + 1] << 8);
+            out.push(A[n >> 18] + A[(n >> 12) & 63] + A[(n >> 6) & 63]);
+        }
+        return out.join("");
+    }
+}
+
+class ByteReader {
+    private readonly bytes: number[];
+    private pos = 0;
+    constructor(bytes: number[]) { this.bytes = bytes; }
+
+    static fromBase64(str: string): ByteReader {
+        const out: number[] = [];
+        let acc = 0;
+        let bits = 0;
+        for (let i = 0; i < str.length; i++) {
+            const v = B64_LOOKUP[str[i]];
+            if (v === undefined) throw new Error("invalid character in save data");
+            acc = (acc << 6) | v;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out.push((acc >> bits) & 255);
+                acc &= (1 << bits) - 1;
+            }
+        }
+        return new ByteReader(out);
+    }
+
+    uint(): number {
+        let result = 0;
+        let mul = 1;
+        for (let i = 0; i < 8; i++) {
+            if (this.pos >= this.bytes.length) throw new Error("unexpected end of data");
+            const b = this.bytes[this.pos++];
+            result += (b & 127) * mul;
+            if (b < 128) return result;
+            mul *= 128;
+        }
+        throw new Error("varint too long");
+    }
+
+    int(): number {
+        const u = this.uint();
+        return u % 2 === 1 ? -(u + 1) / 2 : u / 2;
+    }
+}
+
+/** De-duplicates repeated strings: entries store a small index instead of the text. */
+class StringTable {
+    readonly list: string[] = [];
+    private readonly index = new Map<string, number>();
+
+    intern(s: string): number {
+        let i = this.index.get(s);
+        if (i === undefined) { i = this.list.length; this.list.push(s); this.index.set(s, i); }
+        return i;
+    }
+
+    write(w: ByteWriter) {
+        w.uint(this.list.length);
+        for (const s of this.list) {
+            w.uint(s.length);
+            for (let i = 0; i < s.length; i++) w.uint(s.charCodeAt(i));
+        }
+    }
+
+    static read(r: ByteReader): string[] {
+        const list: string[] = [];
+        const count = r.uint();
+        for (let i = 0; i < count; i++) {
+            const len = r.uint();
+            let s = "";
+            for (let j = 0; j < len; j++) s += String.fromCharCode(r.uint());
+            list.push(s);
+        }
+        return list;
+    }
+}
+
+class PositionCodec {
+    static encode(entries: TeleportEntry[]): string {
+        const P = POSITION_PRECISION;
+        const q = (v: number) => Math.round(v * P) || 0;   // `|| 0` also turns NaN / -0 into 0
+        const strings = new StringTable();
+        const body = new ByteWriter();
+        body.uint(entries.length);
+        for (const e of entries) {
+            body.int(q(e.x)); body.int(q(e.y)); body.int(q(e.z));
+            body.int(q(e.pitch)); body.int(q(e.yaw));
+            const weapon = e.weapon ? strings.intern(e.weapon) + 1 : 0;
+            body.uint((e.ducking ? 1 : 0) | (((e.team ?? 0) & 3) << 1) | (weapon << 3));
+        }
+        const head = new ByteWriter();
+        head.uint(POSITION_SAVE_VERSION);
+        strings.write(head);
+        return ByteWriter.toBase64(head.bytes.concat(body.bytes));
+    }
+
+    /** Unpacks a string made by `encode`. Damaged data yields the entries that could still be read. */
+    static decode(packed: string): TeleportEntry[] {
+        const P = POSITION_PRECISION;
+        const out: TeleportEntry[] = [];
+        try {
+            const r = ByteReader.fromBase64(packed);
+            if (r.uint() !== POSITION_SAVE_VERSION) return out;
+            const strings = StringTable.read(r);
+            const count = r.uint();
+            for (let i = 0; i < count && out.length < MAX_SAVED_POSITIONS; i++) {
+                const x = r.int() / P, y = r.int() / P, z = r.int() / P;
+                const pitch = r.int() / P, yaw = r.int() / P;
+                const flags = r.uint();
+                const weaponIdx = Math.floor(flags / 8);
+                out.push({
+                    x, y, z, pitch, yaw,
+                    ducking: (flags & 1) === 1,
+                    team: (flags >> 1) & 3,
+                    weapon: weaponIdx > 0 ? (strings[weaponIdx - 1] ?? null) : null,
+                });
+            }
+        } catch (e) {
+            Console.Log(`> Saved positions are truncated or damaged; recovered ${out.length} (${e}).`);
+        }
+        return out;
+    }
+}
+
+class GrenadeHistoryCodec {
+    private static encodeEntry(e: GrenadeHistoryEntry, strings: StringTable): number[] {
+        const P = GRENADE_SAVE_PRECISION;
+        const q = (v: number) => Math.round(v * P) || 0;
+        const w = new ByteWriter();
+        const vec = (v: Vec3) => { w.int(q(v.x)); w.int(q(v.y)); w.int(q(v.z)); };
+
+        w.uint(e.type as number);
+        w.uint(strings.intern(e.throwerName));
+        w.uint(strings.intern(e.displayThrow));
+        w.uint(e.airTime === null ? 0 : Math.max(0, q(e.airTime)) + 1);
+        vec(e.position);
+        w.int(q(e.angles.pitch)); w.int(q(e.angles.yaw));
+        vec(e.velocity);
+        vec(e.angularVelocity);
+        w.int(q(e.yaw)); w.int(q(e.pitch));
+        vec(e.throwerPos);
+
+        // trail: p1 = previous point, p2 = the one before. The first point is predicted from the throw position.
+        let p1x = q(e.position.x), p1y = q(e.position.y), p1z = q(e.position.z);
+        let p2x = p1x, p2y = p1y, p2z = p1z;
+        w.uint(e.path.length);
+        for (const pt of e.path) {
+            const x = q(pt.x), y = q(pt.y), z = q(pt.z);
+            w.int(x - (2 * p1x - p2x));
+            w.int(y - (2 * p1y - p2y));
+            w.int(z - (2 * p1z - p2z));
+            p2x = p1x; p2y = p1y; p2z = p1z;
+            p1x = x;   p1y = y;   p1z = z;
+        }
+        return w.bytes;
+    }
+
+    /** Packs the history (newest first). If the result would exceed `maxChars`, the oldest entries are dropped. */
+    static encode(entries: GrenadeHistoryEntry[], maxChars: number = Infinity): string {
+        const strings = new StringTable();
+        const encoded = entries.map(e => GrenadeHistoryCodec.encodeEntry(e, strings));
+
+        const head = new ByteWriter();
+        head.uint(GRENADE_SAVE_VERSION);
+        strings.write(head);
+
+        const maxBytes = Math.floor(maxChars * 3 / 4);
+        let used = head.bytes.length + 5;                  // + room for the entry-count varint
+        let keep = 0;
+        while (keep < encoded.length && (keep === 0 || used + encoded[keep].length <= maxBytes)) {
+            used += encoded[keep].length;
+            keep++;
+        }
+
+        const body = new ByteWriter();
+        body.uint(keep);
+        const bytes = head.bytes.concat(body.bytes);
+        for (let i = 0; i < keep; i++) {
+            const chunk = encoded[i];
+            for (let j = 0; j < chunk.length; j++) bytes.push(chunk[j]);
+        }
+        return ByteWriter.toBase64(bytes);
+    }
+
+    /** Unpacks a string made by `encode`. Truncated or damaged data yields the entries that could still be read. */
+    static decode(packed: string): GrenadeHistoryEntry[] {
+        const P = GRENADE_SAVE_PRECISION;
+        const out: GrenadeHistoryEntry[] = [];
+        try {
+            const r = ByteReader.fromBase64(packed);
+            if (r.uint() !== GRENADE_SAVE_VERSION) return out;
+            const strings = StringTable.read(r);
+
+            const vec = (): Vec3 => ({ x: r.int() / P, y: r.int() / P, z: r.int() / P });
+            const count = r.uint();
+            for (let n = 0; n < count; n++) {
+                const type = r.uint() as GrenadeType;
+                const throwerName = strings[r.uint()] ?? "Unknown";
+                const displayThrow = strings[r.uint()] ?? "UNKNOWN THROW";
+                const air = r.uint();
+                const px = r.int(), py = r.int(), pz = r.int();
+                const position = { x: px / P, y: py / P, z: pz / P };
+                const angles = { pitch: r.int() / P, yaw: r.int() / P, roll: 0 };
+                const velocity = vec();
+                const angularVelocity = vec();
+                const yaw = r.int() / P;
+                const pitch = r.int() / P;
+                const throwerPos = vec();
+
+                const pathLen = r.uint();
+                if (pathLen > GRENADE_SAVE_MAX_PATH) throw new Error("implausible trail length");
+                const path: Vec3[] = [];
+                let p1x = px, p1y = py, p1z = pz;
+                let p2x = p1x, p2y = p1y, p2z = p1z;
+                for (let i = 0; i < pathLen; i++) {
+                    const x = r.int() + 2 * p1x - p2x;
+                    const y = r.int() + 2 * p1y - p2y;
+                    const z = r.int() + 2 * p1z - p2z;
+                    path.push({ x: x / P, y: y / P, z: z / P });
+                    p2x = p1x; p2y = p1y; p2z = p1z;
+                    p1x = x;   p1y = y;   p1z = z;
+                }
+
+                const def = GrenadeCatalog.grenadeDefByType(type);
+                if (!def) continue;
+                out.push({
+                    type, nadeKey: def.key, nadeName: def.typeName,
+                    position, angles, velocity, angularVelocity,
+                    yaw, pitch, throwerName, throwerPos, displayThrow,
+                    spawnTime: 0,                                   // game time is meaningless across sessions
+                    airTime: air === 0 ? 0 : (air - 1) / P,
+                    path,
+                });
+            }
+        } catch (e) {
+            Console.Log(`> Grenade history save data is truncated or damaged; recovered ${out.length} entries (${e}).`);
+        }
+        return out;
+    }
+}
+
+/** History of thrown grenades with trails and the re-throw menu. Persisted per map next to the saved positions. */
 class GrenadeHistory {
     grenadeHistory: GrenadeHistoryEntry[] = [];
+
+    // ---- persistence (per map, stored in the same save blob as the saved positions) ----
+    private loaded = false;
+    private saveDirty = false;
+    private lastSaveTime = -Infinity;
+
+    /** Loads the saved history once (lazily; again after `unloadHistory`). */
+    ensureLoaded() {
+        if (this.loaded) return;
+        this.loaded = true;
+        const packed = positions.readMasterData()[Instance.GetMapName()]?.grenades;
+        if (!packed) return;
+        try {
+            this.grenadeHistory = GrenadeHistoryCodec.decode(packed).slice(0, MAX_GRENADE_HISTORY);
+            this.GH_UI.index = 0;
+        } catch (e) {
+            Console.Log(`> Could not load grenade history: ${e}`);
+        }
+    }
+
+    /** Drops the in-memory history. The saved copy is kept and reloaded on next use. */
+    unloadHistory() {
+        this.grenadeHistory = [];
+        this.grenadeHistoryTracking.clear();
+        this.loaded = false;
+        this.saveDirty = false;
+    }
+
+    private hasGrenadeInFlight() {
+        for (const entry of this.grenadeHistoryTracking.values()) if (entry.airTime === null) return true;
+        return false;
+    }
+
+    private saveHistory() {
+        this.saveDirty = false;
+        this.lastSaveTime = Instance.GetGameTime();
+        try {
+            positions.writeMapData({
+                grenades: this.grenadeHistory.length > 0
+                    ? GrenadeHistoryCodec.encode(this.grenadeHistory, GRENADE_SAVE_MAX_CHARS)
+                    : undefined,
+            });
+        } catch (e) {
+            Console.Log(`> Could not save grenade history: ${e}`);
+        }
+    }
 
     grenadeHistoryTracking = new Map();
 
@@ -3703,6 +4100,7 @@ class GrenadeHistory {
     };
 
     addGrenadeToHistory(projectile: GrenadeProjectile, thrower: CSPlayerPawn) {
+        this.ensureLoaded();
         const type = projectile.GetGrenadeType();
         const def  = GrenadeCatalog.grenadeDefByType(type);
         if (!def) return;
@@ -3755,6 +4153,7 @@ class GrenadeHistory {
         this.grenadeHistory.unshift(entry);
         if (this.grenadeHistory.length > MAX_GRENADE_HISTORY) this.grenadeHistory.pop();
         this.grenadeHistoryTracking.set(projectile, entry);
+        this.saveDirty = true;
 
         if (this.GH_UI.open) this.GH_UI.index++;
 
@@ -3771,12 +4170,15 @@ class GrenadeHistory {
                 continue;
             }
             try {
+                const trailLen = entry.path.length;
                 playersService.appendIfMoved(entry.path, ent.GetAbsOrigin(), 2000);
+                if (entry.path.length !== trailLen) this.saveDirty = true;
                 if (entry.airTime === null && MathUtil.vecMag(ent.GetAbsVelocity()) < 0.1) entry.airTime = now - entry.spawnTime;
             } catch (e) {
                 this.grenadeHistoryTracking.delete(ent);
             }
         }
+        if (this.saveDirty && now - this.lastSaveTime >= GRENADE_SAVE_MIN_INTERVAL && !this.hasGrenadeInFlight()) this.saveHistory();
         if (this.GH_UI.open) this.updateGrenadeHistoryTime();
     }
 
@@ -3784,12 +4186,14 @@ class GrenadeHistory {
         if (!this.GH_UI.open || this.grenadeHistory.length === 0) return;
         const entry = this.grenadeHistory[this.GH_UI.index];
         if (!entry || entry.path.length < 2) return;
+        const [r, g, b] = GrenadeCatalog.grenadeDefByType(entry.type)?.trail ?? [245, 200, 65];
         for (let j = 0; j < entry.path.length - 1; j++) {
-            DebugDraw.drawLine(entry.path[j], entry.path[j + 1], 245, 200, 65, 0.15);
+            DebugDraw.drawLine(entry.path[j], entry.path[j + 1], r, g, b, 0.15);
         }
     }
 
     openGrenadeHistoryMenu() {
+        this.ensureLoaded();
         if (this.grenadeHistory.length === 0) {
             Feedback.error("No grenades in history.");
             return;
@@ -3834,6 +4238,10 @@ class GrenadeHistory {
         layout.SetDialogVariableString("pu_rh_row_0", "rh_index", `${this.GH_UI.index + 1} / ${this.grenadeHistory.length}`);
         layout.SetDialogVariableString("pu_rethrow_history", "rh_topinfo", entry.displayThrow);
         layout.SetDialogVariableString("pu_rh_row_2", "rh_nade", entry.nadeName);
+        for (const key of GRENADE_KEYS) {   // NadeSmoke / NadeHe / NadeDecoy / NadeFlash / NadeMolotov
+            layout.SetHasClass("pu_rh_nade", `Nade${key.charAt(0).toUpperCase()}${key.slice(1)}`, key === entry.nadeKey);
+        }
+        layout.SetDialogVariableString("pu_rh_row_2", "rh_thrower", entry.throwerName);
         layout.SetDialogVariableString("pu_rh_row_2", "rh_yaw",   `${entry.yaw.toFixed(3)}°`);
         layout.SetDialogVariableString("pu_rh_row_2", "rh_pitch", `${entry.pitch.toFixed(3)}°`);
         this.updateGrenadeHistoryTime();
@@ -3860,7 +4268,7 @@ class GrenadeHistory {
             if (entry && entry.throwerPos) {
                 positions.doTeleport(pawn, {
                     x: entry.throwerPos.x, y: entry.throwerPos.y, z: entry.throwerPos.z,
-                    pitch: entry.pitch, yaw: entry.yaw, roll: 0,
+                    pitch: entry.pitch, yaw: entry.yaw,
                     ducking: false,
                 }, false);
                 Sounds.playSound("teleported");
@@ -3873,11 +4281,30 @@ class GrenadeHistory {
             const entry = this.grenadeHistory[this.GH_UI.index];
             if (entry) {
                 throws.spawnRecordedGrenade(pawn, entry);
+                this.printRethrowPositions(entry);
                 Sounds.playSound("click");
             }
             playersService.closeBuyMenuForPawn(pawn);
             return;
         }
+    }
+
+    /**
+     * Console output for a rethrow from the history menu:
+     *   setpos x y z;setang pitch yaw 0     (throwing position, printpos style)
+     *   Position = [ x, y, z ]              (landing position = last point of the recorded trail)
+     */
+    private printRethrowPositions(entry: GrenadeHistoryEntry) {
+        const r = roundPosition;
+        const t = entry.throwerPos;
+        TextUtil.printToConsole(`setpos ${r(t.x)} ${r(t.y)} ${r(t.z)};setang ${r(entry.pitch)} ${r(entry.yaw)} 0`);
+
+        if (entry.airTime === null) {
+            TextUtil.printToConsole("> Landing position not available yet: the grenade is still in flight.");
+            return;
+        }
+        const land = entry.path.length > 0 ? entry.path[entry.path.length - 1] : entry.position;
+        TextUtil.printToConsole(`Position = [ ${r(land.x)}, ${r(land.y)}, ${r(land.z)} ]`);
     }
 }
 
@@ -3886,16 +4313,49 @@ class PositionStore {
     currentSpawns: Spawn[] = [];
 
     // PRACTICE: SAVED POSITIONS
-    readMasterData() {
+    private saveCache: { raw: string | undefined, data: Record<string, MapSave> } | null = null;
+
+    /** Per-map save data. Anything not in the current format (e.g. the old JSON layout) is ignored and dropped on the next write. */
+    readMasterData(): Record<string, MapSave> {
         const raw = Instance.GetSaveData();
-        let data: Record<string, { history: TeleportEntry[] }> = {};
-        try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
-        return data;
+        if (this.saveCache && this.saveCache.raw === raw) return this.saveCache.data;
+        const clean: Record<string, MapSave> = {};
+        try {
+            const parsed = raw ? JSON.parse(raw) : {};
+            for (const map of Object.keys(parsed)) {
+                const entry: MapSave = {};
+                if (typeof parsed[map]?.positions === "string" && parsed[map].positions) entry.positions = parsed[map].positions;
+                if (typeof parsed[map]?.grenades === "string" && parsed[map].grenades) entry.grenades = parsed[map].grenades;
+                if (entry.positions || entry.grenades) clean[map] = entry;
+            }
+        } catch { /* unreadable save data is treated as empty */ }
+        this.saveCache = { raw, data: clean };
+        return clean;
     }
 
-    getHistory() {
-        const masterData = this.readMasterData();
-        return masterData[Instance.GetMapName()]?.history || [];
+    /** Updates fields of this map's save data (`undefined` removes a field) and writes everything back. */
+    writeMapData(patch: Partial<MapSave>) {
+        const master = this.readMasterData();
+        const map = Instance.GetMapName();
+        const entry: MapSave = { ...master[map], ...patch };
+        if (!entry.positions) delete entry.positions;
+        if (!entry.grenades) delete entry.grenades;
+        const next: Record<string, MapSave> = { ...master };
+        if (entry.positions || entry.grenades) next[map] = entry;
+        else delete next[map];
+        const json = JSON.stringify(next);
+        Instance.SetSaveData(json);
+        this.saveCache = { raw: json, data: next };
+    }
+
+    /** Saved positions of the current map, newest first (returns a fresh array each call). */
+    getHistory(): TeleportEntry[] {
+        const packed = this.readMasterData()[Instance.GetMapName()]?.positions;
+        return packed ? PositionCodec.decode(packed) : [];
+    }
+
+    setHistory(history: TeleportEntry[]) {
+        this.writeMapData({ positions: history.length > 0 ? PositionCodec.encode(history) : undefined });
     }
 
     getSpawns() {
@@ -3931,10 +4391,7 @@ class PositionStore {
     }
 
     recordPosition(origin: Vec3, angles: Ang3, ducking: boolean = false) {
-        const masterData = this.readMasterData();
-        const map = Instance.GetMapName();
-        if (!masterData[map]) masterData[map] = { history: [] };
-        const history = masterData[map].history;
+        const history = this.getHistory();
         const hostPawn = playersService.getHostPawn();
         let weaponName = null;
         let team = 0;
@@ -3952,15 +4409,15 @@ class PositionStore {
         }
         const newEntry = {
             x: roundPosition(origin.x), y: roundPosition(origin.y), z: roundPosition(origin.z),
-            pitch: roundPosition(angles.pitch), yaw: roundPosition(angles.yaw), roll: roundPosition(angles.roll),
+            pitch: roundPosition(angles.pitch), yaw: roundPosition(angles.yaw),
             ducking: !!ducking,
             weapon: weaponName,
             team: team,
         };
         history.unshift(newEntry);
         if (history.length > MAX_SAVED_POSITIONS) history.pop();
-        Instance.SetSaveData(JSON.stringify(masterData));
-        const coords = `X: ${newEntry.x} Y: ${newEntry.y} Z: ${newEntry.z} Pitch: ${newEntry.pitch} Yaw: ${newEntry.yaw} Roll: ${newEntry.roll}`;
+        this.setHistory(history);
+        const coords = `X: ${newEntry.x} Y: ${newEntry.y} Z: ${newEntry.z} Pitch: ${newEntry.pitch} Yaw: ${newEntry.yaw}`;
         TextUtil.printToConsole(`> Saved position [${playersService.teamLabel(team)}]: ${coords}${TextUtil.positionTags(newEntry)}; (Total Slots: ${history.length})`);
         markers.renderPosBalloons();
     }
@@ -3969,7 +4426,7 @@ class PositionStore {
     pawnToTeleportEntry(pawn: CSPlayerPawn): TeleportEntry {
         const p = pawn.GetAbsOrigin();
         const a = pawn.GetEyeAngles();
-        return { x: p.x, y: p.y, z: p.z, pitch: a.pitch, yaw: a.yaw, roll: a.roll, ducking: playersService.isPawnDucking(pawn) };
+        return { x: p.x, y: p.y, z: p.z, pitch: a.pitch, yaw: a.yaw, ducking: playersService.isPawnDucking(pawn) };
     }
 
     private reseatFloatingBot(pawn: CSPlayerPawn, entry: TeleportEntry) {
@@ -3989,7 +4446,7 @@ class PositionStore {
     doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean) {
         if (!entry) return;
         const oldVelocity = targetPawn.GetAbsAngularVelocity();
-        const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: entry.roll };
+        const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: 0 };
         const moveConfig: { position: Vec3, velocity: Vec3, angles?: Ang3 } = {
             position: { x: entry.x, y: entry.y, z: entry.z },
             velocity: { x: -oldVelocity.x, y: -oldVelocity.y, z: -oldVelocity.z },
@@ -4304,7 +4761,6 @@ class PositionMarkers {
                 x: sq.spawn.pos.x, y: sq.spawn.pos.y, z: sq.spawn.pos.z,
                 pitch: sq.spawn.ang?.pitch ?? 0,
                 yaw:   sq.spawn.ang?.yaw   ?? 0,
-                roll:  0,
                 ducking: !!sq.spawn.ducking,
             };
             playersService.closeBuyMenu(validPlayer.GetPlayerSlot());
@@ -5045,6 +5501,11 @@ class LineupMenus {
         Sounds.playSound("click");
     }
 
+    /** Tints a label with the in-world color of a zone (classes ZoneGreen, ZoneCyan, ... from ZONE_NAMES). */
+    private setZoneColor(layout: HudLayout, labelId: string, zoneIdx: number) {
+        for (let z = 0; z < MAX_ZONES; z++) layout.SetHasClass(labelId, `Zone${ZONE_NAMES[z]}`, z === zoneIdx);
+    }
+
     private updateTargetMenuVisuals() {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
@@ -5053,6 +5514,10 @@ class LineupMenus {
             ZONE_NAMES, this.LU_UI.targetZoneIdx,
             name => name.toUpperCase(), 16
         );
+        // carousel slot i shows zone (center + i - 3)
+        for (let slot = 0; slot < 7; slot++) {
+            this.setZoneColor(layout, `pu_lt_zone_lbl_${slot}`, MathUtil.wrapIndex(this.LU_UI.targetZoneIdx + slot - 3, MAX_ZONES));
+        }
         const pts = this.zones[this.LU_UI.targetZoneIdx].points.length;
         layout.SetDialogVariableString("pu_lt_row_1", "lt_points", `[ ${pts} / 3 ] points defined`);
         hudLayouts.setFocusedRow(layout, "pu_lt_row_", 2, this.LU_UI.targetRow);
@@ -5243,6 +5708,7 @@ class LineupMenus {
         layout.SetDialogVariableString("pu_lineup_result", "lr_topinfo", throwStr);
         layout.SetDialogVariableString("pu_lr_row_2", "lr_time",  `${lu.duration.toFixed(2)}s`);
         layout.SetDialogVariableString("pu_lr_row_2", "lr_zone",  zoneName.toUpperCase());
+        this.setZoneColor(layout, "pu_lr_zone", lu.zoneIndex ?? 0);
         layout.SetDialogVariableString("pu_lr_row_2", "lr_yaw",   `${lu.yaw.toFixed(3)}°`);
         layout.SetDialogVariableString("pu_lr_row_2", "lr_pitch", `${lu.pitch.toFixed(3)}°`);
     }
@@ -5262,7 +5728,7 @@ class LineupMenus {
             if (this.scanOrigin && lu) {
                 positions.doTeleport(pawn, {
                     x: this.scanOrigin.x, y: this.scanOrigin.y, z: this.scanOrigin.z,
-                    pitch: lu.pitch, yaw: lu.yaw, roll: 0,
+                    pitch: lu.pitch, yaw: lu.yaw,
                 }, false);
             }
             Sounds.playSound("click");
@@ -5858,24 +6324,21 @@ class ConsoleCommands {
     }
 
     private static clearPos(argStr: string) {
-        const masterData = positions.readMasterData();
-        const map = Instance.GetMapName();
-        if (!masterData[map] || !masterData[map].history || masterData[map].history.length === 0) {
+        const history = positions.getHistory();
+        if (history.length === 0) {
             TextUtil.printToConsole("> No positions saved for this map.");
             return;
         }
-        const history = masterData[map].history;
         const val = argStr ? argStr.toString().trim() : "";
         if (val === "") {
-            masterData[map].history = [];
-            Instance.SetSaveData(JSON.stringify(masterData));
+            positions.setHistory([]);
             Feedback.report("> Cleared ALL saved positions for this map.", "cleared_all");
         }
         else {
             const index = parseInt(val, 10) - 1;
             if (!isNaN(index) && index >= 0 && index < history.length) {
                 history.splice(index, 1);
-                Instance.SetSaveData(JSON.stringify(masterData));
+                positions.setHistory(history);
                 Feedback.report(`> Cleared position [${index + 1}].`, "cleared_position");
             }
             else {
@@ -6151,8 +6614,7 @@ class ConsoleCommands {
     }
 
     private static resetGrenadeHistory() {
-        grenadeHistoryService.grenadeHistory = [];
-        grenadeHistoryService.grenadeHistoryTracking.clear();
+        grenadeHistoryService.unloadHistory();
         throws.pawnThrowInputTracker.clear();
     }
 
@@ -6286,6 +6748,7 @@ class GameEvents {
         Console.ServerCommand("-menu_nav");
 
         positions.currentSpawns = [];
+        grenadeHistoryService.ensureLoaded();
         Console.ServerCommand(`OnActivateCallback; execifexists practiceutils/maps/${mapName}.cfg; execifexists practiceutils/settings.cfg`);
         markers.renderSpawnSquares();
     }

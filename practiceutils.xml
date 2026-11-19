@@ -212,14 +212,22 @@
                             <Label class="PuWeaponBlockTitle" text="EQUIPMENT" />
                         </Panel>
                         <Panel class="PuWeaponBlockContent">
+                            <!-- Armor tile: one normal-looking tile that cycles no armor -> kevlar -> kevlar + helmet.
+                                 Icon, step dots and name are driven by refreshWeaponMenuState(). -->
                             <Panel class="PuWeaponRow">
-                                <Button id="pu_wm_item_kevlar" class="PuWeaponTile">
-                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/armor.vsvg" />
-                                    <Label class="PuWeaponLabel" text="Kevlar" />
-                                </Button>
-                                <Button id="pu_wm_item_assaultsuit" class="PuWeaponTile">
-                                    <Image class="PuWeaponIcon" src="s2r://panorama/images/icons/equipment/armor_helmet.vsvg" />
-                                    <Label class="PuWeaponLabel" text="Kevlar + Helmet" />
+                                <Button id="pu_wm_armor_cycle" class="PuWeaponTile PuArmorTile ArmorNone">
+                                    <Panel class="PuArmorIconBox" hittest="false">
+                                        <Image class="PuWeaponIcon PuArmorIcon PuArmorIcon--none" src="s2r://panorama/images/icons/equipment/armor.vsvg" />
+                                        <Image class="PuWeaponIcon PuArmorIcon PuArmorIcon--kevlar" src="s2r://panorama/images/icons/equipment/armor.vsvg" />
+                                        <Image class="PuWeaponIcon PuArmorIcon PuArmorIcon--helmet" src="s2r://panorama/images/icons/equipment/armor_helmet.vsvg" />
+                                        <Panel class="PuArmorSlash" hittest="false" />
+                                    </Panel>
+                                    <Panel class="PuArmorDots" hittest="false">
+                                        <Panel id="pu_wm_armor_dot_none" class="PuArmorDot" hittest="false" />
+                                        <Panel id="pu_wm_armor_dot_kevlar" class="PuArmorDot" hittest="false" />
+                                        <Panel id="pu_wm_armor_dot_helmet" class="PuArmorDot" hittest="false" />
+                                    </Panel>
+                                    <Label class="PuWeaponLabel PuArmorLabel" text="{s:armor_name}" />
                                 </Button>
                             </Panel>
                             <Panel class="PuWeaponRow">
@@ -1028,7 +1036,7 @@
                     <Panel class="PuLineup__BgRow" />
                 </Panel>
                 <Panel class="PuLineup__Content">
-                    <Panel id="pu_lt_row_0" class="PuLineup__Row Focused">
+                    <Panel id="pu_lt_row_0" class="PuLineup__Row PuLineup__Row--zones Focused">
                         <Label class="PuLineup__LeftLabel" text="SET ZONE" />
                         <Panel class="PuLineup__CarouselViewport">
                             <Panel class="PuLineup__Markers">
@@ -1141,9 +1149,9 @@
                         <Label class="PuLineup__ColLabel" text="YAW" />
                         <Label class="PuLineup__ColLabel" text="PITCH" />
                     </Panel>
-                    <Panel id="pu_lr_row_2" class="PuLineup__Row PuLineup__Row--cols">
+                    <Panel id="pu_lr_row_2" class="PuLineup__Row PuLineup__Row--cols PuLineup__Row--vals">
                         <Label class="PuLineup__ColValue" text="{s:lr_time}" />
-                        <Label class="PuLineup__ColValue" text="{s:lr_zone}" />
+                        <Label id="pu_lr_zone" class="PuLineup__ColValue" text="{s:lr_zone}" />
                         <Label class="PuLineup__ColValue" text="{s:lr_yaw}" />
                         <Label class="PuLineup__ColValue" text="{s:lr_pitch}" />
                     </Panel>
@@ -1171,14 +1179,16 @@
                     </Panel>
                     <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
                     <Panel id="pu_rh_row_1" class="PuLineup__Row PuLineup__Row--cols">
-                        <Label class="PuLineup__ColLabel" text="TIME" />
-                        <Label class="PuLineup__ColLabel" text="GRENADE" />
+                        <Label class="PuLineup__ColLabel PuLineup__Col--airtime" text="AIRTIME" />
+                        <Label class="PuLineup__ColLabel PuLineup__Col--nade" text="GRENADE" />
+                        <Label class="PuLineup__ColLabel PuLineup__Col--thrower" text="THROWER" />
                         <Label class="PuLineup__ColLabel" text="YAW" />
                         <Label class="PuLineup__ColLabel" text="PITCH" />
                     </Panel>
-                    <Panel id="pu_rh_row_2" class="PuLineup__Row PuLineup__Row--cols">
-                        <Label class="PuLineup__ColValue" text="{s:rh_time}" />
-                        <Label class="PuLineup__ColValue" text="{s:rh_nade}" />
+                    <Panel id="pu_rh_row_2" class="PuLineup__Row PuLineup__Row--cols PuLineup__Row--vals">
+                        <Label class="PuLineup__ColValue PuLineup__Col--airtime" text="{s:rh_time}" />
+                        <Label id="pu_rh_nade" class="PuLineup__ColValue PuLineup__Col--nade" text="{s:rh_nade}" />
+                        <Label class="PuLineup__ColValue PuLineup__Col--thrower" text="{s:rh_thrower}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_yaw}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_pitch}" />
                     </Panel>
