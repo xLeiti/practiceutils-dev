@@ -22,7 +22,7 @@ type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: numb
 /** Per-map save data: each field is a packed base64 string (see the save data codecs). */
 type MapSave = { positions?: string, grenades?: string };
 type Spawn = { label: string, id?: number, pos: Vec3, ang: { pitch: number, yaw: number, roll?: number }, color: Color4, idAng?: Ang3, idColor?: Color4, ducking?: boolean };
-type SpawnSquare = { spawn: Spawn, center: Vec3, hintName: string, beamNames: string[] };
+type SpawnSquare = { spawn: Spawn, center: Vec3, hintName: string, beamNames: string[], rot: number };
 type Zone = { points: Vec3[], min: Vec3 | null, max: Vec3 | null };
 type Lineup = { pitch: number, yaw: number, path: Vec3[], duration: number, zoneIndex: number };
 type ScanNode = { pitch: number, yaw: number, vx: number, vy: number, vz: number, spawn: Vec3 };
@@ -350,6 +350,12 @@ const MAX_SPAWN_COMMANDS_PER_TICK = 10;
 const MAX_TELEPORT_COMMANDS_PER_TICK = 15;
 const SQUARE_SIZE = 40;
 const SQUARE_HEIGHT_OFFSET = 12;
+/** Corner i of a spawn square, in units of half the square size (relative to its center, before rotation). */
+const SQUARE_CORNER_SIGNS: [number, number][] = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
+/** Beam i is a fixed segment from its helper point to the anchor (0 0 0): the vector from corner i to corner i+1 is
+ *  (anchor - helper), so helper i sits at minus that side vector. The beam is created at 0 0 0 and then teleported
+ *  onto corner i. Rotating a square means rotating these offsets (see getSpawnSquareHelpers). */
+const SQUARE_BEAM_OFFSETS: [number, number][] = [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]];
 const SPOTTED_FOV_DEG = 110;
 const SPOTTED_HALF_FOV_COS = Math.cos((SPOTTED_FOV_DEG / 2) * DEG2RAD);
 const SPOTTED_HALF_FOV_COS_SQ = SPOTTED_HALF_FOV_COS * SPOTTED_HALF_FOV_COS;
@@ -671,6 +677,35 @@ class MathUtil {
     }
 
     static vecDot(a: Vec3, b: Vec3): number { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+    /**
+     * Rotation around the vertical axis (radians, counter-clockwise seen from above, normalised to [-45, 45) degrees)
+     * of something lying flat on the ground when placed with these entity angles, e.g. the spawn number text.
+     * The local axis that points most vertically is the flat thing's normal. The other two lie in the ground plane, and
+     * because a square looks the same every 90 degrees, the direction of either one gives the rotation. Angles that
+     * don't lay anything flat (e.g. 0 0 0 with the normal already vertical) simply give their yaw.
+     */
+    static flatRotationFromAngles(ang: { pitch: number, yaw: number, roll?: number }): number {
+        const p = ang.pitch * DEG2RAD, y = ang.yaw * DEG2RAD, r = (ang.roll ?? 0) * DEG2RAD;
+        const sp = Math.sin(p), cp = Math.cos(p), sy = Math.sin(y), cy = Math.cos(y), sr = Math.sin(r), cr = Math.cos(r);
+        // forward / right / up of the angles (same convention as the engine's AngleVectors)
+        const axes: Vec3[] = [
+            { x: cp * cy,                 y: cp * sy,                 z: -sp },
+            { x: -sr * sp * cy + cr * sy, y: -sr * sp * sy - cr * cy, z: -sr * cp },
+            { x: cr * sp * cy + sr * sy,  y: cr * sp * sy - sr * cy,  z: cr * cp },
+        ];
+        let normal = 0;
+        for (let i = 1; i < 3; i++) if (Math.abs(axes[i].z) > Math.abs(axes[normal].z) + 1e-9) normal = i;
+        let best = -1, bestLen = 1e-4;
+        for (let i = 0; i < 3; i++) {
+            if (i === normal) continue;
+            const len = Math.hypot(axes[i].x, axes[i].y);
+            if (len > bestLen + 1e-9) { best = i; bestLen = len; }
+        }
+        const theta = best < 0 ? y : Math.atan2(axes[best].y, axes[best].x);
+        const quarter = Math.PI / 2;
+        return ((theta + quarter / 2) % quarter + quarter) % quarter - quarter / 2;
+    }
 
     // LINEUP: PHYSICS HELPERS
     static getAdjustedForward(pitch: number, yaw: number): Vec3 {
@@ -4575,6 +4610,9 @@ class PositionMarkers {
 
     private spawnSquareData: (SpawnSquare | null)[] = [];
 
+    /** Beam helper points of rotated squares, keyed by rotation (see getSpawnSquareHelpers). */
+    private spawnSquareHelperSets = new Map<string, string[]>();
+
     private spawnSquareTeleportQueue: { name: string, position: Vec3 }[] = [];
 
     private spawnSquareNeedsPostCreate = false;
@@ -4595,15 +4633,47 @@ class PositionMarkers {
         }
     }
 
-    private createSpawnSquareEntities(spawn: Spawn, idx: number): { hintName: string, beamNames: string[], center: Vec3 } {
+    /** Rounded for console commands (avoids exponent notation like 6.1e-15 and "-0"). */
+    private static fmtCoord(n: number): string { return String(Math.round(n * 1000) / 1000); }
+
+    /**
+     * Names of the 4 beam helper points for a square rotated by `rot` radians (see SQUARE_BEAM_OFFSETS).
+     * Unrotated squares use the global helpers created at startup; rotated ones get their own set, shared by all
+     * squares with the same rotation (the set is created once, before the first beam that needs it).
+     */
+    private getSpawnSquareHelpers(rot: number): string[] {
+        if (Math.abs(rot) < 1e-4) return SQUARE_BEAM_OFFSETS.map((_, i) => `${BEAM_HELPER_NAME}_${i}`);
+        const key = String(Math.round(rot / DEG2RAD * 100)).replace("-", "m");     // rotation in 1/100 degree
+        const known = this.spawnSquareHelperSets.get(key);
+        if (known) return known;
+        const cos = Math.cos(rot), sin = Math.sin(rot);
+        const names = SQUARE_BEAM_OFFSETS.map(([x, y], i) => {
+            const name = `${BEAM_HELPER_NAME}_sq${key}_${i}`;
+            const rx = x * cos - y * sin, ry = x * sin + y * cos;
+            this.spawnSquareCommandQueue.push(
+                `ent_create info_target {targetname "${name}" origin "${PositionMarkers.fmtCoord(rx)} ${PositionMarkers.fmtCoord(ry)} 0" };`
+            );
+            return name;
+        });
+        this.spawnSquareHelperSets.set(key, names);
+        return names;
+    }
+
+    private createSpawnSquareEntities(spawn: Spawn, idx: number): { hintName: string, beamNames: string[], center: Vec3, rot: number } {
         const center = { x: spawn.pos.x, y: spawn.pos.y, z: spawn.pos.z + SQUARE_HEIGHT_OFFSET };
         const half = SQUARE_SIZE / 2;
-        const corners = [
-            { x: center.x - half, y: center.y - half, z: center.z },
-            { x: center.x - half, y: center.y + half, z: center.z },
-            { x: center.x + half, y: center.y + half, z: center.z },
-            { x: center.x + half, y: center.y - half, z: center.z },
-        ];
+        // The square is turned like its number text (idAng); spawns without a number angle stay axis-aligned.
+        const rot = spawn.idAng ? MathUtil.flatRotationFromAngles(spawn.idAng) : 0;
+        const cos = Math.cos(rot), sin = Math.sin(rot);
+        const corners = SQUARE_CORNER_SIGNS.map(([sx, sy]) => {
+            const ox = sx * half, oy = sy * half;
+            return {
+                x: center.x + ox * cos - oy * sin,
+                y: center.y + ox * sin + oy * cos,
+                z: center.z,
+            };
+        });
+        const helpers = this.getSpawnSquareHelpers(rot);
         const color = spawn.color || { r: 255, g: 0, b: 0, a: 255 };
         const label = (spawn.id != null) ? `${spawn.label} ${spawn.id}` : `${spawn.label}`;
         const id = spawn.id;
@@ -4615,7 +4685,7 @@ class PositionMarkers {
         for (let i = 0; i < 4; i++) {
             const beamName = `#spawn_square_beam_${idx}_${i}`;
             beamNames.push(beamName);
-            const helper = BEAM_HELPER_NAME + "_" + i;
+            const helper = helpers[i];
             this.spawnSquareCommandQueue.push(
                 `ent_create env_beam { ` +
                 `targetname "${beamName}" origin "0 0 0" parentname ${BEAM_ANCHOR_NAME} ` +
@@ -4642,11 +4712,12 @@ class PositionMarkers {
             this.spawnSquareTeleportQueue.push({ name: worldtextName, position: center });
         }
 
-        return { hintName, beamNames, center };
+        return { hintName, beamNames, center, rot };
     }
 
     resetSpawnSquareState() {
         this.spawnSquareData = [];
+        this.spawnSquareHelperSets.clear();
         this.spawnSquareCommandQueue = [];
         this.spawnSquareTeleportQueue = [];
         this.spawnSquareNeedsPostCreate = false;
@@ -4657,11 +4728,12 @@ class PositionMarkers {
 
     private buildSpawnSquare(spawn: Spawn, idx: number): SpawnSquare {
         const data = this.createSpawnSquareEntities(spawn, idx);
-        return { spawn, center: data.center, hintName: data.hintName, beamNames: data.beamNames };
+        return { spawn, center: data.center, hintName: data.hintName, beamNames: data.beamNames, rot: data.rot };
     }
 
     renderSpawnSquares() {
         EntityUtil.killByName(`#spawn_square_*`);
+        EntityUtil.killByName(`${BEAM_HELPER_NAME}_sq*`);     // helper points of rotated squares (the global ones stay)
         this.resetSpawnSquareState();
         const spawns = positions.getSpawns();
         if (spawns.length === 0) return;
@@ -4728,8 +4800,11 @@ class PositionMarkers {
             if (t < 0 || t > distance) continue;
             const hitX = eyePos.x + forward.x * t;
             const hitY = eyePos.y + forward.y * t;
-            if (Math.abs(hitX - center.x) > half) continue;
-            if (Math.abs(hitY - center.y) > half) continue;
+            // into the square's own frame (undo its rotation), then a plain axis-aligned check
+            const dx = hitX - center.x, dy = hitY - center.y;
+            const cos = Math.cos(sq.rot), sin = Math.sin(sq.rot);
+            if (Math.abs(dx * cos + dy * sin) > half) continue;
+            if (Math.abs(-dx * sin + dy * cos) > half) continue;
             return sq;
         }
         return null;
@@ -6776,7 +6851,7 @@ class GameEvents {
             `ent_create env_beam { targetname "${BEAM_ANCHOR_NAME}" origin "0 0 0" rendercolor "255 0 0" renderamt 0 ` +
             `BoltWidth 1 life 0 texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
         );
-        [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]].forEach(([x, y], i) => {
+        SQUARE_BEAM_OFFSETS.forEach(([x, y], i) => {
             Console.ServerCommand(`ent_create info_target {targetname "${BEAM_HELPER_NAME}_${i}" origin "${x} ${y} 0" };`);
         });
 

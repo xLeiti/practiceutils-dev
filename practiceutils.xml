@@ -944,17 +944,17 @@
                         </Panel>
                         <Panel id="pu_tp_r0_track" class="PuTeleport__Track">
                             <Label id="pu_tp_r0_lbl_0" class="PuTeleport__CarouselLabel" text="{s:tp_r0_0}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_1" class="PuTeleport__CarouselLabel" text="{s:tp_r0_1}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_2" class="PuTeleport__CarouselLabel" text="{s:tp_r0_2}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_3" class="PuTeleport__CarouselLabel Center" text="{s:tp_r0_3}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_4" class="PuTeleport__CarouselLabel" text="{s:tp_r0_4}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_5" class="PuTeleport__CarouselLabel" text="{s:tp_r0_5}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r0_lbl_6" class="PuTeleport__CarouselLabel" text="{s:tp_r0_6}" />
                         </Panel>
                     </Panel>
@@ -994,17 +994,17 @@
                         </Panel>
                         <Panel id="pu_tp_r2_track" class="PuTeleport__Track">
                             <Label id="pu_tp_r2_lbl_0" class="PuTeleport__CarouselLabel" text="{s:tp_r2_0}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_1" class="PuTeleport__CarouselLabel" text="{s:tp_r2_1}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_2" class="PuTeleport__CarouselLabel" text="{s:tp_r2_2}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_3" class="PuTeleport__CarouselLabel Center" text="{s:tp_r2_3}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_4" class="PuTeleport__CarouselLabel" text="{s:tp_r2_4}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_5" class="PuTeleport__CarouselLabel" text="{s:tp_r2_5}" />
-                            <Panel class="PuTeleport__CarouselSpacer" />
+                            <Panel class="PuTeleport__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                             <Label id="pu_tp_r2_lbl_6" class="PuTeleport__CarouselLabel" text="{s:tp_r2_6}" />
                         </Panel>
                     </Panel>
@@ -1056,17 +1056,17 @@
                             </Panel>
                             <Panel id="pu_lt_zone_carousel" class="PuLineup__Carousel">
                                 <Label id="pu_lt_zone_lbl_0" class="PuLineup__CarouselItem" text="{s:lt_zone_0}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_1" class="PuLineup__CarouselItem" text="{s:lt_zone_1}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_2" class="PuLineup__CarouselItem" text="{s:lt_zone_2}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_3" class="PuLineup__CarouselItem Center" text="{s:lt_zone_3}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_4" class="PuLineup__CarouselItem" text="{s:lt_zone_4}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_5" class="PuLineup__CarouselItem" text="{s:lt_zone_5}" />
-                                <Panel class="PuLineup__CarouselSpacer" />
+                                <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
                                 <Label id="pu_lt_zone_lbl_6" class="PuLineup__CarouselItem" text="{s:lt_zone_6}" />
                             </Panel>
                         </Panel>
