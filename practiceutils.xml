@@ -112,12 +112,6 @@
                             <Button id="pu_inc_lineup_zone_padding" class="PuStepBtn"><Label text="+" /></Button>
                         </Panel>
                     </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Autosave Lineups (save on grenade throw)" />
-                        <Button id="pu_toggle_autosave_lineups" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:autosave_lineups_value}" />
-                        </Button>
-                    </Panel>
                 </Panel>
 
                 <Panel id="pu_page_lineups" class="PuPage">
@@ -744,6 +738,11 @@
                                     <Label class="PuToolButtonLabel" text="Regen · {s:autoregen_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_toggle_mending_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Mending · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Mending · {s:mending_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_zoom" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Zoom · OFF" />
                                     <Label class="PuToolButtonLabel" text="Zoom · {s:zoom_value_tb}" />
@@ -790,7 +789,7 @@
                                     <Label class="PuToolButtonLabel" text="{s:exec_record_text}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_btn_exec_replay" class="PuToolbar__Button">
+                                <Button id="pu_btn_exec_replay" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Replay" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
@@ -799,11 +798,11 @@
                                     <Label class="PuToolButtonLabel" text="{s:exec_loop_text}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_btn_exec_clear_last" class="PuToolbar__Button">
+                                <Button id="pu_btn_exec_clear_last" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Clear Last" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_btn_exec_clear_all" class="PuToolbar__Button">
+                                <Button id="pu_btn_exec_clear_all" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Clear All" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
@@ -815,6 +814,14 @@
                                 <Button id="pu_toggle_exec_countdown_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Countdown · OFF" />
                                     <Label class="PuToolButtonLabel" text="Countdown · {s:exec_countdown_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_import" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="IMPORT" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_exec_export" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="EXPORT" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
                             </Panel>
@@ -1205,6 +1212,167 @@
             <Label class="PuRecTimer" text="{s:scan_progress}" />
             <Panel class="PuScanTimeRow">
                 <Label class="PuScanTime" text="{s:scan_time}" />
+            </Panel>
+        </Panel>
+
+        <!-- ============================ REPLAY: EXPORT MENU, PHASE 1 (progress bar, console is being filled) ============================ -->
+        <Panel id="pu_replay_export_bar" class="PuLineup PuLineup--transfer PuLineup--exportbar PuTransfer__Wide">
+            <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="EXPORTING REPLAY" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuTransfer__BgBarSlim" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
+                        <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
+                            <Panel id="pu_rx_fill" class="PuTransfer__BarFill P0" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ REPLAY: EXPORT MENU, PHASE 2 (instructions, console is open) ============================ -->
+        <Panel id="pu_replay_export" class="PuLineup PuLineup--transfer PuLineup--export PuTransfer__Wide">
+            <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="EXPORT REPLAY" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuTransfer__BgCols" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel class="PuLineup__Row PuTransfer__ColsRow Focused">
+
+                        <Panel class="PuTransfer__Col PuTransfer__Col--side">
+                            <Panel class="PuTransfer__ColBody PuTransfer__ColBody--right">
+                                <Panel class="PuTransfer__Cap">
+                                    <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="1" /></Panel>
+                                    <Label class="PuTransfer__CapText" text="Right-click the console, then:" />
+                                </Panel>
+                                <Panel class="PuTransfer__Vis">
+                                    <Panel class="PuTransfer__Menu">
+                                        <Label class="PuTransfer__MenuItem" text="Copy All Text" />
+                                        <Label class="PuTransfer__MenuItem" text="Select All" />
+                                        <Label class="PuTransfer__MenuItem PuTransfer__MenuItem--on" text="Save to Log" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+
+                        <Panel class="PuTransfer__ColSep" />
+
+                        <Panel class="PuTransfer__Col PuTransfer__Col--mid">
+                            <Panel class="PuTransfer__ColBody">
+                                <Panel class="PuTransfer__Cap">
+                                    <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="2" /></Panel>
+                                    <Label class="PuTransfer__CapText" text="Move up 2 folders and navigate to:" />
+                                </Panel>
+                                <Panel class="PuTransfer__Vis">
+                                    <Panel class="PuTransfer__Path">
+                                        <Label class="PuTransfer__Chip" text="csgo" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="cfg" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="practiceutils" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="replays" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+
+                        <Panel class="PuTransfer__ColSep" />
+
+                        <Panel class="PuTransfer__Col PuTransfer__Col--side">
+                            <Panel class="PuTransfer__ColBody PuTransfer__ColBody--left">
+                                <Panel class="PuTransfer__Cap">
+                                    <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="3" /></Panel>
+                                    <Label class="PuTransfer__CapText" text="Choose a name and save:" />
+                                </Panel>
+                                <Panel class="PuTransfer__Vis">
+                                    <Panel class="PuTransfer__FieldGroup">
+                                        <Panel class="PuTransfer__Field">
+                                            <Panel class="PuTransfer__FieldIn">
+                                                <Label class="PuTransfer__FieldText" text="&lt;myreplay&gt;" />
+                                            </Panel>
+                                            <Panel class="PuTransfer__Save">
+                                                <Label class="PuTransfer__SaveText" text="SAVE" />
+                                            </Panel>
+                                        </Panel>
+                                        <Label class="PuTransfer__ColNote" text="Then close the console and press RELOAD." />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ REPLAY: IMPORT MENU, PHASE 1 (instructions, waiting for the file name) ============================ -->
+        <Panel id="pu_replay_import" class="PuLineup PuLineup--transfer PuLineup--import PuTransfer__Wide">
+            <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="IMPORT REPLAY" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuTransfer__BgImp" />
+                    <Panel class="PuLineup__Divider" />
+                    <Panel class="PuLineup__BgRow PuTransfer__BgStatus" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel class="PuLineup__Row PuTransfer__ImpRow Focused">
+                        <Panel class="PuTransfer__Cols">
+
+                            <Panel class="PuTransfer__Col PuTransfer__Col--half PuTransfer__Col--left">
+                                <Panel class="PuTransfer__Line">
+                                    <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="1" /></Panel>
+                                    <Label class="PuTransfer__CapText PuTransfer__CapText--line" text="Put the file in" />
+                                    <Panel class="PuTransfer__Path">
+                                        <Label class="PuTransfer__Chip" text="csgo" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="cfg" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="practiceutils" />
+                                        <Label class="PuTransfer__PathArrow" text="&gt;" />
+                                        <Label class="PuTransfer__Chip" text="replays" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+
+                            <Panel class="PuTransfer__ColSep PuTransfer__ColSep--short" />
+
+                            <Panel class="PuTransfer__Col PuTransfer__Col--half PuTransfer__Col--right">
+                                <Panel class="PuTransfer__Line">
+                                    <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="2" /></Panel>
+                                    <Label class="PuTransfer__CapText PuTransfer__CapText--line" text="Write the file name into the chat" />
+                                    <Label class="PuTransfer__Chip PuTransfer__Chip--name" text="&lt;myreplay&gt;" />
+                                    <Label class="PuTransfer__ChatNote" text="(.log is optional)" />
+                                </Panel>
+                            </Panel>
+
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
+                    <Panel class="PuLineup__Row PuTransfer__StatusRow Focused">
+                        <Label class="PuTransfer__Status" text="{s:ri_status}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ REPLAY: IMPORT MENU, PHASE 2 (progress bar, import is running) ============================ -->
+        <Panel id="pu_replay_import_bar" class="PuLineup PuLineup--transfer PuLineup--importbar PuTransfer__Wide">
+            <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="IMPORTING REPLAY" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow PuTransfer__BgBarSlim" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
+                        <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
+                            <Panel id="pu_ri_fill" class="PuTransfer__BarFill P0" />
+                        </Panel>
+                    </Panel>
+                </Panel>
             </Panel>
         </Panel>
 

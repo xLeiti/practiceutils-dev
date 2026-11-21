@@ -225,6 +225,7 @@
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+    margin-bottom: 2px;
 }
 
 .PuMessageIcon
@@ -232,6 +233,7 @@
     width: 14px;
     height: 14px;
     margin-right: 3px;
+    margin-bottom: 2px;     /* lifts the icon 1px: the text above is shifted up by its padding-bottom, the icon sat ~1px too low */
 }
 .PuMessageIcon.Spotted  { background-image: url("s2r://panorama/images/icons/ui/watch.vsvg"); }
 .PuMessageIcon.Damage   { background-image: url("s2r://panorama/images/icons/ui/health.vsvg"); }
@@ -285,7 +287,7 @@
 .PuMessageInlineIcon
 {
     height: 14px;
-    margin: 0px 2px;
+    margin: 0px 2px 0px 3px;     /* left margin = the gap after "damage:" (no trailing space in the text), right = gap to the hitgroup */
     brightness: 0.85;
     visibility: collapse;
 }
@@ -342,6 +344,12 @@
 .PuMessageInlineIcon.IconFall             { background-image: url("s2r://panorama/images/icons/equipment/stomp_damage.vsvg"); }
 .PuMessageInlineIcon.IconExplosion        { background-image: url("s2r://panorama/images/hud/teamcounter/killtype_blast.vsvg"); }
 .PuMessageInlineIcon.IconTaser            { background-image: url("s2r://panorama/images/hud/teamcounter/killtype_shock.vsvg"); }
+
+/* Fire / explosion / shock use the square 14px box (not the 18px "Short" one) and their artwork has transparent
+   padding of its own: trim the margins so the gap to the text matches the weapon icons. */
+.PuMessageInlineIcon.IconInferno,
+.PuMessageInlineIcon.IconExplosion { margin: 0px 1px 0px 2px; }
+.PuMessageInlineIcon.IconTaser     { margin: 0px 0px 0px 1px; }
 
 
 /* ==========================================================================
@@ -1785,3 +1793,404 @@
 .PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneMagenta   { color: pu-zone-magenta; }
 .PuLineup .PuLineup__CarouselItem.ZoneRed,
 .PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneRed       { color: pu-zone-red; }
+
+
+/* ==========================================================================
+   7f. REPLAY EXPORT / IMPORT MENUS (they take the toolbar's place)
+   ========================================================================== */
+.PuLineup--transfer { width: 620px; }
+
+/* ---- export / import menus -------------------------------------------------------------------------------------
+   the title (PuLineup__TopInfo) sits above the menu like in the lineup menus.
+   progress phase: one slim bar row.  instruction phase: export = 3 columns, import = 2 columns + status row. */
+.PuLineup--exportbar,
+.PuLineup--importbar { width: 1050px; }
+.PuLineup--export    { width: 1200px; }
+.PuLineup--import    { width: 1060px; }
+
+/* background rows (Body) and content rows (Content) must have the same heights */
+.PuTransfer__Wide .PuTransfer__BgBarSlim,
+.PuTransfer__Wide .PuLineup__Row.PuTransfer__BarRowSlim { height: 30px; flow-children: none; }
+.PuTransfer__Wide .PuTransfer__BgCols,
+.PuTransfer__Wide .PuLineup__Row.PuTransfer__ColsRow    { height: 92px; }
+.PuTransfer__Wide .PuTransfer__BgImp,
+.PuTransfer__Wide .PuLineup__Row.PuTransfer__ImpRow     { height: 40px; flow-children: none; }
+.PuTransfer__Wide .PuTransfer__BgStatus,
+.PuTransfer__Wide .PuLineup__Row.PuTransfer__StatusRow  { height: 22px; flow-children: none; }
+
+/* step number: gold ring with the number inside */
+.PuTransfer__Badge
+{
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    vertical-align: middle;
+    border-radius: 10px;
+    border: 2px solid #f5c841;
+    background-color: transparent;
+}
+.PuTransfer__BadgeNum
+{
+    width: 100%;
+    text-align: center;
+    horizontal-align: center;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 14px;
+    font-weight: bold;
+    color: pu-gold;
+}
+.PuTransfer__CapText
+{
+    height: 20px;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 17px;
+    letter-spacing: 1px;
+    color: #ffffffeb;
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+}
+
+/* folder path chips */
+.PuTransfer__Path
+{
+    width: fit-children;
+    height: 21px;
+    horizontal-align: center;
+    vertical-align: middle;
+    flow-children: right;
+}
+.PuTransfer__Chip
+{
+    height: 21px;
+    padding-left: 7px;
+    padding-right: 7px;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: pu-gold;
+    background-color: #f5c8411f;
+    border: 1px solid #f5c84173;
+}
+.PuTransfer__PathArrow
+{
+    margin-left: 5px;
+    margin-right: 5px;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 15px;
+    color: pu-text;
+}
+
+/* vertical separators between the columns (full height, 6px inset) */
+.PuTransfer__ColSep
+{
+    width: 1px;
+    height: 80px;
+    vertical-align: middle;
+    background-color: #ffffff26;
+}
+
+/* export: three equal columns; caption row on top (same height everywhere), illustration centered below */
+.PuLineup__Row.PuTransfer__ColsRow
+{
+    width: fit-children;
+    horizontal-align: center;
+    flow-children: right;
+}
+.PuTransfer__Col
+{
+    height: 100%;
+    padding-top: 6px;
+    flow-children: down;
+}
+.PuTransfer__Col--side { width: 238px; }
+.PuTransfer__Col--mid  { width: 290px; }
+.PuTransfer__ColBody
+{
+    width: fit-children;
+    height: fit-children;
+    horizontal-align: center;
+    flow-children: down;
+}
+.PuTransfer__ColBody--right { horizontal-align: right; margin-right: 14px; }
+.PuTransfer__ColBody--left  { horizontal-align: left;  margin-left: 14px; }
+.PuTransfer__Cap
+{
+    width: fit-children;
+    height: 24px;
+    horizontal-align: center;
+    flow-children: right;
+}
+.PuTransfer__Vis
+{
+    width: fit-children;
+    height: 52px;
+    margin-top: 4px;
+    horizontal-align: center;
+}
+
+/* 1: the console's right-click menu, "Save to Log" highlighted */
+.PuTransfer__Menu
+{
+    width: 224px;
+    horizontal-align: center;
+    vertical-align: middle;
+    flow-children: down;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    background-color: #14161b;
+    border: 1px solid #ffffff2e;
+}
+.PuTransfer__MenuItem
+{
+    width: 100%;
+    height: 15px;
+    padding-left: 10px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+.PuTransfer__MenuItem--on
+{
+    background-color: #f5c84133;
+    color: pu-gold;
+}
+
+/* 3: file name field + SAVE button, with the closing hint below */
+.PuTransfer__FieldGroup
+{
+    width: fit-children;
+    height: fit-children;
+    horizontal-align: center;
+    vertical-align: middle;
+    flow-children: down;
+}
+.PuTransfer__Field
+{
+    width: 224px;
+    height: 30px;
+    horizontal-align: center;
+    flow-children: right;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 4px;
+    background-color: #14161b;
+    border: 1px solid #ffffff2e;
+}
+.PuTransfer__FieldIn
+{
+    width: 140px;
+    height: 22px;
+    margin-right: 8px;
+    border: 1px solid #f5c84199;
+}
+.PuTransfer__FieldText
+{
+    vertical-align: middle;
+    margin-left: 8px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: pu-white;
+}
+.PuTransfer__Save
+{
+    width: 56px;
+    height: 22px;
+    border: 2px solid #f5c841;
+}
+.PuTransfer__SaveText
+{
+    horizontal-align: center;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: pu-gold;
+}
+.PuTransfer__ColNote
+{
+    horizontal-align: center;
+    margin-top: 4px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+
+/* import: row 1 = two equal columns with a spacer, one line each; row 2 = status */
+.PuTransfer__Cols
+{
+    width: fit-children;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: right;
+}
+.PuTransfer__Col--half { width: 430px; padding-top: 0px; }
+.PuTransfer__Col--left  .PuTransfer__Line { horizontal-align: right; margin-right: 16px; }
+.PuTransfer__Col--right .PuTransfer__Line { horizontal-align: left;  margin-left: 16px; }
+
+/* all four menus: the title sits the same distance above the menu (reference: the import menu) */
+.PuTransfer__TopInfo--low { margin-bottom: 1px; }
+.PuTransfer__ColSep--short { height: 24px; }
+.PuTransfer__Line
+{
+    width: fit-children;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: right;
+}
+.PuTransfer__CapText--line { margin-right: 10px; }
+.PuTransfer__Chip--name
+{
+    color: pu-text;
+    border: 1px solid #ffffff59;
+    background-color: #ffffff14;
+}
+.PuTransfer__ChatNote
+{
+    margin-left: 8px;
+    vertical-align: middle;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+.PuTransfer__Status
+{
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+    horizontal-align: center;
+    vertical-align: middle;
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: pu-text-muted;
+}
+
+/* progress bar: the script moves the fill in 1% steps by switching the P0..P100 class; the transition blends the steps */
+.PuTransfer__BarTrack
+{
+    width: 480px;
+    height: 8px;
+    horizontal-align: center;
+    margin-top: 6px;
+    background-color: #ffffff1a;
+}
+.PuTransfer__BarTrack--wide
+{
+    width: 740px;
+    margin-top: 11px;
+}
+.PuTransfer__BarFill
+{
+    height: 100%;
+    background-color: pu-gold;
+    transition-property: width;
+    transition-duration: pu-t-quick;
+    transition-timing-function: linear;
+}
+.PuTransfer__BarFill.P0 { width: 0%; }
+.PuTransfer__BarFill.P1 { width: 1%; }
+.PuTransfer__BarFill.P2 { width: 2%; }
+.PuTransfer__BarFill.P3 { width: 3%; }
+.PuTransfer__BarFill.P4 { width: 4%; }
+.PuTransfer__BarFill.P5 { width: 5%; }
+.PuTransfer__BarFill.P6 { width: 6%; }
+.PuTransfer__BarFill.P7 { width: 7%; }
+.PuTransfer__BarFill.P8 { width: 8%; }
+.PuTransfer__BarFill.P9 { width: 9%; }
+.PuTransfer__BarFill.P10 { width: 10%; }
+.PuTransfer__BarFill.P11 { width: 11%; }
+.PuTransfer__BarFill.P12 { width: 12%; }
+.PuTransfer__BarFill.P13 { width: 13%; }
+.PuTransfer__BarFill.P14 { width: 14%; }
+.PuTransfer__BarFill.P15 { width: 15%; }
+.PuTransfer__BarFill.P16 { width: 16%; }
+.PuTransfer__BarFill.P17 { width: 17%; }
+.PuTransfer__BarFill.P18 { width: 18%; }
+.PuTransfer__BarFill.P19 { width: 19%; }
+.PuTransfer__BarFill.P20 { width: 20%; }
+.PuTransfer__BarFill.P21 { width: 21%; }
+.PuTransfer__BarFill.P22 { width: 22%; }
+.PuTransfer__BarFill.P23 { width: 23%; }
+.PuTransfer__BarFill.P24 { width: 24%; }
+.PuTransfer__BarFill.P25 { width: 25%; }
+.PuTransfer__BarFill.P26 { width: 26%; }
+.PuTransfer__BarFill.P27 { width: 27%; }
+.PuTransfer__BarFill.P28 { width: 28%; }
+.PuTransfer__BarFill.P29 { width: 29%; }
+.PuTransfer__BarFill.P30 { width: 30%; }
+.PuTransfer__BarFill.P31 { width: 31%; }
+.PuTransfer__BarFill.P32 { width: 32%; }
+.PuTransfer__BarFill.P33 { width: 33%; }
+.PuTransfer__BarFill.P34 { width: 34%; }
+.PuTransfer__BarFill.P35 { width: 35%; }
+.PuTransfer__BarFill.P36 { width: 36%; }
+.PuTransfer__BarFill.P37 { width: 37%; }
+.PuTransfer__BarFill.P38 { width: 38%; }
+.PuTransfer__BarFill.P39 { width: 39%; }
+.PuTransfer__BarFill.P40 { width: 40%; }
+.PuTransfer__BarFill.P41 { width: 41%; }
+.PuTransfer__BarFill.P42 { width: 42%; }
+.PuTransfer__BarFill.P43 { width: 43%; }
+.PuTransfer__BarFill.P44 { width: 44%; }
+.PuTransfer__BarFill.P45 { width: 45%; }
+.PuTransfer__BarFill.P46 { width: 46%; }
+.PuTransfer__BarFill.P47 { width: 47%; }
+.PuTransfer__BarFill.P48 { width: 48%; }
+.PuTransfer__BarFill.P49 { width: 49%; }
+.PuTransfer__BarFill.P50 { width: 50%; }
+.PuTransfer__BarFill.P51 { width: 51%; }
+.PuTransfer__BarFill.P52 { width: 52%; }
+.PuTransfer__BarFill.P53 { width: 53%; }
+.PuTransfer__BarFill.P54 { width: 54%; }
+.PuTransfer__BarFill.P55 { width: 55%; }
+.PuTransfer__BarFill.P56 { width: 56%; }
+.PuTransfer__BarFill.P57 { width: 57%; }
+.PuTransfer__BarFill.P58 { width: 58%; }
+.PuTransfer__BarFill.P59 { width: 59%; }
+.PuTransfer__BarFill.P60 { width: 60%; }
+.PuTransfer__BarFill.P61 { width: 61%; }
+.PuTransfer__BarFill.P62 { width: 62%; }
+.PuTransfer__BarFill.P63 { width: 63%; }
+.PuTransfer__BarFill.P64 { width: 64%; }
+.PuTransfer__BarFill.P65 { width: 65%; }
+.PuTransfer__BarFill.P66 { width: 66%; }
+.PuTransfer__BarFill.P67 { width: 67%; }
+.PuTransfer__BarFill.P68 { width: 68%; }
+.PuTransfer__BarFill.P69 { width: 69%; }
+.PuTransfer__BarFill.P70 { width: 70%; }
+.PuTransfer__BarFill.P71 { width: 71%; }
+.PuTransfer__BarFill.P72 { width: 72%; }
+.PuTransfer__BarFill.P73 { width: 73%; }
+.PuTransfer__BarFill.P74 { width: 74%; }
+.PuTransfer__BarFill.P75 { width: 75%; }
+.PuTransfer__BarFill.P76 { width: 76%; }
+.PuTransfer__BarFill.P77 { width: 77%; }
+.PuTransfer__BarFill.P78 { width: 78%; }
+.PuTransfer__BarFill.P79 { width: 79%; }
+.PuTransfer__BarFill.P80 { width: 80%; }
+.PuTransfer__BarFill.P81 { width: 81%; }
+.PuTransfer__BarFill.P82 { width: 82%; }
+.PuTransfer__BarFill.P83 { width: 83%; }
+.PuTransfer__BarFill.P84 { width: 84%; }
+.PuTransfer__BarFill.P85 { width: 85%; }
+.PuTransfer__BarFill.P86 { width: 86%; }
+.PuTransfer__BarFill.P87 { width: 87%; }
+.PuTransfer__BarFill.P88 { width: 88%; }
+.PuTransfer__BarFill.P89 { width: 89%; }
+.PuTransfer__BarFill.P90 { width: 90%; }
+.PuTransfer__BarFill.P91 { width: 91%; }
+.PuTransfer__BarFill.P92 { width: 92%; }
+.PuTransfer__BarFill.P93 { width: 93%; }
+.PuTransfer__BarFill.P94 { width: 94%; }
+.PuTransfer__BarFill.P95 { width: 95%; }
+.PuTransfer__BarFill.P96 { width: 96%; }
+.PuTransfer__BarFill.P97 { width: 97%; }
+.PuTransfer__BarFill.P98 { width: 98%; }
+.PuTransfer__BarFill.P99 { width: 99%; }
+.PuTransfer__BarFill.P100 { width: 100%; }

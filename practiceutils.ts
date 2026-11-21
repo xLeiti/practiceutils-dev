@@ -139,6 +139,7 @@ const SETTINGS = {
     xray:                   boolSetting(true, "See all players through walls via glow outline."),
     godmode:                boolSetting(true, "Godmode — players/bots are healed to 100 after taking damage."),
     autoregen:              boolSetting(false, "Auto-regeneration via sv_regeneration_force_on."),
+    mending:                boolSetting(true, "Mending — armor is restored to 100 as soon as it drops (players and bots)."),
     pip_preview:            boolSetting(true, "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)."),
     grenade_trails:         boolSetting(true, "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)."),
     print_damage:           boolSetting(true, "Print damage taken by players to team radio chat."),
@@ -150,7 +151,6 @@ const SETTINGS = {
     spawnsquares:           boolSetting(false, "Show teleportation squares at spawn points."),
     spawnsquares_keepangle: boolSetting(false, "When teleporting via spawn square, keep player's current view angle."),
     play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.)."),
-    autosave_lineups:       boolSetting(false, "Automatically save position/angles when throwing a grenade."),
     floating_damage_text:   boolSetting(true, "Show floating damage numbers in the world when dealing damage."),
     noblind:                boolSetting(true, "Prevent flashbangs from blinding players."),
     bot_mimic:              boolSetting(false, "Enable bot_mimic — bots mirror your movement/aim."),
@@ -188,8 +188,7 @@ const MEDIUM_WEAPONS = new Set([
 ]);
 const SHORT_WEAPONS = new Set([
     "IconGlock", "IconUspSilencer", "IconUspSilencerOff", "IconHkp2000", "IconP250", "IconDeagle",
-    "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconInferno",
-    "IconTaser", "IconExplosion", "IconFall",
+    "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconFall",
 ]);
 const KILL_ALL_GRENADES_CMD = "ent_fire smokegrenade_projectile kill;" +
     "ent_fire molotov_projectile kill;" +
@@ -348,6 +347,39 @@ const GRENADE_MAX_LIFETIME_G = 15.0;
 const MAX_SCAN_TICKS = 800;
 const MAX_SPAWN_COMMANDS_PER_TICK = 10;
 const MAX_TELEPORT_COMMANDS_PER_TICK = 15;
+const MAX_EXPORT_COMMANDS_PER_TICK = 10;          // replay export: console lines written per tick
+const MAX_CONSOLE_COMMAND_LENGTH = 510;           // cs2 console commands may not be longer than this
+// `echoln practiceutils --recimport p10 ` is 37 chars; 440 data chars (+ up to 7 merged from a tiny last chunk) stay far below the limit
+const REPLAY_EXPORT_CHUNK_CHARS = 440;
+const REPLAY_EXPORT_START_DELAY_TICKS = 3;        // lets the log_flags commands + "clear" run before the first line is written
+const REPLAY_EXPORT_CONSOLE_HOLD_TICKS = 18;      // the full export bar stays visible this long before the console opens
+const REPLAY_IMPORT_FINISH_HOLD_TICKS = 24;       // the full import bar stays visible this long before the menu closes
+const REPLAY_BAR_STEPS = 100;                     // progress bar fill classes P0..P100 = 1% steps (see css, section 7f)
+const REPLAY_BAR_MIN_STEP = 0.6;                  // progress bar: minimum fill speed in % per tick
+const REPLAY_BAR_EASE = 0.18;                     // progress bar: share of the remaining distance covered per tick
+// Engine log channels are silenced while the export menu is open, so "Save to Log" only contains the export lines.
+const REPLAY_LOG_QUIET_COMMANDS = [
+    `log_flags General -donotecho`,
+    `log_flags Console InputService Developer DeveloperVerbose VScript BuildSparseShadowTree stringtables +donotecho`,
+    `log_flags SignonState SteamNetSockets NetSteamConn Networking Client Server Host HostStateManager +donotecho`,
+    `log_flags ResourceSystem MaterialSystem RenderSystem WorldRenderer SceneSystem SceneFileCache AnimResource +donotecho`,
+    `log_flags SteamAudio SndOperators SoundSystem SoundSystemLowLevel EngineServiceManager CS2BombDamage +donotecho`,
+    `log_flags "SV CommandQueue" "CL CommandQueue" "Command Queue Events" "Command Queue SAMPLES" "Localization System" +donotecho`,
+    `log_flags Prediction Shooting Missions RenderPipelineCsgo +donotecho`,
+];
+// Run when the export menu closes (restore the log_flags).
+const REPLAY_LOG_RESTORE_COMMANDS = [
+    `log_flags "Command Queue SAMPLES" "Command Queue Events" "SV CommandQueue" "CL CommandQueue" -donotecho`,
+    `log_flags Prediction Shooting Missions +donotecho`,
+    `log_flags SteamAudio SndOperators SoundSystem SoundSystemLowLevel EngineServiceManager CS2BombDamage -donotecho`,
+    `log_flags ResourceSystem MaterialSystem RenderSystem WorldRenderer SceneSystem SceneFileCache AnimResource -donotecho`,
+    `log_flags SignonState SteamNetSockets NetSteamConn Networking Client Server Host HostStateManager -donotecho`,
+    `log_flags InputService Developer DeveloperVerbose VScript BuildSparseShadowTree stringtables Console General -donotecho`,
+];
+const REPLAY_IMPORT_START_TIMEOUT_TICKS = 32;    // no `--recimport_start` this soon after exec_async -> file not found
+const REPLAY_IMPORT_STALL_SECONDS = 5.0;          // no new line for this long mid-import -> file is incomplete
+const REPLAY_MAX_IMPORT_LINES = 200000;           // sanity limit for the line count in the file header
+const REPLAY_DIR = "practiceutils/replays";       // below cfg/
 const SQUARE_SIZE = 40;
 const SQUARE_HEIGHT_OFFSET = 12;
 /** Corner i of a spawn square, in units of half the square size (relative to its center, before rotation). */
@@ -415,7 +447,7 @@ const PU_TOOLBAR_CATEGORIES = [
         ]},
     { id: "cat_misc", group: "pu_group_misc", buttons: [
             "pu_btn_noclip", "pu_btn_clear_nades", "pu_toggle_godmode_tb", "pu_toggle_autoregen_tb",
-            "pu_btn_zoom",
+            "pu_toggle_mending_tb", "pu_btn_zoom",
         ]},
     { id: "cat_rethrow", group: "pu_group_rethrow", buttons: [
             "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
@@ -425,7 +457,7 @@ const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_execute", group: "pu_group_execute", buttons: [
             "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_loop",
             "pu_btn_exec_clear_last", "pu_btn_exec_clear_all", "pu_btn_exec_mode",
-            "pu_toggle_exec_countdown_tb",
+            "pu_toggle_exec_countdown_tb", "pu_btn_exec_import", "pu_btn_exec_export",
         ]},
     { id: "cat_lineup", group: "pu_group_lineup", buttons: [
             "pu_btn_lineup_target", "pu_btn_lineup_scan", "pu_btn_lineup_menu",
@@ -448,7 +480,7 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
     "xray", "godmode", "autoregen",
     "posballoons", "posballoons_keepangle",
     "spawnsquares", "spawnsquares_keepangle",
-    "noblind", "play_sounds", "autosave_lineups",
+    "noblind", "play_sounds",
     "print_damage", "print_flash", "print_nade", "print_spotted",
     "debug_logs", "debugmode", "floating_damage_text",
 ];
@@ -456,7 +488,7 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
 const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"];
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
     "xray", "posballoons", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
-    "print_spotted", "godmode", "autoregen", "pip_preview", "grenade_trails", "bot_mimic", "exec_countdown",
+    "print_spotted", "godmode", "autoregen", "mending", "pip_preview", "grenade_trails", "bot_mimic", "exec_countdown",
 ];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
@@ -501,7 +533,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
         if (!pawn) return;
         toolbar.zoomState = !toolbar.zoomState;
         Console.ServerCommand(`alias pu_fov_cs_debug fov_cs_debug ${toolbar.zoomState ? 40 : 0}; pu_fov_cs_debug`);
-        Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 35)" : "OFF (fov 0)"}.`);
+        Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 40)" : "OFF (fov 0)"}.`);
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
@@ -511,6 +543,8 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_exec_clear_last", () => recorder.handleClearLastAction()],
     ["pu_btn_exec_clear_all",  () => recorder.handleClearAllAction()],
     ["pu_btn_exec_mode",       () => recorder.toggleExecuteMode()],
+    ["pu_btn_exec_import",     () => replayTransfer.openImportMenu()],
+    ["pu_btn_exec_export",     () => replayTransfer.openExportMenu()],
     ["pu_btn_lineup_target",   () => lineupMenus.openTargetMenu()],
     ["pu_btn_lineup_scan",     () => lineupMenus.openScanSetupMenu()],
     ["pu_btn_lineup_menu",     () => {
@@ -536,6 +570,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["xray [on/off]", "Toggle global X-Ray glow."],
     ["godmode [on/off]", "Toggle godmode (players/bots are healed after damage)."],
     ["autoregen [on/off]", "Toggle auto-regeneration (sv_regeneration_force_on)."],
+    ["mending [on/off]", "Toggle armor mending (armor is restored to 100 as soon as it drops)."],
     ["banish", "Banish crosshair target (spectator for players, bot_kick for bots)."],
     ["noblind [on/off]", "Prevent flashbangs from blinding (spawns blocking balloons)."],
     ["printpos", "Print your current position/angles."],
@@ -547,7 +582,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["printdamage [on/off]", "Toggle damage reporting."],
     ["printspotted [on/off]", "Print a chat message when a player spots an enemy."],
     ["clearpos [index]", "Clear saved position(s). Without index clears all."],
-    ["placebots [T/CT]", "Place bots on saved positions."],
+    ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
     ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
     ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
     ["bot_attack2 [name] [0/1]", "One-shot bot attack2 (crosshair or by name). Pass 0 to clear."],
@@ -1071,7 +1106,8 @@ class CommandRegistry {
 /** Every menu / panel the script can show. */
 type MenuId =
     | "toolbar" | "settings" | "weaponMenu" | "teleport"
-    | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory";
+    | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory"
+    | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
 type ActivityId = "countdown" | "recording" | "scanning";
@@ -1079,7 +1115,7 @@ type ActivityId = "countdown" | "recording" | "scanning";
 type StateId = MenuId | ActivityId;
 
 /** Named sets of menus that are always treated together. */
-type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "all";
+type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "replay" | "all";
 
 /** Things a player can do in the world that menus can suppress. */
 type InteractionId = "botWeaponEquip" | "spawnSquareTeleport" | "posBalloonTeleport" | "toolbarInput";
@@ -1097,6 +1133,8 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     lineupScanSetup: () => lineupMenus.LU_UI.scanSetupOpen,
     lineupResult:    () => lineupMenus.LU_UI.resultOpen,
     grenadeHistory:  () => grenadeHistoryService.GH_UI.open,
+    replayExport:    () => replayTransfer.exportOpen,
+    replayImport:    () => replayTransfer.importOpen,
     countdown:       () => countdown.COUNTDOWN_STATE.active,
     recording:       () => recorder.activeRecordSlot !== -1,
     scanning:        () => scanner.isScanning,
@@ -1107,6 +1145,8 @@ const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
     lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
     /** Menus that take over the player's controls (toolbar and lineup/history menus are handled separately). */
     modal:            ["teleport", "settings", "weaponMenu"],
+    /** Replace the toolbar while open. Not part of "all": they have no menu navigation (the chat must stay usable). */
+    replay:           ["replayExport", "replayImport"],
     all:              ["toolbar", "settings", "weaponMenu", "teleport",
                        "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
 };
@@ -1130,7 +1170,7 @@ type OpenRule = {
  * e.g. the teleport menu may open on top of settings/weapon menus, but the lineup menus may not.
  */
 const OPEN_RULES: Record<MenuId, OpenRule> = {
-    toolbar:         { blockedBy: [...MENU_GROUPS.lineupAndHistory] },
+    toolbar:         { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.replay] },
     settings:        { closes: ["weaponMenu"], blockedBy: [...MENU_GROUPS.lineupAndHistory] },
     weaponMenu:      { closes: ["settings"],   blockedBy: [...MENU_GROUPS.lineupAndHistory] },
     teleport:        { blockedBy: ["teleport", ...MENU_GROUPS.lineupAndHistory] },
@@ -1138,6 +1178,8 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
     lineupScanSetup: { blockedBy: [...MENU_GROUPS.modal, "grenadeHistory"] },
     lineupResult:    { blockedBy: [] },
     grenadeHistory:  { blockedBy: [...MENU_GROUPS.modal, ...MENU_GROUPS.lineup] },
+    replayExport:    { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
+    replayImport:    { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
 
 /**
@@ -1164,6 +1206,8 @@ const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
     ["lineupScanSetup" , "[USE] Next Row   ·   [RELOAD] Return/Close"],
     ["lineupResult"    , "[USE] Teleport to Lineup   ·   [RELOAD] Close"],
     ["grenadeHistory"  , "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close"],
+    ["replayExport"    , "[RELOAD] Close"],
+    ["replayImport"    , "[RELOAD] Abort"],
     ["toolbar"         , "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close"],
 ];
 const DEFAULT_HINT = "[RELOAD] Enable PracticeUtils Toolbar";
@@ -1556,27 +1600,36 @@ class BotService {
         }
     }
 
-    placeBotsOnHistory(history: TeleportEntry[], teamFilter: PlayableTeam | null) {
+    /**
+     * Puts one bot on every entry. A position saved as T gets a T bot, one saved as CT gets a CT bot (never a bot
+     * of the other team). Positions without a team (saved while unassigned / spectating) take any bot that is left.
+     */
+    placeBotsOnHistory(entries: TeleportEntry[]) {
         const allBots = playersService.getBots();
         if (allBots.length === 0) { TextUtil.printToConsole("> No bots available to place."); return; }
         const used = new Set();
         let placed = 0;
-        for (const entry of history) {
-            const targetTeam = (teamFilter !== null) ? teamFilter : (entry.team || 0);
-            let bot = null;
-            if (playersService.isPlayableTeam(targetTeam)) {
-                bot = allBots.find(b => !used.has(b) && b.GetTeamNumber() === targetTeam);
-            }
-            if (!bot) bot = allBots.find(b => !used.has(b));
-            if (!bot) break;
+        let skipped = 0;
+        const placeEntry = (entry: TeleportEntry, bot: CSPlayerController | undefined) => {
+            if (!bot) { skipped++; return; }
             used.add(bot);
             const botPawn = bot.GetPlayerPawn();
-            if (!botPawn) continue;
+            if (!botPawn) { skipped++; return; }
             positions.doTeleport(botPawn, entry, false);
             placed++;
+        };
+        // Team-bound positions first, so teamless ones can't take a bot that a T / CT position still needs.
+        for (const entry of entries) {
+            const team = entry.team ?? 0;
+            if (!playersService.isPlayableTeam(team)) continue;
+            placeEntry(entry, allBots.find(b => !used.has(b) && b.GetTeamNumber() === team));
+        }
+        for (const entry of entries) {
+            if (playersService.isPlayableTeam(entry.team ?? 0)) continue;
+            placeEntry(entry, allBots.find(b => !used.has(b)));
         }
         Sounds.playSound("placed_bots");
-        TextUtil.printToConsole(`> Placed ${placed} bot(s) on saved positions (team-matched).`);
+        TextUtil.printToConsole(`> Placed ${placed} bot(s) on saved positions (team-matched).` + (skipped > 0 ? ` ${skipped} position(s) skipped: no bot of the saved team.` : ""));
     }
 
     resolveBotFlagTarget(argStr: string | null | undefined): { controller: CSPlayerController, pawn: CSPlayerPawn, flag: string | null } | null {
@@ -1838,7 +1891,8 @@ class HudLayouts {
             return ' '.repeat(left) + line + ' '.repeat(right);
         });
         const combined = paddedLines.join('\n');
-        const s = combined.replace(/ /g, NBSP).replace(/\n/g, " ");
+        // The text is embedded in a quoted console argument: a `"` would end it early.
+        const s = combined.replace(/"/g, "'").replace(/ /g, NBSP).replace(/\n/g, " ");
         EntityUtil.killByName(name);
         Console.ServerCommand(`ent_create env_hudhint { "message" "${s}" "targetname" "${name}" };`);
         scheduler.waitForTicks(5).then(() => {
@@ -2193,6 +2247,17 @@ class HudMessageFeed {
             }
             this.dirtyCells.clear();
         }
+    }
+}
+
+/** MENDING: armor that took damage is put back to 100 right away (players and bots). Runs from the damage event only. */
+class ArmorMending {
+    onDamage(pawn: CSPlayerPawn | null | undefined) {
+        if (!SETTINGS.mending.value) return;
+        if (!playersService.isValidEnt(pawn)) return;
+        let armor = 0;
+        try { armor = pawn.GetArmor(); } catch { return; }
+        if (armor > 0 && armor < 100) pawn.SetArmor(100);
     }
 }
 
@@ -2709,8 +2774,6 @@ class ThrowTracker {
 
     pawnThrowInputTracker = new Map();
 
-    private autosaveRefState: ThrowInputState | null | undefined = null;
-
     grenadeTracker = new Map();
 
     lastGrenades: Record<string, NadeData | null> = { last: null, smoke: null, flash: null, he: null, molotov: null, decoy: null };
@@ -2855,12 +2918,6 @@ class ThrowTracker {
         }
     }
 
-    updateAutosaveState(pawn: CSPlayerPawn) {
-        if (!SETTINGS.autosave_lineups.value) return;
-        if (scanner.isScanning) return;
-        this.autosaveRefState = this.captureThrowInputs(pawn, this.autosaveRefState);
-    }
-
     updateNoblindState() {
         EntityUtil.killByName("noblind_balloon_*");
         flashbangs.noblindBalloons.clear();
@@ -2907,11 +2964,10 @@ class ThrowTracker {
         Sounds.playSound("click");
     }
 
-    processGrenades(pawn: CSPlayerPawn, now: number) {
+    processGrenades(now: number) {
         if (scanner.isScanning) return;
 
-        if (!SETTINGS.print_nade.value && !SETTINGS.autosave_lineups.value &&
-            this.grenadeTracker.size === 0) return;
+        if (!SETTINGS.print_nade.value && this.grenadeTracker.size === 0) return;
 
         const currentNades = scanner.getAllGrenades();
         const currentSet = new Set(currentNades);
@@ -2942,21 +2998,6 @@ class ThrowTracker {
 
             let ownerName = "Unknown";
             const className = ent.GetClassName();
-
-            if (SETTINGS.autosave_lineups.value) {
-                if (this.determineThrowTypeFromState(this.autosaveRefState ?? this.DEFAULT_THROW_INPUT).valid) {
-                    const anchor = playersService.playerStateHistory[0] || {
-                        origin: pawn.GetAbsOrigin(),
-                        angles: pawn.GetEyeAngles(),
-                        ducking: playersService.isPawnDucking(pawn),
-                    };
-                    const currentAngles = pawn.GetEyeAngles();
-                    const ducking = anchor.ducking !== undefined ? anchor.ducking : playersService.isPawnDucking(pawn);
-                    positions.recordPosition(anchor.origin, currentAngles, ducking);
-                    Sounds.playSound("saved_position");
-                }
-                this.autosaveRefState = null;
-            }
 
             if (SETTINGS.print_nade.value) {
                 try {
@@ -3129,17 +3170,42 @@ class ExecuteRecorder {
 
     getExecuteRecordings() { return this.executeRecordings.filter(r => r !== null); }
 
-    private prepareUtilPlayback() {
-        this.playbackGrenades = [];
-        let maxDuration = 1;
-        for (const rec of this.getExecuteRecordings()) {
-            maxDuration = Math.max(maxDuration, rec.duration);
-            for (const g of rec.grenades) this.playbackGrenades.push({ ...g });
+    /** Replaces all recordings with imported ones (`recs` must have MAX_EXECUTE_SLOTS entries). */
+    importRecordings(recs: (Recording | null)[]) {
+        this.finishActiveRecording();
+        this.stopAllPlayback();
+        this.executeRecordings = recs;
+        this.updateExecuteUI();
+    }
+
+    /**
+     * Collects the recorded grenades for UTIL playback, with the time before the first throw cut off (the first
+     * grenade is thrown at 0s). Reports the error itself and returns null when there is nothing to play.
+     */
+    private buildUtilPlayback(verb: string): { grenades: RecordedGrenade[], duration: number } | null {
+        const recs = this.getExecuteRecordings();
+        if (recs.length === 0) { Feedback.error(`No UTIL executes to ${verb}.`); return null; }
+
+        const grenades: RecordedGrenade[] = [];
+        let end = 0;
+        for (const rec of recs) {
+            end = Math.max(end, rec.duration);
+            for (const g of rec.grenades) grenades.push({ ...g });
         }
-        if (this.playbackGrenades.length === 0) return false;
-        this.playbackGrenades.sort((a, b) => a.time - b.time);
+        if (grenades.length === 0) { Feedback.error("Replay contains no grenades."); return null; }
+
+        grenades.sort((a, b) => a.time - b.time);
+        const firstThrow = grenades[0].time;
+        for (const g of grenades) g.time -= firstThrow;
+        return { grenades, duration: Math.max(1, end - firstThrow) };
+    }
+
+    private prepareUtilPlayback(verb: string): boolean {
+        const util = this.buildUtilPlayback(verb);
+        if (!util) { this.playbackGrenades = []; return false; }
+        this.playbackGrenades = util.grenades;
         this.playbackStartTime = Instance.GetGameTime();
-        this.playbackEndTime = maxDuration;
+        this.playbackEndTime = util.duration;
         this.playbackIndex = 0;
         return true;
     }
@@ -3148,25 +3214,39 @@ class ExecuteRecorder {
         this.finishActiveRecording();
         this.stopAllPlayback();
 
+        // Check right away that there is something to play: no countdown and no REPLAY indicator for an empty replay.
+        const recs = this.getExecuteRecordings();
+        let maxDur = 0;
+        if (this.executeMode === "bot") {
+            if (!recs.some(r => r.frames.length > 0)) { Feedback.error("No frame data to play."); return; }
+            for (const r of recs) maxDur = Math.max(maxDur, r.duration);
+        } else {
+            const util = this.buildUtilPlayback("play");
+            if (!util) return;
+            maxDur = util.duration;
+        }
+
         const doPlayback = () => {
             GrenadeCatalog.killAllGrenades();
-            if (this.executeMode === "bot") { botPlayback.startBotExecutes(false, "play"); return; }
-            if (!this.prepareUtilPlayback()) { Feedback.error("No UTIL executes to play."); return; }
+            if (this.executeMode === "bot") {
+                if (!botPlayback.startBotExecutes(false, "play")) this.setPlaybackIndicator(null);
+                return;
+            }
+            if (!this.prepareUtilPlayback("play")) { this.setPlaybackIndicator(null); return; }
             this.setPlaybackIndicator("replay");
             Feedback.success(`> Playing ${this.playbackGrenades.length} grenades...`);
         };
 
         if (SETTINGS.exec_countdown.value) {
-            const recs = this.getExecuteRecordings();
-            let maxDur = 0;
-            for (const r of recs) maxDur = Math.max(maxDur, r.duration);
-
             const startCountdown = () => {
                 countdown.startCountdownThen(doPlayback, { showIndicator: "replay", maxDuration: maxDur });
             };
 
             if (this.executeMode === "bot") {
-                botPlayback.primeBotsForPlayback(recs).then(startCountdown);
+                botPlayback.primeBotsForPlayback(recs).then((ok) => {
+                    if (!ok) { Feedback.error("Couldn't prepare the bots for playback."); return; }
+                    startCountdown();
+                });
             } else {
                 startCountdown();
             }
@@ -3186,7 +3266,7 @@ class ExecuteRecorder {
         if (this.executeMode === "bot") {
             if (!botPlayback.startBotExecutes(true, "loop")) return;
         } else {
-            if (!this.prepareUtilPlayback()) { Feedback.error("No UTIL executes to loop."); return; }
+            if (!this.prepareUtilPlayback("loop")) return;
             this.loopPlaybackActive = true;
             this.setPlaybackIndicator("loop");
             Feedback.success(`> Looping ${this.playbackGrenades.length} grenades...`);
@@ -3795,6 +3875,12 @@ const GRENADE_SAVE_VERSION = 2;         // bump whenever the layout or the preci
 const GRENADE_SAVE_MAX_CHARS = 262144;  // soft cap per map; the oldest grenades are dropped first
 const GRENADE_SAVE_MIN_INTERVAL = 1.0;  // seconds between writes
 const GRENADE_SAVE_MAX_PATH = 100000;   // sanity limit while decoding
+const REPLAY_SAVE_VERSION = 2;          // replay export format; bump whenever the layout or the precision changes
+const REPLAY_TIME_PRECISION = 16777216; // 2^24 per second: lossless for float32 game times (see RecordingCodec)
+const REPLAY_POS_PRECISION = 1000;      // frame positions, step 0.001 units
+const REPLAY_ANG_PRECISION = 1000;      // frame view angles, step 0.001 degrees
+const REPLAY_VEL_PRECISION = 100;       // frame velocities, step 0.01 units/s
+const REPLAY_MAX_ENTRIES = 1000000;     // sanity limit per list while decoding
 const B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const B64_LOOKUP: Record<string, number> = (() => {
     const map: Record<string, number> = {};
@@ -4072,6 +4158,170 @@ class GrenadeHistoryCodec {
             Console.Log(`> Grenade history save data is truncated or damaged; recovered ${out.length} entries (${e}).`);
         }
         return out;
+    }
+}
+
+/**
+ * Compact codec for one execute recording (movement frames, weapon changes, grenades), used by the replay
+ * export/import. Same toolbox as the save data codecs: quantised integers -> zigzag varints -> URL-safe base64
+ * (the alphabet has no spaces, quotes or semicolons, so a chunk can safely travel through a console line).
+ *
+ *   version | string table (weapon names) | team | duration
+ *   weapon changes : count | (time delta, weapon)*
+ *   grenades       : count | (time delta, type, position, angles, velocity, angular velocity)*
+ *   frames         : count | (flags, time delta, position residual, angle deltas, velocity deltas)*
+ *
+ * Times are stored at 2^-24 s. Game time is a float32, so recorded times are exact multiples of that and survive
+ * the round trip bit-for-bit. This matters: playback advances with `frames[i + 1].t <= elapsed`, so a time that is
+ * merely rounded to e.g. 0.0001 s makes every second tick stall and the next one skip a frame (visible stutter).
+ *
+ * Frame positions are stored as the residual of a linear extrapolation (2*p[n-1] - p[n-2]); walking in a
+ * straight line then costs about one byte per axis. Everything is quantised first, so a decode reproduces the
+ * quantised values bit-for-bit. Shot events are not stored (nothing plays them back).
+ */
+class RecordingCodec {
+    static encode(rec: Recording): string {
+        const T = REPLAY_TIME_PRECISION, POS = REPLAY_POS_PRECISION, ANG = REPLAY_ANG_PRECISION;
+        const VEL = REPLAY_VEL_PRECISION, G = GRENADE_SAVE_PRECISION;
+        const q = (v: number, p: number) => Math.round(v * p) || 0;   // `|| 0` also turns NaN / -0 into 0
+        const strings = new StringTable();
+        const body = new ByteWriter();
+
+        body.uint(rec.team);
+        body.uint(Math.max(0, q(rec.duration, T)));
+
+        body.uint(rec.weaponChanges.length);
+        let prevT = 0;
+        for (const w of rec.weaponChanges) {
+            const t = q(w.time, T);
+            body.int(t - prevT); prevT = t;
+            body.uint(w.weapon ? strings.intern(w.weapon) + 1 : 0);
+        }
+
+        body.uint(rec.grenades.length);
+        prevT = 0;
+        for (const g of rec.grenades) {
+            const t = q(g.time, T);
+            body.int(t - prevT); prevT = t;
+            body.uint(g.type as number);
+            for (const v of [g.position, g.velocity, g.angularVelocity]) {
+                body.int(q(v.x, G)); body.int(q(v.y, G)); body.int(q(v.z, G));
+            }
+            body.int(q(g.angles.pitch, G)); body.int(q(g.angles.yaw, G)); body.int(q(g.angles.roll, G));
+        }
+
+        body.uint(rec.frames.length);
+        prevT = 0;
+        let prevDt = 0;
+        let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
+        rec.frames.forEach((f, i) => {
+            const t = q(f.t, T);
+            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0));
+            body.int((t - prevT) - prevDt);       // time step relative to the previous step
+            prevDt = t - prevT; prevT = t;
+
+            const pos = [q(f.x, POS), q(f.y, POS), q(f.z, POS)];
+            for (let k = 0; k < 3; k++) body.int(pos[k] - (i === 0 ? 0 : 2 * p1[k] - p2[k]));
+            p2 = i === 0 ? pos : p1;
+            p1 = pos;
+
+            const a = [q(f.pitch, ANG), q(f.yaw, ANG), q(f.roll, ANG)];
+            for (let k = 0; k < 3; k++) body.int(a[k] - ang[k]);
+            ang = a;
+
+            const v = [q(f.vx, VEL), q(f.vy, VEL), q(f.vz, VEL)];
+            for (let k = 0; k < 3; k++) body.int(v[k] - vel[k]);
+            vel = v;
+        });
+
+        const head = new ByteWriter();
+        head.uint(REPLAY_SAVE_VERSION);
+        strings.write(head);
+        return ByteWriter.toBase64(head.bytes.concat(body.bytes));
+    }
+
+    private static readCount(r: ByteReader): number {
+        const n = r.uint();
+        if (n > REPLAY_MAX_ENTRIES) throw new Error("implausible entry count");
+        return n;
+    }
+
+    /** Unpacks a string made by `encode`. Throws if the data is damaged (the importer reports that). */
+    static decode(packed: string): Recording {
+        const T = REPLAY_TIME_PRECISION, POS = REPLAY_POS_PRECISION, ANG = REPLAY_ANG_PRECISION;
+        const VEL = REPLAY_VEL_PRECISION, G = GRENADE_SAVE_PRECISION;
+        const r = ByteReader.fromBase64(packed);
+        if (r.uint() !== REPLAY_SAVE_VERSION) throw new Error("unsupported replay version");
+        const strings = StringTable.read(r);
+
+        const team = playersService.normalizeTeam(r.uint());
+        const duration = r.uint() / T;
+
+        const weaponChanges: WeaponChange[] = [];
+        let n = RecordingCodec.readCount(r);
+        let t = 0;
+        for (let i = 0; i < n; i++) {
+            t += r.int();
+            const idx = r.uint();
+            weaponChanges.push({ time: t / T, weapon: idx > 0 ? (strings[idx - 1] ?? null) : null });
+        }
+
+        const grenades: RecordedGrenade[] = [];
+        n = RecordingCodec.readCount(r);
+        t = 0;
+        for (let i = 0; i < n; i++) {
+            t += r.int();
+            const type = r.uint() as GrenadeType;
+            if (!GrenadeCatalog.grenadeDefByType(type)) throw new Error("unknown grenade type");
+            const vec = (): Vec3 => ({ x: r.int() / G, y: r.int() / G, z: r.int() / G });
+            const position = vec(), velocity = vec(), angularVelocity = vec();
+            const angles = { pitch: r.int() / G, yaw: r.int() / G, roll: r.int() / G };
+            grenades.push({ time: t / T, type, position, angles, velocity, angularVelocity });
+        }
+
+        const frames: RecordingFrame[] = [];
+        n = RecordingCodec.readCount(r);
+        t = 0;
+        let prevDt = 0;
+        let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
+        for (let i = 0; i < n; i++) {
+            const flags = r.uint();
+            prevDt += r.int();
+            t += prevDt;
+
+            const pos = [0, 0, 0];
+            for (let k = 0; k < 3; k++) pos[k] = r.int() + (i === 0 ? 0 : 2 * p1[k] - p2[k]);
+            p2 = i === 0 ? pos : p1;
+            p1 = pos;
+
+            const a = [0, 0, 0];
+            for (let k = 0; k < 3; k++) a[k] = ang[k] + r.int();
+            ang = a;
+
+            const v = [0, 0, 0];
+            for (let k = 0; k < 3; k++) v[k] = vel[k] + r.int();
+            vel = v;
+
+            frames.push({
+                t: t / T,
+                x: pos[0] / POS, y: pos[1] / POS, z: pos[2] / POS,
+                pitch: a[0] / ANG, yaw: a[1] / ANG, roll: a[2] / ANG,
+                vx: v[0] / VEL, vy: v[1] / VEL, vz: v[2] / VEL,
+                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1,
+            });
+        }
+
+        return { grenades, weaponChanges, frames, shots: [], team, duration };
+    }
+
+    /** 32-bit FNV-1a of the encoded text; stored in each recording's `end` line to catch damaged files. */
+    static checksum(text: string): string {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < text.length; i++) {
+            h ^= text.charCodeAt(i);
+            h = Math.imul(h, 0x01000193);
+        }
+        return (h >>> 0).toString(36);
     }
 }
 
@@ -5565,8 +5815,32 @@ class LineupMenus {
         Sounds.playSound("click");
     }
 
+    /**
+     * Aborts an unfinished zone (fewer than 3 points): the previous zone comes back if there was one, otherwise
+     * the partial points are dropped so the zone is back at 0 points and no half-drawn preview stays on screen.
+     */
+    private abortZoneEdit() {
+        const idx = this.LU_UI.targetZoneIdx;
+        const z = this.zones[idx];
+        const backup = this.LU_UI.targetZoneBackup;
+        this.LU_UI.targetZoneBackup = null;
+        if (z.points.length >= 3) return;
+        if (backup) {
+            z.points = backup.points;
+            z.min    = backup.min;
+            z.max    = backup.max;
+            TextUtil.printToConsole(`> Zone ${idx+1} restored.`);
+        } else {
+            z.points = [];
+            z.min    = null;
+            z.max    = null;
+            TextUtil.printToConsole(`> Zone ${idx+1} aborted.`);
+        }
+    }
+
     closeTargetMenu() {
         if (!this.LU_UI.targetOpen) return;
+        if (this.LU_UI.targetRow === 1) this.abortZoneEdit();
         this.LU_UI.targetOpen = false;
         this.LU_UI.targetRow = 0;
         this.LU_UI.targetZoneBackup = null;
@@ -5612,13 +5886,7 @@ class LineupMenus {
 
         if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
             if (this.LU_UI.targetRow === 1) {
-                if (this.zones[this.LU_UI.targetZoneIdx].points.length < 3 && this.LU_UI.targetZoneBackup) {
-                    this.zones[this.LU_UI.targetZoneIdx].points = this.LU_UI.targetZoneBackup.points;
-                    this.zones[this.LU_UI.targetZoneIdx].min    = this.LU_UI.targetZoneBackup.min;
-                    this.zones[this.LU_UI.targetZoneIdx].max    = this.LU_UI.targetZoneBackup.max;
-                    TextUtil.printToConsole(`> Zone ${this.LU_UI.targetZoneIdx+1} restored.`);
-                }
-                this.LU_UI.targetZoneBackup = null;
+                this.abortZoneEdit();
                 this.LU_UI.targetRow = 0;
                 this.updateTargetMenuVisuals();
                 playersService.closeBuyMenuForPawn(pawn);
@@ -5865,6 +6133,439 @@ class LineupMenus {
     }
 }
 
+/**
+ * Progress bar fill that eases toward its target instead of jumping. Panorama can't set a width from the script, so
+ * the fill is a CSS class P0..P100 (1% steps, see css section 7f) and the css `transition` blends the steps.
+ * Call `advance` once per tick: the fill moves at least REPLAY_BAR_MIN_STEP % per tick and eases out near the target.
+ */
+class SmoothBar {
+    private shown = 0;      // fill in percent (fractional)
+    private cssStep = 0;    // P-class currently set on the panel
+
+    constructor(private readonly panelId: string) {}
+
+    get percent(): number { return Math.round(this.shown); }
+
+    reset(layout: HudLayout | null) {
+        this.shown = 0;
+        if (layout) this.applyStep(layout, 0);
+    }
+
+    /** Moves the fill toward `target` (0..100). Returns true once the fill has reached it. */
+    advance(layout: HudLayout, target: number): boolean {
+        target = Math.max(0, Math.min(REPLAY_BAR_STEPS, target));
+        if (this.shown > target) this.shown = target;   // restarted / failed: snap back
+        else if (this.shown < target) this.shown = Math.min(target, this.shown + Math.max(REPLAY_BAR_MIN_STEP, (target - this.shown) * REPLAY_BAR_EASE));
+        this.applyStep(layout, Math.round(this.shown));
+        return this.shown >= target;
+    }
+
+    private applyStep(layout: HudLayout, step: number) {
+        if (step === this.cssStep) return;
+        layout.SetHasClass(this.panelId, `P${this.cssStep}`, false);
+        layout.SetHasClass(this.panelId, `P${step}`, true);
+        this.cssStep = step;
+    }
+}
+
+/**
+ * Replay export / import (toolbar > REPLAY > EXPORT / IMPORT).
+ *
+ * EXPORT silences the engine log channels (log_flags ... +donotecho), clears the console and writes every recorded
+ * execute into it as `echoln practiceutils --recimport ...` lines, a few per tick. The toolbar closes and only a
+ * progress bar is shown meanwhile (pu_replay_export_bar). When the bar is full it vanishes, the instruction panel
+ * (pu_replay_export) and the console open so the player can "Save to Log". Closing the menu (RELOAD) restores the
+ * log channels and brings the toolbar back.
+ * File layout (every line is one console command, max 510 chars):
+ *
+ *   practiceutils --recimport_start <map> <number of lines that follow, including recimport_end>
+ *   practiceutils --recimport p1 start
+ *   practiceutils --recimport p1 <data chunk>           (as many as needed)
+ *   practiceutils --recimport p1 end <checksum>
+ *   practiceutils --recimport p2 start ...
+ *   practiceutils --recimport_end
+ *
+ * IMPORT shows the instruction panel (pu_replay_import) and asks for the file name in the chat ("name" and
+ * "name.log" both work). Only once the import has started successfully the panel is swapped for the progress bar
+ * (pu_replay_import_bar); when it is finished the menu closes and the toolbar comes back. It runs `exec_async practiceutils/replays/<name>.log` and rebuilds
+ * the recordings from the `practiceutils --recimport ...` commands that file triggers (see `handleImportCommand`).
+ * While either menu is open the toolbar is hidden; closing the menu (RELOAD) aborts a running import.
+ */
+class ReplayTransfer {
+    exportOpen = false;
+    importOpen = false;
+
+    private reopenToolbar = false;
+    private reopenSubIdx = 0;
+    private tickCounter = 0;
+
+    // ---- export state ----
+    private exportLines: string[] = [];
+    private exportIndex = 0;
+    private exportDelayTicks = 0;
+    private exportHoldTicks = 0;
+    private exportConsoleOpened = false;
+    private readonly exportBar = new SmoothBar("pu_rx_fill");
+
+    // ---- import state ----
+    private importPhase: "idle" | "awaitName" | "awaitStart" | "loading" | "finishing" = "idle";
+    private importFileName = "";
+    private importStartDeadline = 0;
+    private importLastLineTime = 0;
+    private importTotal = 0;
+    private importReceived = 0;
+    private importPending = new Map<number, string[]>();
+    private importDecoded: (Recording | null)[] = [];
+    private importHoldTicks = 0;
+    private importBarShown = false;     // true while the progress bar panel (not the instruction panel) is visible
+    private readonly importBar = new SmoothBar("pu_ri_fill");
+
+    private execButtonIndex(buttonId: string): number {
+        return PU_TOOLBAR_CATEGORIES.find(c => c.id === "cat_execute")?.buttons.indexOf(buttonId) ?? 0;
+    }
+
+    // ========================================================================
+    // menus
+    // ========================================================================
+    openExportMenu() {
+        if (!recorder.executeRecordings.some(r => r !== null)) { Feedback.error("No replays to export."); return; }
+        if (!Menus.requestOpen("replayExport")) return;
+
+        let lines: string[];
+        try {
+            lines = this.buildExportLines(recorder.executeRecordings);
+        } catch (e) {
+            Console.Log(`> Replay export failed: ${e}`);
+            Feedback.error("Replay export failed!");
+            return;
+        }
+
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        this.reopenSubIdx = this.execButtonIndex("pu_btn_exec_export");
+        this.exportOpen = true;
+        this.exportLines = lines;
+        this.exportIndex = 0;
+        this.exportDelayTicks = REPLAY_EXPORT_START_DELAY_TICKS;
+        this.exportHoldTicks = REPLAY_EXPORT_CONSOLE_HOLD_TICKS;
+        this.exportConsoleOpened = false;
+
+        const layout = hudLayouts.getHudLayout();
+        this.exportBar.reset(layout);
+        if (layout) layout.SetHasClass("pu_replay_export_bar", "Active", true);
+
+        // Silence the engine log channels, then clear the console. update() writes the lines a few per tick; once the
+        // progress bar is full it swaps the bar for the instruction panel and opens the console.
+        for (const cmd of REPLAY_LOG_QUIET_COMMANDS) Console.ServerCommand(cmd);
+        Console.ServerCommand(`alias pu_clearconsole clear;pu_clearconsole`);
+
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
+    }
+
+    openImportMenu() {
+        if (!Menus.requestOpen("replayImport")) return;
+
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        this.reopenSubIdx = this.execButtonIndex("pu_btn_exec_import");
+        this.importOpen = true;
+        this.resetImportSession();
+
+        const layout = hudLayouts.getHudLayout();
+        this.importBar.reset(layout);
+        this.importBarShown = false;
+        if (layout) {
+            layout.SetHasClass("pu_replay_import_bar", "Active", false);
+            layout.SetHasClass("pu_replay_import", "Active", true);
+        }
+        this.refreshImportUi();
+
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
+    }
+
+    /**
+     * Closes whichever menu is open. Closing the import menu aborts the import: later lines of a file that is
+     * still being executed are ignored. `quiet` skips the click sound, `reopenToolbar` brings the toolbar back.
+     */
+    closeMenu(quiet: boolean = false, reopenToolbar: boolean = true) {
+        if (!this.exportOpen && !this.importOpen) return;
+        const wasExport = this.exportOpen;
+        this.exportOpen = false;
+        this.importOpen = false;
+        this.exportLines = [];
+        this.exportIndex = 0;
+        this.importPhase = "idle";
+        this.importPending.clear();
+        this.importDecoded = [];
+
+        const layout = hudLayouts.getHudLayout();
+        if (layout) {
+            layout.SetHasClass("pu_replay_export_bar", "Active", false);
+            layout.SetHasClass("pu_replay_export", "Active", false);
+            layout.SetHasClass("pu_replay_import_bar", "Active", false);
+            layout.SetHasClass("pu_replay_import", "Active", false);
+        }
+        this.exportBar.reset(layout);
+        this.importBar.reset(layout);
+        this.importBarShown = false;
+        if (wasExport) for (const cmd of REPLAY_LOG_RESTORE_COMMANDS) Console.ServerCommand(cmd);
+
+        const reopen = this.reopenToolbar;
+        this.reopenToolbar = false;
+        if (reopen && reopenToolbar) toolbar.reopenToolbarAtExecute(this.reopenSubIdx);
+        hudLayouts.updatePersistentOverlay();
+        if (!quiet) Sounds.playSound("click");
+    }
+
+    // ========================================================================
+    // per tick
+    // ========================================================================
+    update(now: number) {
+        this.tickCounter++;
+        this.updateExport();
+        this.updateImport(now);
+    }
+
+    private updateExport() {
+        if (!this.exportOpen || this.exportConsoleOpened) return;
+        if (this.exportDelayTicks > 0) { this.exportDelayTicks--; return; }
+
+        const total = this.exportLines.length;
+        const end = Math.min(total, this.exportIndex + MAX_EXPORT_COMMANDS_PER_TICK);
+        for (; this.exportIndex < end; this.exportIndex++) Console.ServerCommand(`echoln ${this.exportLines[this.exportIndex]}`);
+
+        const layout = hudLayouts.getHudLayout();
+        const barFull = layout ? this.exportBar.advance(layout, 100 * this.exportIndex / Math.max(1, total)) : true;
+
+        // All lines written and the bar is full: show it for a moment, then swap it for the instructions and open the console.
+        if (this.exportIndex >= total && barFull && --this.exportHoldTicks <= 0) {
+            this.exportConsoleOpened = true;
+            if (layout) {
+                layout.SetHasClass("pu_replay_export_bar", "Active", false);
+                layout.SetHasClass("pu_replay_export", "Active", true);
+            }
+            Console.ServerCommand(`alias pu_showconsole showconsole;pu_showconsole`);
+        }
+    }
+
+    private updateImport(now: number) {
+        if (!this.importOpen) return;
+        if (this.importPhase === "awaitStart" && this.tickCounter >= this.importStartDeadline) {
+            this.failImport(`${this.importFileLabel()} not found!`);
+            return;
+        }
+        if (this.importPhase === "loading" && now - this.importLastLineTime > REPLAY_IMPORT_STALL_SECONDS) {
+            this.failImport(`${this.importFileLabel()} is incomplete!`);
+            return;
+        }
+        // Every tick: the bar eases toward the real progress between the (bursty) lines of the exec'd file.
+        const barFull = this.refreshImportUi();
+        if (this.importPhase === "finishing" && barFull && --this.importHoldTicks <= 0) this.closeMenu(true);
+    }
+
+    // ========================================================================
+    // export
+    // ========================================================================
+    /** Splits the encoded text into console-sized chunks. */
+    private static splitChunks(data: string): string[] {
+        const chunks: string[] = [];
+        for (let i = 0; i < data.length; i += REPLAY_EXPORT_CHUNK_CHARS) chunks.push(data.substring(i, i + REPLAY_EXPORT_CHUNK_CHARS));
+        // A tiny last chunk could be mistaken for the `start` / `end` keyword on import: merge it into the previous one.
+        if (chunks.length > 1 && chunks[chunks.length - 1].length < 8) {
+            const tail = chunks.pop()!;
+            chunks[chunks.length - 1] += tail;
+        }
+        return chunks;
+    }
+
+    private buildExportLines(recs: (Recording | null)[]): string[] {
+        const body: string[] = [];
+        recs.forEach((rec, i) => {
+            if (!rec) return;
+            const tag = `p${i + 1}`;
+            const data = RecordingCodec.encode(rec);
+            body.push(`practiceutils --recimport ${tag} start`);
+            for (const chunk of ReplayTransfer.splitChunks(data)) body.push(`practiceutils --recimport ${tag} ${chunk}`);
+            body.push(`practiceutils --recimport ${tag} end ${RecordingCodec.checksum(data)}`);
+        });
+        body.push(`practiceutils --recimport_end`);
+
+        const lines = [`practiceutils --recimport_start ${Instance.GetMapName()} ${body.length}`, ...body];
+        for (const line of lines) {
+            if (`echoln ${line}`.length > MAX_CONSOLE_COMMAND_LENGTH) throw new Error("console line too long");
+        }
+        return lines;
+    }
+
+    // ========================================================================
+    // import
+    // ========================================================================
+    private resetImportSession() {
+        this.importPhase = this.importOpen ? "awaitName" : "idle";
+        this.importFileName = "";
+        this.importTotal = 0;
+        this.importReceived = 0;
+        this.importPending.clear();
+        this.importDecoded = [];
+    }
+
+    /** `Replay File "name.log"` for the import error messages. */
+    private importFileLabel(): string {
+        return `Replay File "${this.importFileName}.log"`;
+    }
+
+    private failImport(message: string) {
+        Feedback.error(message);
+        this.resetImportSession();
+        this.refreshImportUi();
+    }
+
+    private static sanitizeFileName(text: string): string | null {
+        let name = text.trim();
+        if (name.length >= 2 && name.startsWith("\"") && name.endsWith("\"")) name = name.slice(1, -1).trim();
+        name = name.replace(/\.log$/i, "").trim();   // "myreplay" and "myreplay.log" are the same file
+        // The name ends up in a quoted console command: allow plain file name characters and spaces only (no paths, `;` or quotes).
+        if (!/^[A-Za-z0-9_.\- ]{1,100}$/.test(name) || name.includes("..")) return null;
+        return name;
+    }
+
+    /** Chat hook: while the import menu waits for a file name, the host's next chat message is that name. */
+    onChat(player: CSPlayerController | undefined, text: string) {
+        if (!this.importOpen || this.importPhase !== "awaitName") return;
+        const hostPawn = playersService.getHostPawn();
+        const host = hostPawn ? hostPawn.GetPlayerController() : null;
+        if (!player || !playersService.isValidEnt(host) || player.GetPlayerSlot() !== host.GetPlayerSlot()) return;
+
+        const name = ReplayTransfer.sanitizeFileName(text);
+        if (!name) { Feedback.error("Invalid file name!"); return; }
+
+        this.importFileName = name;
+        this.importPhase = "awaitStart";
+        this.importStartDeadline = this.tickCounter + REPLAY_IMPORT_START_TIMEOUT_TICKS;
+        this.refreshImportUi();
+        Console.ServerCommand(`exec_async "${REPLAY_DIR}/${name}.log"`);
+    }
+
+    /**
+     * `practiceutils --recimport...` lines coming out of the exec'd file. Returns false if `argStr` is not a
+     * replay import line (the caller then treats it as the normal `practiceutils` help command).
+     */
+    handleImportCommand(argStr: string): boolean {
+        const args = TextUtil.splitArgs(argStr);
+        if (args.length === 0 || !args[0].startsWith("--recimport")) return false;
+        try {
+            this.processImportLine(args);
+        } catch (e) {
+            Console.Log(`> Replay import error: ${e}`);
+            if (this.importOpen && this.importPhase !== "idle") this.failImport(`${this.importFileLabel()} is corrupted!`);
+        }
+        return true;
+    }
+
+    private processImportLine(args: string[]) {
+        if (args[0] === "--recimport_start") { this.onImportStart(args); return; }
+
+        // Anything else only counts while an import is running. After an abort / failure the rest of the file
+        // keeps arriving for a moment; those lines are dropped here.
+        if (!this.importOpen || this.importPhase !== "loading") return;
+        this.importReceived++;
+        this.importLastLineTime = Instance.GetGameTime();
+
+        if (args[0] === "--recimport_end") { this.onImportEnd(); return; }
+        if (args[0] !== "--recimport") throw new Error(`unknown command ${args[0]}`);
+        this.onImportRecordingLine(args);
+    }
+
+    private onImportStart(args: string[]) {
+        if (!this.importOpen || this.importPhase !== "awaitStart") return;
+        if (args[1] !== Instance.GetMapName()) {
+            // The map name comes out of the file and ends up in a console command (HUD hint): keep plain characters only.
+            const fileMap = (args[1] ?? "").replace(/[^A-Za-z0-9_.\-]/g, "").substring(0, 64) || "another map";
+            this.failImport(`${this.importFileLabel()} is for ${fileMap}!`);
+            return;
+        }
+
+        const total = parseInt(args[2] ?? "", 10);
+        if (isNaN(total) || total < 1 || total > REPLAY_MAX_IMPORT_LINES) throw new Error("bad line count");
+
+        this.importPhase = "loading";
+        this.importTotal = total;
+        this.importReceived = 0;
+        this.importPending.clear();
+        this.importDecoded = new Array(MAX_EXECUTE_SLOTS).fill(null);
+        this.importLastLineTime = Instance.GetGameTime();
+        this.refreshImportUi();
+    }
+
+    private onImportRecordingLine(args: string[]) {
+        const m = /^p(\d+)$/.exec(args[1] ?? "");
+        const slot = m ? parseInt(m[1], 10) : 0;
+        if (slot < 1 || slot > MAX_EXECUTE_SLOTS) throw new Error("bad player slot");
+        const kind = args[2];
+
+        if (args.length === 3 && kind === "start") {
+            if (this.importPending.has(slot) || this.importDecoded[slot - 1]) throw new Error(`duplicate p${slot}`);
+            this.importPending.set(slot, []);
+            return;
+        }
+
+        const chunks = this.importPending.get(slot);
+        if (!chunks) throw new Error(`p${slot} data without start`);
+        if (args.length === 3) { chunks.push(kind); return; }
+
+        if (args.length === 4 && kind === "end") {
+            const data = chunks.join("");
+            if (RecordingCodec.checksum(data) !== args[3]) throw new Error(`p${slot} checksum mismatch`);
+            this.importDecoded[slot - 1] = RecordingCodec.decode(data);
+            this.importPending.delete(slot);
+            return;
+        }
+        throw new Error("malformed line");
+    }
+
+    private onImportEnd() {
+        if (this.importReceived !== this.importTotal) throw new Error(`expected ${this.importTotal} lines, got ${this.importReceived}`);
+        if (this.importPending.size > 0) throw new Error("unterminated recording");
+        const count = this.importDecoded.filter(r => r !== null).length;
+        if (count === 0) throw new Error("no recordings in file");
+
+        recorder.importRecordings(this.importDecoded);
+        Feedback.success(`> Replay imported (${count} recording${count === 1 ? "" : "s"}).`);
+
+        // Let the bar run up to 100% before the menu closes (updateImport closes it).
+        this.importPhase = "finishing";
+        this.importHoldTicks = REPLAY_IMPORT_FINISH_HOLD_TICKS;
+    }
+
+    // ---- import UI ----
+    /**
+     * Shows the instruction panel until the import has started, then only the progress bar (and the instruction
+     * panel again if the import fails). Advances the bar. Returns true once the bar has reached its target.
+     */
+    private refreshImportUi(): boolean {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return true;
+
+        const wantBar = this.importPhase === "loading" || this.importPhase === "finishing";
+        if (wantBar !== this.importBarShown) {
+            this.importBarShown = wantBar;
+            layout.SetHasClass("pu_replay_import_bar", "Active", wantBar);
+            layout.SetHasClass("pu_replay_import", "Active", !wantBar);
+        }
+
+        let target = 0;
+        if (this.importPhase === "loading") target = 100 * this.importReceived / Math.max(1, this.importTotal);
+        else if (this.importPhase === "finishing") target = 100;
+        const barFull = this.importBar.advance(layout, target);
+
+        if (!wantBar) {
+            const text = this.importPhase === "awaitStart" ? `Looking for  ${this.importFileName}.log ...` : "Waiting for the file name...";
+            hudLayouts.setCachedText(layout, "pu_replay_import", "ri_status", text);
+        }
+        return barFull;
+    }
+}
+
 /** The practice toolbar: categories, selection, buttons and actions. */
 class Toolbar {
     zoomState = false;
@@ -6012,6 +6713,7 @@ class Toolbar {
 
     toggleToolbar() {
         if (Menus.isOpen("settings") || Menus.isOpen("weaponMenu")) return;
+        if (Menus.isAnyOpen("replay")) { replayTransfer.closeMenu(); return; }
         if (Menus.isActive("recording")) return;
         if (Menus.isOpen("teleport")) { teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); return; }
         if (Menus.isAnyOpen("lineup")) return;
@@ -6068,6 +6770,14 @@ class MenuInput {
         if (Menus.isActive("recording")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
                 recorder.handleRecordAction();
+                playersService.closeBuyMenu(playerSlot);
+            }
+            return;
+        }
+
+        if (Menus.isAnyOpen("replay")) {
+            if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
+                replayTransfer.closeMenu();
                 playersService.closeBuyMenu(playerSlot);
             }
             return;
@@ -6217,6 +6927,7 @@ class ConsoleCommands {
         commands.registerToggleCommand("xray",      "xray",      "X-Ray (Global)");
         commands.registerToggleCommand("godmode",   "godmode",   "Godmode",   { feedback: true });
         commands.registerToggleCommand("autoregen", "autoregen", "AutoRegen", { feedback: true });
+        commands.registerToggleCommand("mending",   "mending",   "Mending",   { feedback: true });
         commands.registerToggleCommand("printflash",   "print_flash",   "Print Flash");
         commands.registerToggleCommand("printnade",    "print_nade",    "Print Nade flight time");
         commands.registerToggleCommand("printdamage",  "print_damage",  "Print Damage (OnPlayerDamage)");
@@ -6259,7 +6970,7 @@ class ConsoleCommands {
     }
 
     private static registerHelpCommand() {
-        commands.registerCommand("practiceutils", ConsoleCommands.printHelp);
+        commands.registerCommand("practiceutils", ConsoleCommands.practiceutilsCommand);
     }
 
     // ---- command handlers ----------------------------------------------------
@@ -6485,14 +7196,42 @@ class ConsoleCommands {
         if (arg === "T") teamFilter = TEAM_T;
         else if (arg === "CT") teamFilter = TEAM_CT;
         else if (arg !== "") { TextUtil.printToConsole("> Usage: placebots [T/CT]"); return; }
-        const teamBots = () => playersService.getBots().filter(b => teamFilter === null || b.GetTeamNumber() === teamFilter);
-        const targetCount = Math.min(history.length, MAX_PLACED_BOTS);
-        const needed = targetCount - teamBots().length;
-        if (needed > 0) {
-            for (let i = 0; i < needed; i++) Console.ServerCommand(playersService.botAddCommand(teamFilter));
-            TextUtil.printToConsole(`> Adding ${needed} bot(s), waiting for spawn...`);
-            scheduler.waitUntil(() => teamBots().length >= targetCount, 60).then(() => bots.placeBotsOnHistory(history, teamFilter));
-        } else bots.placeBotsOnHistory(history, teamFilter);
+        // Every saved position is played by a bot of the team it was saved for; `placebots T` / `placebots CT` only
+        // uses the positions saved for that team.
+        const entries = history.slice(0, MAX_PLACED_BOTS).filter(e => teamFilter === null || e.team === teamFilter);
+        if (entries.length === 0) { TextUtil.printToConsole(`> No positions saved for ${arg}.`); return; }
+
+        const neededByTeam = new Map<number, number>();
+        let teamless = 0;
+        for (const e of entries) {
+            const team = e.team ?? 0;
+            if (playersService.isPlayableTeam(team)) neededByTeam.set(team, (neededByTeam.get(team) || 0) + 1);
+            else teamless++;
+        }
+        const botsOf = (team: number) => playersService.getBots().filter(b => b.GetTeamNumber() === team).length;
+        const missingForTeam = (team: number) => Math.max(0, (neededByTeam.get(team) || 0) - botsOf(team));
+        // Teamless positions take any bot that no T / CT position needs.
+        const missingTeamless = () => {
+            let reserved = 0;
+            for (const [team, count] of neededByTeam) reserved += Math.min(count, botsOf(team));
+            return Math.max(0, teamless - (playersService.getBots().length - reserved));
+        };
+        const countMissing = () => {
+            let missing = missingTeamless();
+            for (const team of neededByTeam.keys()) missing += missingForTeam(team);
+            return missing;
+        };
+
+        if (countMissing() === 0) { bots.placeBotsOnHistory(entries); return; }
+        const toAdd = countMissing();
+        for (const team of neededByTeam.keys()) {
+            const n = missingForTeam(team);
+            for (let i = 0; i < n; i++) Console.ServerCommand(playersService.botAddCommand(team as PlayableTeam));
+        }
+        const nTeamless = missingTeamless();
+        for (let i = 0; i < nTeamless; i++) Console.ServerCommand(playersService.botAddCommand(null));
+        TextUtil.printToConsole(`> Adding ${toAdd} bot(s), waiting for spawn...`);
+        scheduler.waitUntil(() => countMissing() === 0, 60).then(() => bots.placeBotsOnHistory(entries));
     }
 
     private static botAttack2(argStr: string) {
@@ -6620,6 +7359,7 @@ class ConsoleCommands {
     }
 
     private static closeHud() {
+        replayTransfer.closeMenu(false, false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         lineupMenus.closeLineupAndHistoryMenus();
         toolbar.closeToolbar();
@@ -6644,6 +7384,7 @@ class ConsoleCommands {
     }
 
     private static closeMenus() {
+        replayTransfer.closeMenu(true, false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         if (Menus.isOpen("weaponMenu")) weapons.closeWeaponMenu();
         lineupMenus.closeLineupAndHistoryMenus();
@@ -6702,6 +7443,12 @@ class ConsoleCommands {
         EntityUtil.fireByName("pu_duck_hint", "kill");
     }
 
+    /** `practiceutils` prints the help; `practiceutils --recimport...` lines are the replay import (see ReplayTransfer). */
+    private static practiceutilsCommand(argStr: string) {
+        if (replayTransfer.handleImportCommand(argStr)) return;
+        ConsoleCommands.printHelp();
+    }
+
     private static printHelp() {
         TextUtil.printToConsole(`\n> ═══════════════════════════════════════`);
         TextUtil.printToConsole(`> Available practiceutils commands:`);
@@ -6725,6 +7472,7 @@ class GameLoop {
         const now = Instance.GetGameTime();
 
         countdown.updateCountdown(now);
+        replayTransfer.update(now);
 
         if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
         else GameLoop.tickNormally(pawn, now);
@@ -6737,7 +7485,7 @@ class GameLoop {
         hudFeed.activeReplayTime = null;
         if (pawn) {
             playersService.updatePlayerStateHistory(pawn);
-            throws.processGrenades(pawn, now);
+            throws.processGrenades(now);
             menuInput.dispatchMenuInput(pawn);
         }
         scanner.drawTargetZone(pawn);
@@ -6749,7 +7497,6 @@ class GameLoop {
         if (pawn) {
             recorder.updateExecuteState(pawn, now);
             playersService.updatePlayerStateHistory(pawn);
-            throws.updateAutosaveState(pawn);
         }
         throws.updateAllPawnThrowInputs();
         floatingTexts.updateFloatingTexts();
@@ -6757,7 +7504,7 @@ class GameLoop {
 
         if (pawn && lineupMenus.isWaitingForReference) throws.trackAndCatchReferenceThrow(pawn);
 
-        if (pawn) throws.processGrenades(pawn, now);
+        if (pawn) throws.processGrenades(now);
         flashbangs.updateFlashbangTracking();
         spottedService.updateSpottedDetection(now);
         if (pawn) menuInput.dispatchMenuInput(pawn);
@@ -6795,6 +7542,12 @@ class GameEvents {
         GameEvents.registerGunFire();
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
+        GameEvents.registerChat();
+    }
+
+    // ---- chat: the replay import takes its file name from here ------------------
+    private static registerChat() {
+        Instance.OnPlayerChat(({ player, text }) => replayTransfer.onChat(player, text));
     }
 
     // ---- map / script activation ------------------------------------------------
@@ -6951,6 +7704,7 @@ class GameEvents {
         Instance.OnPlayerDamage(({ player, damage, inflictor, weapon, hitGroup }) => {
             if (!player) return;
             if (SETTINGS.godmode.value) player.SetHealth(100);
+            armorMending.onDamage(player);
 
             if (SETTINGS.floating_damage_text.value) {
                 const pos = player.GetAbsOrigin();
@@ -6969,7 +7723,7 @@ class GameEvents {
                 [`${targetName}`, "Grey"],
                 [" received ", "Default"],
                 [dmgAmount + " ", "Red"],
-                ["damage: ", "Default"],
+                ["damage:", "Default"],     // no trailing space: the gap to the icon is the icon's left margin
                 [null, null, weaponIcon],
                 [hitGroupName ? `(${hitGroupName})` : "", "Olive"],
             ];
@@ -7006,6 +7760,7 @@ const bots = new BotService();
 const hudLayouts = new HudLayouts();
 const hudFeed = new HudMessageFeed();
 const floatingTexts = new FloatingTexts();
+const armorMending = new ArmorMending();
 const scanner = new LineupScanner();
 const throws = new ThrowTracker();
 const recorder = new ExecuteRecorder();
@@ -7021,5 +7776,6 @@ const teleportMenu = new TeleportMenu();
 const lineupMenus = new LineupMenus();
 const toolbar = new Toolbar();
 const menuInput = new MenuInput();
+const replayTransfer = new ReplayTransfer();
 
 Bootstrap.start();
