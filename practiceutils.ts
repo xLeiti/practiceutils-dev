@@ -139,6 +139,12 @@ const SETTINGS = {
     xray:                   boolSetting(true, "See all players through walls via glow outline."),
     godmode:                boolSetting(true, "Godmode — players/bots are healed to 100 after taking damage."),
     autoregen:              boolSetting(false, "Auto-regeneration via sv_regeneration_force_on."),
+    keypresses:             boolSetting(false, "Show a keypress overlay (WASD, SPACE, SHIFT, CTRL, M1, M2). Move it via 'Change Position' in the settings menu."),
+    keypresses_x:           numberSetting("int", 6, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
+    keypresses_y:           numberSetting("int", 734, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
+    keypresses_screen_w:    numberSetting("int", 1920, 640, 7680, "Keypress overlay positioning: width of the HUD area in pixels. 1920 is right for 16:9 when the HUD scales to 1080p; use e.g. 3840 on 4K if the overlay cannot reach the right edge."),
+    keypresses_screen_h:    numberSetting("int", 1080, 360, 4320, "Keypress overlay positioning: height of the HUD area in pixels (see keypresses_screen_w)."),
+    keypresses_drag_speed:  numberSetting("int", 100, 10, 400, "Keypress overlay positioning: how fast the overlay follows the mouse, in percent."),
     mending:                boolSetting(true, "Mending — armor is restored to 100 as soon as it drops (players and bots)."),
     pip_preview:            boolSetting(true, "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)."),
     grenade_trails:         boolSetting(true, "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)."),
@@ -477,7 +483,7 @@ const PU_TOOLBAR_CATEGORIES = [
 ];
 /** Settings shown as on/off buttons in the settings window (button id `pu_toggle_<name>`). */
 const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
-    "xray", "godmode", "autoregen",
+    "xray", "godmode", "autoregen", "keypresses",
     "posballoons", "posballoons_keepangle",
     "spawnsquares", "spawnsquares_keepangle",
     "noblind", "play_sounds",
@@ -1110,7 +1116,7 @@ type MenuId =
     | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
-type ActivityId = "countdown" | "recording" | "scanning";
+type ActivityId = "countdown" | "recording" | "scanning" | "keypositioning";
 
 type StateId = MenuId | ActivityId;
 
@@ -1138,6 +1144,7 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     countdown:       () => countdown.COUNTDOWN_STATE.active,
     recording:       () => recorder.activeRecordSlot !== -1,
     scanning:        () => scanner.isScanning,
+    keypositioning:  () => keypresses.isPositioning,
 };
 
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
@@ -1170,16 +1177,16 @@ type OpenRule = {
  * e.g. the teleport menu may open on top of settings/weapon menus, but the lineup menus may not.
  */
 const OPEN_RULES: Record<MenuId, OpenRule> = {
-    toolbar:         { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.replay] },
-    settings:        { closes: ["weaponMenu"], blockedBy: [...MENU_GROUPS.lineupAndHistory] },
-    weaponMenu:      { closes: ["settings"],   blockedBy: [...MENU_GROUPS.lineupAndHistory] },
-    teleport:        { blockedBy: ["teleport", ...MENU_GROUPS.lineupAndHistory] },
-    lineupTarget:    { blockedBy: [...MENU_GROUPS.modal, "grenadeHistory"] },
-    lineupScanSetup: { blockedBy: [...MENU_GROUPS.modal, "grenadeHistory"] },
-    lineupResult:    { blockedBy: [] },
-    grenadeHistory:  { blockedBy: [...MENU_GROUPS.modal, ...MENU_GROUPS.lineup] },
-    replayExport:    { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
-    replayImport:    { blockedBy: [...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
+    toolbar:         { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.replay] },
+    settings:        { closes: ["weaponMenu"], blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
+    weaponMenu:      { closes: ["settings"],   blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
+    teleport:        { blockedBy: ["keypositioning", "teleport", ...MENU_GROUPS.lineupAndHistory] },
+    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory"] },
+    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory"] },
+    lineupResult:    { blockedBy: ["keypositioning"] },
+    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup] },
+    replayExport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
+    replayImport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
 
 /**
@@ -1189,15 +1196,16 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
  */
 const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot copies its weapon (not blocked by the weapon menu). */
-    botWeaponEquip:      ["countdown", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
-    spawnSquareTeleport: ["countdown", "teleport", "lineupTarget", "lineupResult", "grenadeHistory"],
-    posBalloonTeleport:  ["teleport"],
+    botWeaponEquip:      ["countdown", "keypositioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
+    spawnSquareTeleport: ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory"],
+    posBalloonTeleport:  ["teleport", "keypositioning"],
     /** Selecting / activating toolbar buttons. */
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
 };
 
 /** Bottom hint line: the first active state wins, so the order is the priority. */
 const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
+    ["keypositioning"  , "[USE] Confirm Position   ·   [RELOAD] Abort   ·   Click the Box to Pick It Up, Move the Mouse, Click Again to Drop"],
     ["countdown"       , "Get ready..."],
     ["recording"       , "[RELOAD] Finish Recording"],
     ["scanning"        , "[RELOAD] Abort   ·   [INSPECT] Toggle Visibility"],
@@ -6767,6 +6775,11 @@ class MenuInput {
             return;
         }
 
+        if (Menus.isActive("keypositioning")) {
+            keypresses.handlePositionInput(pawn);
+            return;
+        }
+
         if (Menus.isActive("recording")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
                 recorder.handleRecordAction();
@@ -6843,6 +6856,8 @@ class HudClickRouter {
             weapons.handleWeaponMenuClick(buttonId.substring("pu_wm_".length));
             return;
         }
+        if (buttonId === "pu_keys_move") { keypresses.startPositioning(); return; }
+        if (buttonId === "pu_keys_box" || buttonId === "pu_keys_catcher") { keypresses.handleBoxClick(); return; }
         if (buttonId === "pu_settings_close") { settings.closeSettingsMenu(); return; }
         if (buttonId.startsWith("pu_cat_")) {
             const tab = PU_SETTINGS_TABS.find(t => buttonId === `pu_cat_${t.id}`);
@@ -6958,6 +6973,9 @@ class ConsoleCommands {
         };
         for (const [name, fn] of Object.entries(UI_COMMANDS)) commands.registerCommand(name, () => fn());
         for (const alias of ["weaponmenu", "wmenu", "prac_weaponmenu"]) commands.registerCommand(alias, () => weapons.toggleWeaponMenu());
+        // Fired many times per tick by the cfg-remapped mouse axes (+remapmouse); the first argument is the movement.
+        commands.registerCommand("pu_mouse_x", (argStr) => keypresses.addMouseDelta(parseFloat(TextUtil.splitArgs(argStr)[0] ?? ""), 0));
+        commands.registerCommand("pu_mouse_y", (argStr) => keypresses.addMouseDelta(0, parseFloat(TextUtil.splitArgs(argStr)[0] ?? "")));
     }
 
     private static registerSettingsCommand() {
@@ -7384,6 +7402,7 @@ class ConsoleCommands {
     }
 
     private static closeMenus() {
+        keypresses.abortPositioning(false);
         replayTransfer.closeMenu(true, false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         if (Menus.isOpen("weaponMenu")) weapons.closeWeaponMenu();
@@ -7458,6 +7477,259 @@ class ConsoleCommands {
     }
 }
 
+/**
+ * Keypress overlay (setting `keypresses`, off by default): lights up the HUD keys (`pu_key_*` panels in the layout)
+ * while the host holds the matching input. Only class changes are sent, and the state is re-sent periodically
+ * so a re-created HUD layout cannot stay out of sync. A key stays lit for RELEASE_HOLD_TICKS ticks after its
+ * input is released (pressing it again within that time keeps it lit and restarts the wait), and a press that
+ * starts and ends inside a single tick (`+attack;-attack`) still lights it.
+ *
+ * Position: `keypresses_x` / `keypresses_y` (HUD px from the top-left) are shown as binary numbers:
+ * `pu_keys_xb0..12` / `pu_keys_yb0..12` are spacer panels 1, 2, 4 ... 4096 px wide/high that are visible while
+ * their bit is set, so every pixel position needs only 26 panels and no per-pixel CSS classes.
+ *
+ * "Change Position" (settings menu): hides the toolbar, closes the settings menu, enables input capture (the mouse
+ * cursor appears) and shows a grey box around the overlay. The box is a button: clicking it picks the overlay up
+ * (the box turns red, `+remapmouse`), the mouse deltas received through `pu_mouse_x` / `pu_mouse_y` (several per
+ * tick, summed here and applied on the next tick) move it, and the next click anywhere drops it (`-remapmouse`).
+ * (The engine only reports clicks, not button down/up, so a hold-and-drag gesture is not possible.)
+ * USE confirms, RELOAD aborts; both restore the toolbar and reopen the settings menu.
+ */
+class KeypressDisplay {
+    private static readonly ROOT_PANEL = "pu_keys";
+    private static readonly BOX_PANEL = "pu_keys_box";
+    private static readonly CATCHER_PANEL = "pu_keys_catcher";
+    private static readonly RESYNC_TICKS = 64;
+    private static readonly POSITION_BITS = 13;
+
+    /** Ticks a key stays lit after its input was released (a press inside that time restarts the count). */
+    private static readonly RELEASE_HOLD_TICKS = 4;
+
+    /** Size of the overlay's content in HUD px (the red box adds a few px around it). */
+    private static readonly OVERLAY_W = 360;
+    private static readonly OVERLAY_H = 156;
+
+    /** Overlay pixels per unit received from pu_mouse_x / pu_mouse_y (times keypresses_drag_speed). Negate a value to invert that axis. */
+    private static readonly DRAG_SCALE_X = 1;
+    private static readonly DRAG_SCALE_Y = 1;
+
+    private readonly keys: { panelId: string, input: CSInputs }[] = [
+        { panelId: "pu_key_w",     input: CSInputs.FORWARD },
+        { panelId: "pu_key_a",     input: CSInputs.LEFT },
+        { panelId: "pu_key_s",     input: CSInputs.BACK },
+        { panelId: "pu_key_d",     input: CSInputs.RIGHT },
+        { panelId: "pu_key_space", input: CSInputs.JUMP },
+        { panelId: "pu_key_shift", input: CSInputs.WALK },
+        { panelId: "pu_key_ctrl",  input: CSInputs.DUCK },
+        { panelId: "pu_key_m1",    input: CSInputs.ATTACK },
+        { panelId: "pu_key_m2",    input: CSInputs.ATTACK2 },
+    ];
+
+    /** Last class state sent per panel (`Pressed` for keys, `On` for position bits); cleared to force a resend. */
+    private sent = new Map<string, boolean>();
+
+    /** Per key: ticks left until it is shown as released (reset to RELEASE_HOLD_TICKS on every tick the input is down). */
+    private holdLeft = new Map<string, number>();
+
+    private shownVisible: boolean | null = null;
+
+    private shownBoxText = "";
+
+    /** Last speed text sent to the HUD (only re-sent when the rounded value changes). */
+    private shownSpeed = "";
+
+    private ticksSinceSync = 0;
+
+    private positioning = false;
+
+    /** The overlay is picked up and follows the mouse (box shown in red). */
+    private carrying = false;
+
+    private reopenToolbar = false;
+
+    /** Working position while positioning (fractional so slow mouse movement is not lost). */
+    private dragX = 0;
+
+    private dragY = 0;
+
+    /** Position before positioning started (restored on abort). */
+    private startX = 0;
+
+    private startY = 0;
+
+    /** pu_mouse_x / pu_mouse_y fire several times per tick: they are summed here, applied on the next tick, then cleared. */
+    private mouseDx = 0;
+
+    private mouseDy = 0;
+
+    get isPositioning(): boolean { return this.positioning; }
+
+    addMouseDelta(dx: number, dy: number) {
+        if (!this.carrying) return;
+        if (Number.isFinite(dx)) this.mouseDx += dx;
+        if (Number.isFinite(dy)) this.mouseDy += dy;
+    }
+
+    startPositioning() {
+        if (this.positioning) return;
+        if (Menus.isActive("scanning") || Menus.isActive("recording") || Menus.isActive("countdown")) {
+            Feedback.error("> Cannot change the keypress overlay position right now.");
+            return;
+        }
+        this.startX = this.clampX(SETTINGS.keypresses_x.value);
+        this.startY = this.clampY(SETTINGS.keypresses_y.value);
+        this.dragX = this.startX;
+        this.dragY = this.startY;
+        this.carrying = false;
+        this.mouseDx = 0;
+        this.mouseDy = 0;
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        settings.closeSettingsMenu();
+        this.positioning = true;
+        hudLayouts.getHudLayout()?.SetInputCaptureEnabled(0, true);
+        hudLayouts.updatePersistentOverlay();
+    }
+
+    /** Click on the box (pick up) or on the full-screen catcher that exists while the overlay is picked up (drop). */
+    handleBoxClick() {
+        if (!this.positioning) return;
+        if (this.carrying) this.stopCarrying();
+        else this.startCarrying();
+    }
+
+    private startCarrying() {
+        if (this.carrying) return;
+        this.carrying = true;
+        this.mouseDx = 0;
+        this.mouseDy = 0;
+        Console.ServerCommand("+remapmouse");
+    }
+
+    private stopCarrying() {
+        if (!this.carrying) return;
+        this.carrying = false;
+        this.mouseDx = 0;
+        this.mouseDy = 0;
+        Console.ServerCommand("-remapmouse");
+    }
+
+    /** Ends positioning mode. `confirm` keeps the dragged position, otherwise the old one is restored. */
+    private finishPositioning(confirm: boolean, reopenSettings: boolean) {
+        if (!this.positioning) return;
+        this.stopCarrying();
+        this.positioning = false;
+        hudLayouts.getHudLayout()?.SetInputCaptureEnabled(0, false);
+        const x = this.clampX(confirm ? this.dragX : this.startX);
+        const y = this.clampY(confirm ? this.dragY : this.startY);
+        SETTINGS.keypresses_x.value = x;
+        SETTINGS.keypresses_y.value = y;
+        if (confirm) TextUtil.printToConsole(`> ✓ Keypress overlay position saved. To keep it: settings --keypresses_x ${x} --keypresses_y ${y}`);
+        else TextUtil.printToConsole("> Keypress overlay position unchanged.");
+        const restoreToolbar = this.reopenToolbar;
+        this.reopenToolbar = false;
+        hudLayouts.updatePersistentOverlay();
+        if (reopenSettings) {
+            if (restoreToolbar) toolbar.reopenToolbarAtCategory(toolbar.PU_STATE.selectedCategoryIndex, toolbar.PU_STATE.selectedSubIndex);
+            settings.openSettingsMenu();
+        }
+    }
+
+    /** For script shutdown / closing every menu: leaves positioning mode without reopening the settings menu. */
+    abortPositioning(reopenSettings: boolean) { this.finishPositioning(false, reopenSettings); }
+
+    /** Called from the menu input dispatch while positioning is active. */
+    handlePositionInput(pawn: CSPlayerPawn) {
+        if (pawn.WasInputJustPressed(CSInputs.USE)) this.finishPositioning(true, true);
+        else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) this.finishPositioning(false, true);
+    }
+
+    /** The overlay must stay fully inside the HUD area (keypresses_screen_w / _h). */
+    private maxX(): number { return Math.max(0, SETTINGS.keypresses_screen_w.value - KeypressDisplay.OVERLAY_W); }
+
+    private maxY(): number { return Math.max(0, SETTINGS.keypresses_screen_h.value - KeypressDisplay.OVERLAY_H); }
+
+    private clampX(v: number): number { return Math.round(Math.min(Math.max(v, 0), this.maxX())); }
+
+    private clampY(v: number): number { return Math.round(Math.min(Math.max(v, 0), this.maxY())); }
+
+    private setPanelClass(layout: HudLayout, panelId: string, cls: string, on: boolean) {
+        const key = `${panelId}.${cls}`;
+        if (this.sent.get(key) === on) return;
+        this.sent.set(key, on);
+        layout.SetHasClass(panelId, cls, on);
+    }
+
+    private applyDrag() {
+        if (this.carrying) {
+            const speed = SETTINGS.keypresses_drag_speed.value / 100;
+            this.dragX = Math.min(Math.max(this.dragX + this.mouseDx * KeypressDisplay.DRAG_SCALE_X * speed, 0), this.maxX());
+            this.dragY = Math.min(Math.max(this.dragY + this.mouseDy * KeypressDisplay.DRAG_SCALE_Y * speed, 0), this.maxY());
+        }
+        this.mouseDx = 0;
+        this.mouseDy = 0;
+    }
+
+    /** Horizontal (x/y) speed in whole units per second, shown in the free space left of W (the "u/s" label is static in the layout). */
+    private syncSpeed(layout: HudLayout, pawn: CSPlayerPawn | null) {
+        let speed = 0;
+        if (pawn !== null) {
+            const v = pawn.GetAbsVelocity();
+            speed = Math.round(Math.hypot(v.x, v.y));
+            if (!Number.isFinite(speed)) speed = 0;
+        }
+        const text = `${speed}`;
+        if (text === this.shownSpeed) return;
+        this.shownSpeed = text;
+        layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_speed", text);
+    }
+
+    private syncPosition(layout: HudLayout) {
+        const x = this.positioning ? this.clampX(this.dragX) : this.clampX(SETTINGS.keypresses_x.value);
+        const y = this.positioning ? this.clampY(this.dragY) : this.clampY(SETTINGS.keypresses_y.value);
+        for (let bit = 0; bit < KeypressDisplay.POSITION_BITS; bit++) {
+            this.setPanelClass(layout, `pu_keys_xb${bit}`, "On", ((x >> bit) & 1) === 1);
+            this.setPanelClass(layout, `pu_keys_yb${bit}`, "On", ((y >> bit) & 1) === 1);
+        }
+        this.setPanelClass(layout, KeypressDisplay.BOX_PANEL, "On", this.positioning);
+        this.setPanelClass(layout, KeypressDisplay.BOX_PANEL, "Selected", this.positioning && this.carrying);
+        this.setPanelClass(layout, KeypressDisplay.CATCHER_PANEL, "On", this.positioning && this.carrying);
+        const text = this.positioning ? `X ${x}   Y ${y}` : "";
+        if (text !== this.shownBoxText) {
+            this.shownBoxText = text;
+            layout.SetDialogVariableString(KeypressDisplay.BOX_PANEL, "keys_pos", text);
+        }
+    }
+
+    update(pawn: CSPlayerPawn | null | undefined) {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        if (++this.ticksSinceSync >= KeypressDisplay.RESYNC_TICKS) {
+            this.ticksSinceSync = 0;
+            this.sent.clear();
+            this.shownVisible = null;
+            this.shownBoxText = "";
+            this.shownSpeed = "";
+        }
+        if (this.positioning) this.applyDrag();
+        const enabled = SETTINGS.keypresses.value || this.positioning;
+        if (this.shownVisible !== enabled) {
+            this.shownVisible = enabled;
+            layout.SetHasClass(KeypressDisplay.ROOT_PANEL, "Hidden", !enabled);
+        }
+        this.syncPosition(layout);
+        if (!enabled) return;
+        const livePawn = pawn && pawn.IsValid() ? pawn : null;
+        this.syncSpeed(layout, livePawn);
+        for (const key of this.keys) {
+            // "Just pressed" also catches a press that began and ended within this tick.
+            const down = livePawn !== null && (livePawn.IsInputPressed(key.input) || livePawn.WasInputJustPressed(key.input));
+            const left = this.holdLeft.get(key.panelId) ?? 0;
+            this.holdLeft.set(key.panelId, down ? KeypressDisplay.RELEASE_HOLD_TICKS : Math.max(0, left - 1));
+            this.setPanelClass(layout, key.panelId, "Pressed", down || left > 0);
+        }
+    }
+}
+
 /** The per-tick think function. */
 class GameLoop {
     private static lastWeaponMenuRefresh = 0;
@@ -7476,6 +7748,8 @@ class GameLoop {
 
         if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
         else GameLoop.tickNormally(pawn, now);
+
+        keypresses.update(pawn);
 
         Instance.SetNextThink(Instance.GetGameTime());
     }
@@ -7574,6 +7848,7 @@ class GameEvents {
 
         menuInput.menuNavActive = false;
         Console.ServerCommand("-menu_nav");
+        Console.ServerCommand("-remapmouse");
 
         positions.currentSpawns = [];
         grenadeHistoryService.ensureLoaded();
@@ -7758,6 +8033,7 @@ const cvars = new CvarService();
 const weapons = new WeaponService();
 const bots = new BotService();
 const hudLayouts = new HudLayouts();
+const keypresses = new KeypressDisplay();
 const hudFeed = new HudMessageFeed();
 const floatingTexts = new FloatingTexts();
 const armorMending = new ArmorMending();

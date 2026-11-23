@@ -84,6 +84,15 @@
                             <Label class="PuToggleLabel" text="{s:autoregen_value}" />
                         </Button>
                     </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Keypress Display (WASD, SPACE, SHIFT, CTRL, Mouse)" />
+                        <Button id="pu_keys_move" class="PuToggleButton PuKeysMoveBtn">
+                            <Label class="PuToggleLabel" text="Change Position" />
+                        </Button>
+                        <Button id="pu_toggle_keypresses" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:keypresses_value}" />
+                        </Button>
+                    </Panel>
                 </Panel>
 
                 <Panel id="pu_page_lineup" class="PuPage">
@@ -1606,6 +1615,345 @@
                 <Label id="pu_msg_p4_19" class="PuMessageText" text="{s:msg_p4_19}" />
                 <Panel id="pu_msg_p4_19_img" class="PuMessageInlineIcon" />
                 <Label id="pu_msg_p5_19" class="PuMessageText" text="{s:msg_p5_19}" />
+            </Panel>
+        </Panel>
+
+        <!-- ============================ KEYPRESS OVERLAY (setting: keypresses) ============================ -->
+        <!-- Full-screen click catcher, only visible while the overlay is picked up (click anywhere = drop) -->
+        <Button id="pu_keys_catcher" class="PuKeysCatcher" />
+        <Panel id="pu_keys" class="PuKeys Hidden" hittest="false">
+            <Panel class="PuKeysYStack" hittest="false">
+                <Panel id="pu_keys_yb0" class="PuKeysYb PuKeysYb0" hittest="false" />
+                <Panel id="pu_keys_yb1" class="PuKeysYb PuKeysYb1 On" hittest="false" />
+                <Panel id="pu_keys_yb2" class="PuKeysYb PuKeysYb2 On" hittest="false" />
+                <Panel id="pu_keys_yb3" class="PuKeysYb PuKeysYb3 On" hittest="false" />
+                <Panel id="pu_keys_yb4" class="PuKeysYb PuKeysYb4 On" hittest="false" />
+                <Panel id="pu_keys_yb5" class="PuKeysYb PuKeysYb5" hittest="false" />
+                <Panel id="pu_keys_yb6" class="PuKeysYb PuKeysYb6 On" hittest="false" />
+                <Panel id="pu_keys_yb7" class="PuKeysYb PuKeysYb7 On" hittest="false" />
+                <Panel id="pu_keys_yb8" class="PuKeysYb PuKeysYb8" hittest="false" />
+                <Panel id="pu_keys_yb9" class="PuKeysYb PuKeysYb9 On" hittest="false" />
+                <Panel id="pu_keys_yb10" class="PuKeysYb PuKeysYb10" hittest="false" />
+                <Panel id="pu_keys_yb11" class="PuKeysYb PuKeysYb11" hittest="false" />
+                <Panel id="pu_keys_yb12" class="PuKeysYb PuKeysYb12" hittest="false" />
+            </Panel>
+            <Panel class="PuKeysXRow" hittest="false">
+                <Panel id="pu_keys_xb0" class="PuKeysXb PuKeysXb0" hittest="false" />
+                <Panel id="pu_keys_xb1" class="PuKeysXb PuKeysXb1 On" hittest="false" />
+                <Panel id="pu_keys_xb2" class="PuKeysXb PuKeysXb2 On" hittest="false" />
+                <Panel id="pu_keys_xb3" class="PuKeysXb PuKeysXb3" hittest="false" />
+                <Panel id="pu_keys_xb4" class="PuKeysXb PuKeysXb4" hittest="false" />
+                <Panel id="pu_keys_xb5" class="PuKeysXb PuKeysXb5" hittest="false" />
+                <Panel id="pu_keys_xb6" class="PuKeysXb PuKeysXb6" hittest="false" />
+                <Panel id="pu_keys_xb7" class="PuKeysXb PuKeysXb7" hittest="false" />
+                <Panel id="pu_keys_xb8" class="PuKeysXb PuKeysXb8" hittest="false" />
+                <Panel id="pu_keys_xb9" class="PuKeysXb PuKeysXb9" hittest="false" />
+                <Panel id="pu_keys_xb10" class="PuKeysXb PuKeysXb10" hittest="false" />
+                <Panel id="pu_keys_xb11" class="PuKeysXb PuKeysXb11" hittest="false" />
+                <Panel id="pu_keys_xb12" class="PuKeysXb PuKeysXb12" hittest="false" />
+                <Panel class="PuKeysContent" hittest="false">
+                    <Panel class="PuKeysBoard">
+                        <Panel class="PuKeysRow PuKeysRow--1">
+                            <Panel class="PuKeysSpacer">
+                                <Label id="pu_keys_speed" class="PuKeysSpeedNum" text="{s:keys_speed}" />
+                                <Label class="PuKeysSpeedUnit" text="u/s" />
+                            </Panel>
+                            <Panel id="pu_key_w" class="PuKey">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW41" />
+                                    <Panel class="PuS PuO13 PuW41" />
+                                    <Panel class="PuS PuO12 PuW41" />
+                                    <Panel class="PuS PuO11 PuW41" />
+                                    <Panel class="PuS PuO10 PuW41" />
+                                    <Panel class="PuS PuO9 PuW41" />
+                                    <Panel class="PuS PuO8 PuW41" />
+                                    <Panel class="PuS PuO7 PuW41" />
+                                    <Panel class="PuS PuO6 PuW41" />
+                                    <Panel class="PuS PuO5 PuW41" />
+                                    <Panel class="PuS PuO4 PuW41" />
+                                    <Panel class="PuS PuO3 PuW41" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain" text="W" />
+                                        <Label class="PuKeySub" text="forward" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel class="PuKeysRow PuKeysRow--2">
+                            <Panel id="pu_key_shift" class="PuKey PuKey--mod">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW51" />
+                                    <Panel class="PuS PuO13 PuW51" />
+                                    <Panel class="PuS PuO12 PuW51" />
+                                    <Panel class="PuS PuO11 PuW51" />
+                                    <Panel class="PuS PuO10 PuW51" />
+                                    <Panel class="PuS PuO9 PuW51" />
+                                    <Panel class="PuS PuO8 PuW51" />
+                                    <Panel class="PuS PuO7 PuW51" />
+                                    <Panel class="PuS PuO6 PuW51" />
+                                    <Panel class="PuS PuO5 PuW51" />
+                                    <Panel class="PuS PuO4 PuW51" />
+                                    <Panel class="PuS PuO3 PuW51" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain PuKeyMain--small" text="SHIFT" />
+                                        <Label class="PuKeySub" text="walk" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="pu_key_a" class="PuKey">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW41" />
+                                    <Panel class="PuS PuO13 PuW41" />
+                                    <Panel class="PuS PuO12 PuW41" />
+                                    <Panel class="PuS PuO11 PuW41" />
+                                    <Panel class="PuS PuO10 PuW41" />
+                                    <Panel class="PuS PuO9 PuW41" />
+                                    <Panel class="PuS PuO8 PuW41" />
+                                    <Panel class="PuS PuO7 PuW41" />
+                                    <Panel class="PuS PuO6 PuW41" />
+                                    <Panel class="PuS PuO5 PuW41" />
+                                    <Panel class="PuS PuO4 PuW41" />
+                                    <Panel class="PuS PuO3 PuW41" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain" text="A" />
+                                        <Label class="PuKeySub" text="left" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="pu_key_s" class="PuKey">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW41" />
+                                    <Panel class="PuS PuO13 PuW41" />
+                                    <Panel class="PuS PuO12 PuW41" />
+                                    <Panel class="PuS PuO11 PuW41" />
+                                    <Panel class="PuS PuO10 PuW41" />
+                                    <Panel class="PuS PuO9 PuW41" />
+                                    <Panel class="PuS PuO8 PuW41" />
+                                    <Panel class="PuS PuO7 PuW41" />
+                                    <Panel class="PuS PuO6 PuW41" />
+                                    <Panel class="PuS PuO5 PuW41" />
+                                    <Panel class="PuS PuO4 PuW41" />
+                                    <Panel class="PuS PuO3 PuW41" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain" text="S" />
+                                        <Label class="PuKeySub" text="back" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="pu_key_d" class="PuKey">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW41" />
+                                    <Panel class="PuS PuO13 PuW41" />
+                                    <Panel class="PuS PuO12 PuW41" />
+                                    <Panel class="PuS PuO11 PuW41" />
+                                    <Panel class="PuS PuO10 PuW41" />
+                                    <Panel class="PuS PuO9 PuW41" />
+                                    <Panel class="PuS PuO8 PuW41" />
+                                    <Panel class="PuS PuO7 PuW41" />
+                                    <Panel class="PuS PuO6 PuW41" />
+                                    <Panel class="PuS PuO5 PuW41" />
+                                    <Panel class="PuS PuO4 PuW41" />
+                                    <Panel class="PuS PuO3 PuW41" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain" text="D" />
+                                        <Label class="PuKeySub" text="right" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel class="PuKeysRow PuKeysRow--3">
+                            <Panel id="pu_key_ctrl" class="PuKey PuKey--mod">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW51" />
+                                    <Panel class="PuS PuO13 PuW51" />
+                                    <Panel class="PuS PuO12 PuW51" />
+                                    <Panel class="PuS PuO11 PuW51" />
+                                    <Panel class="PuS PuO10 PuW51" />
+                                    <Panel class="PuS PuO9 PuW51" />
+                                    <Panel class="PuS PuO8 PuW51" />
+                                    <Panel class="PuS PuO7 PuW51" />
+                                    <Panel class="PuS PuO6 PuW51" />
+                                    <Panel class="PuS PuO5 PuW51" />
+                                    <Panel class="PuS PuO4 PuW51" />
+                                    <Panel class="PuS PuO3 PuW51" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain PuKeyMain--small" text="CTRL" />
+                                        <Label class="PuKeySub" text="duck" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="pu_key_space" class="PuKey PuKey--space">
+                                <Panel class="PuFill">
+                                    <Panel class="PuS PuO14 PuW141" />
+                                    <Panel class="PuS PuO13 PuW141" />
+                                    <Panel class="PuS PuO12 PuW141" />
+                                    <Panel class="PuS PuO11 PuW141" />
+                                    <Panel class="PuS PuO10 PuW141" />
+                                    <Panel class="PuS PuO9 PuW141" />
+                                    <Panel class="PuS PuO8 PuW141" />
+                                    <Panel class="PuS PuO7 PuW141" />
+                                    <Panel class="PuS PuO6 PuW141" />
+                                    <Panel class="PuS PuO5 PuW141" />
+                                    <Panel class="PuS PuO4 PuW141" />
+                                    <Panel class="PuS PuO3 PuW141" />
+                                </Panel>
+                                <Panel class="PuLn PuHL PuHL--left" />
+                                <Panel class="PuLn PuHL PuHL--top" />
+                                <Panel class="PuLn PuHL PuHL--right" />
+                                <Panel class="PuLn PuHL PuHL--bot" />
+                                <Panel class="PuKeyBody">
+                                    <Panel class="PuKeyText">
+                                        <Label class="PuKeyMain PuKeyMain--mid" text="SPACE" />
+                                        <Label class="PuKeySub" text="jump" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_key_m1" class="PuMouseBtn">
+                        <Panel class="PuMFill">
+                            <Panel class="PuMS PuO38 PuW28" />
+                            <Panel class="PuMS PuO33 PuW33" />
+                            <Panel class="PuMS PuO30 PuW36" />
+                            <Panel class="PuMS PuO28 PuW38" />
+                            <Panel class="PuMS PuO27 PuW39" />
+                            <Panel class="PuMS PuO27 PuW39" />
+                            <Panel class="PuMS PuO26 PuW40" />
+                            <Panel class="PuMS PuO25 PuW41" />
+                            <Panel class="PuMS PuO24 PuW42" />
+                            <Panel class="PuMS PuO24 PuW42" />
+                            <Panel class="PuMS PuO23 PuW43" />
+                            <Panel class="PuMS PuO22 PuW44" />
+                            <Panel class="PuMS PuO21 PuW45" />
+                            <Panel class="PuMS PuO21 PuW45" />
+                            <Panel class="PuMS PuO20 PuW46" />
+                            <Panel class="PuMS PuO19 PuW47" />
+                            <Panel class="PuMS PuO18 PuW48" />
+                            <Panel class="PuMS PuO18 PuW48" />
+                            <Panel class="PuMS PuO17 PuW49" />
+                            <Panel class="PuMS PuO16 PuW50" />
+                            <Panel class="PuMS PuO15 PuW51" />
+                            <Panel class="PuMS PuO15 PuW51" />
+                            <Panel class="PuMS PuO14 PuW52" />
+                            <Panel class="PuMS PuO13 PuW53" />
+                            <Panel class="PuMS PuO12 PuW54" />
+                            <Panel class="PuMS PuO12 PuW54" />
+                            <Panel class="PuMS PuO11 PuW55" />
+                            <Panel class="PuMS PuO10 PuW56" />
+                            <Panel class="PuMS PuO9 PuW57" />
+                            <Panel class="PuMS PuO9 PuW57" />
+                            <Panel class="PuMS PuO8 PuW58" />
+                            <Panel class="PuMS PuO7 PuW59" />
+                            <Panel class="PuMS PuO6 PuW60" />
+                            <Panel class="PuMS PuO6 PuW60" />
+                        </Panel>
+                        <Panel class="PuLn PuM1" />
+                        <Panel class="PuLn PuM2" />
+                        <Panel class="PuLn PuM3" />
+                        <Panel class="PuLn PuM4" />
+                        <Panel class="PuLn PuM5" />
+                        <Panel class="PuLn PuM6" />
+                        <Panel class="PuLn PuM7" />
+                        <Panel class="PuLn PuM8" />
+                        <Panel class="PuLn PuM9" />
+                        <Panel class="PuLn PuM10" />
+                        <Panel class="PuMouseLabel PuM11">
+                            <Label class="PuMouseMain" text="M1" />
+                            <Label class="PuMouseSub" text="attack" />
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_key_m2" class="PuMouseBtn">
+                        <Panel class="PuMFill">
+                            <Panel class="PuMS PuO76 PuW29" />
+                            <Panel class="PuMS PuO76 PuW34" />
+                            <Panel class="PuMS PuO76 PuW37" />
+                            <Panel class="PuMS PuO76 PuW39" />
+                            <Panel class="PuMS PuO76 PuW40" />
+                            <Panel class="PuMS PuO76 PuW40" />
+                            <Panel class="PuMS PuO76 PuW41" />
+                            <Panel class="PuMS PuO76 PuW42" />
+                            <Panel class="PuMS PuO76 PuW43" />
+                            <Panel class="PuMS PuO76 PuW43" />
+                            <Panel class="PuMS PuO76 PuW44" />
+                            <Panel class="PuMS PuO76 PuW45" />
+                            <Panel class="PuMS PuO76 PuW46" />
+                            <Panel class="PuMS PuO76 PuW46" />
+                            <Panel class="PuMS PuO76 PuW47" />
+                            <Panel class="PuMS PuO76 PuW48" />
+                            <Panel class="PuMS PuO76 PuW49" />
+                            <Panel class="PuMS PuO76 PuW49" />
+                            <Panel class="PuMS PuO76 PuW50" />
+                            <Panel class="PuMS PuO76 PuW51" />
+                            <Panel class="PuMS PuO76 PuW52" />
+                            <Panel class="PuMS PuO76 PuW52" />
+                            <Panel class="PuMS PuO76 PuW53" />
+                            <Panel class="PuMS PuO76 PuW54" />
+                            <Panel class="PuMS PuO76 PuW55" />
+                            <Panel class="PuMS PuO76 PuW55" />
+                            <Panel class="PuMS PuO76 PuW56" />
+                            <Panel class="PuMS PuO76 PuW57" />
+                            <Panel class="PuMS PuO76 PuW58" />
+                            <Panel class="PuMS PuO76 PuW58" />
+                            <Panel class="PuMS PuO76 PuW59" />
+                            <Panel class="PuMS PuO76 PuW60" />
+                            <Panel class="PuMS PuO76 PuW61" />
+                            <Panel class="PuMS PuO76 PuW61" />
+                        </Panel>
+                        <Panel class="PuLn PuM12" />
+                        <Panel class="PuLn PuM13" />
+                        <Panel class="PuLn PuM14" />
+                        <Panel class="PuLn PuM15" />
+                        <Panel class="PuLn PuM16" />
+                        <Panel class="PuLn PuM17" />
+                        <Panel class="PuLn PuM18" />
+                        <Panel class="PuLn PuM19" />
+                        <Panel class="PuLn PuM20" />
+                        <Panel class="PuLn PuM21" />
+                        <Panel class="PuMouseLabel PuM22">
+                            <Label class="PuMouseMain" text="M2" />
+                            <Label class="PuMouseSub" text="attack2" />
+                        </Panel>
+                    </Panel>
+                    <Button id="pu_keys_box" class="PuKeysBox">
+                        <Label class="PuKeysBoxLabel" text="{s:keys_pos}" />
+                    </Button>
+                </Panel>
             </Panel>
         </Panel>
 

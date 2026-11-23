@@ -14,6 +14,7 @@
 @define pu-gold-35:     #f5c84159;
 @define pu-gold-40:     #f5c84166;
 @define pu-gold-50:     #f5c84180;
+@define pu-gold-45:     #f5c8417a;
 @define pu-gold-60:     #f5c84199;
 @define pu-gold-70:     #f5c841b3;
 
@@ -133,10 +134,16 @@
     text-shadow: 0px 0px 1px pu-shadow-soft;
 }
 .PuWatermarkTitle { font-size: 20px; }
+/* "by Leiti" gets the SAME font size and line height as the title, so both labels have identical (and identically
+   rounded) text metrics at every resolution and therefore one shared baseline. It is then scaled down to the old
+   14px (14 / 20 = 0.7) around a point ON that baseline (18px from the top of the 22px line), so the scaling cannot
+   move it. Two different font sizes used to round differently at other resolutions (at 1440p the sub text sat 2px low). */
 .PuWatermarkSub
 {
-    font-size: 14px;
+    font-size: 20px;
     margin-left: 2px;
+    transform-origin: 0px 18px;
+    transform: scale3d( 0.7, 0.7, 1.0 );
 }
 
 .PuOpenHint
@@ -960,7 +967,7 @@
     width: pu-carousel-width;
     transform: translateX(0px);
 }
-.PuLineup__Carousel { width: fit-children; }
+.PuLineup__Carousel { width: pu-carousel-width; }
 
 .PuTeleport__Track.ShiftLeft,
 .PuLineup__Carousel.ShiftLeft  { transform: translateX(-100px); }
@@ -2194,3 +2201,288 @@
 .PuTransfer__BarFill.P98 { width: 98%; }
 .PuTransfer__BarFill.P99 { width: 99%; }
 .PuTransfer__BarFill.P100 { width: 100%; }
+
+/* ==========================================================================
+   KEYPRESS OVERLAY (setting: keypresses) - position = settings keypresses_x / keypresses_y
+   Panorama has no skew, so every slanted shape is built from thin horizontal
+   strips (the fill, 1px inside the outline) plus 2px lines (the outline; slanted ones use rotateZ).
+   Key labels get their slant from the italic font family; mouse labels stay
+   upright. No transitions: pressed/released switch
+   instantly. Mouse button outline variant: round10.
+   If the slant ever leans the wrong way, negate the 14deg values (.PuHL--left/right and the
+   generated .PuM* rules) and mirror the .PuO margins.
+   ========================================================================== */
+.PuKeys
+{
+    horizontal-align: left;
+    vertical-align: top;
+    width: fit-children;
+    height: fit-children;
+    flow-children: down;
+    overflow: noclip;
+}
+.PuKeys.Hidden { visibility: collapse; }
+
+/* Position = binary number: spacer N is shown (class On) when bit N is set, so any x/y from 0 to 8191 px needs only 13 + 13 panels. */
+.PuKeysYStack  { width: 1px; height: fit-children; flow-children: down; overflow: noclip; }
+.PuKeysXRow    { width: fit-children; height: 156px; flow-children: right; overflow: noclip; }
+.PuKeysXb      { height: 1px; visibility: collapse; }
+.PuKeysYb      { width: 1px; visibility: collapse; }
+.PuKeysXb.On, .PuKeysYb.On { visibility: visible; }
+.PuKeysContent { width: 360px; height: 156px; overflow: noclip; }
+.PuKeysXb0 { width: 1px; }
+.PuKeysXb1 { width: 2px; }
+.PuKeysXb2 { width: 4px; }
+.PuKeysXb3 { width: 8px; }
+.PuKeysXb4 { width: 16px; }
+.PuKeysXb5 { width: 32px; }
+.PuKeysXb6 { width: 64px; }
+.PuKeysXb7 { width: 128px; }
+.PuKeysXb8 { width: 256px; }
+.PuKeysXb9 { width: 512px; }
+.PuKeysXb10 { width: 1024px; }
+.PuKeysXb11 { width: 2048px; }
+.PuKeysXb12 { width: 4096px; }
+.PuKeysYb0 { height: 1px; }
+.PuKeysYb1 { height: 2px; }
+.PuKeysYb2 { height: 4px; }
+.PuKeysYb3 { height: 8px; }
+.PuKeysYb4 { height: 16px; }
+.PuKeysYb5 { height: 32px; }
+.PuKeysYb6 { height: 64px; }
+.PuKeysYb7 { height: 128px; }
+.PuKeysYb8 { height: 256px; }
+.PuKeysYb9 { height: 512px; }
+.PuKeysYb10 { height: 1024px; }
+.PuKeysYb11 { height: 2048px; }
+.PuKeysYb12 { height: 4096px; }
+
+/* Box (a button): grey while idle, red once picked up; click it to pick the overlay up, click anywhere to drop */
+.PuKeysBox
+{
+    horizontal-align: left;
+    vertical-align: top;
+    margin-left: -4px;
+    margin-top: -4px;
+    width: 368px;
+    height: 164px;
+    border: 2px solid #9a9a9a;
+    background-color: #ffffff12;
+    visibility: collapse;
+}
+.PuKeysBox.On       { visibility: visible; }
+.PuKeysBox.Selected { border: 2px solid #ff3030; background-color: #ff30301a; }
+.PuKeysBoxLabel
+{
+    horizontal-align: right;
+    vertical-align: top;
+    margin: 4px 8px;
+    font-size: 16px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-weight: bold;
+    color: #c8c8c8;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuKeysBox.Selected .PuKeysBoxLabel { color: #ff9a9a; }
+.PuKeysCatcher { width: 100%; height: 100%; visibility: collapse; }
+.PuKeysCatcher.On { visibility: visible; }
+
+.PuKeysBoard  { horizontal-align: left; vertical-align: top; width: 260px; height: 156px; flow-children: down; overflow: noclip; }
+.PuKeysRow    { width: fit-children; height: 48px; margin-bottom: 6px; flow-children: right; overflow: noclip; }
+.PuKeysRow--1 { margin-left: 27px; }
+.PuKeysRow--2 { margin-left: 14px; }
+.PuKeysRow--3 { margin-left: 1px; margin-bottom: 0px; }
+.PuKeysSpacer { width: 110px; height: 48px; overflow: noclip; }
+
+/* Horizontal (x/y) speed (whole units per second) in the free cell left of W, centred in it with equal margins on all sides:
+   - vertically centred on the W key (the labels are vertically centred in the 48px row);
+   - horizontally centred between the keyboard's slanted left edge (extended upwards) and the left edge of W - for a
+     three digit speed - whose horizontal distance is ~109.6px;
+   - at 26px a three digit "250 u/s" is ~78.8px wide and its digits ~16.3px high, which leaves ~15.5px on all four sides.
+   Number and unit are two labels anchored to the right edge INDEPENDENTLY: the unit has a fixed-width box, so "u/s" never
+   moves, and the number (right-aligned, ending just left of the unit) grows to the left. No background. */
+.PuKeysSpeedNum,
+.PuKeysSpeedUnit
+{
+    horizontal-align: right;
+    vertical-align: center;
+    font-family: Stratum2, "Arial Unicode MS";
+    font-weight: Black;
+    font-style: italic;
+    font-size: 26px;
+    color: pu-white;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+    overflow: noclip;
+}
+.PuKeysSpeedUnit { width: 35px; margin-right: 7px; text-align: left; }
+.PuKeysSpeedNum  { margin-right: 50px; }
+
+/* One key: 12 fill strips + outline + labels. Container = key width + 6px gap. */
+.PuKey         { width: 50px;  height: 48px; overflow: noclip; }
+.PuKey--mod    { width: 60px; }
+.PuKey--space  { width: 150px; }
+.PuFill        { horizontal-align: left; vertical-align: top; flow-children: down; width: 160px; height: 48px; overflow: noclip; }
+.PuS           { height: 4px; background-color: #ffffff0a; }
+
+.PuLn          { horizontal-align: left; vertical-align: top; background-color: #e0e0e0; }
+.PuHL--left { margin-left: 7px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuHL--right { margin-left: 49px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuHL--top { margin-left: 13px; margin-top: 0px; width: 43px; height: 2px; }
+.PuHL--bot { margin-left: 2px; margin-top: 46px; width: 43px; height: 2px; }
+.PuKey--mod .PuHL--left { margin-left: 7px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuKey--mod .PuHL--right { margin-left: 59px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuKey--mod .PuHL--top { margin-left: 13px; margin-top: 0px; width: 53px; height: 2px; }
+.PuKey--mod .PuHL--bot { margin-left: 2px; margin-top: 46px; width: 53px; height: 2px; }
+.PuKey--space .PuHL--left { margin-left: 7px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuKey--space .PuHL--right { margin-left: 149px; margin-top: 0px; width: 2px; height: 48px; transform: rotateZ( 14deg ); }
+.PuKey--space .PuHL--top { margin-left: 13px; margin-top: 0px; width: 143px; height: 2px; }
+.PuKey--space .PuHL--bot { margin-left: 2px; margin-top: 46px; width: 143px; height: 2px; }
+
+/* Pressed: semi-transparent yellow fill, yellow outline (instant, no animation) */
+.PuKey.Pressed .PuS,
+.PuMouseBtn.Pressed .PuMS { background-color: pu-gold-45; }
+.PuKey.Pressed .PuLn,
+.PuMouseBtn.Pressed .PuLn { background-color: pu-gold; }
+
+.PuKeyBody     { margin-left: 7px; width: 44px; height: 48px; horizontal-align: left; vertical-align: top; overflow: noclip; }
+.PuKey--mod .PuKeyBody   { width: 54px; }
+.PuKey--space .PuKeyBody { width: 144px; }
+/* The text block is as wide as the key (not just as wide as its widest word) and may overflow: the labels are nudged
+   sideways with translateX to follow the key's slant, and a nudged label used to be cut off by its own container. */
+.PuKeyText     { horizontal-align: center; vertical-align: center; flow-children: down; width: 100%; height: fit-children; overflow: noclip; }
+.PuKeyMain, .PuKeySub { overflow: noclip; }
+
+.PuKeyMain, .PuMouseMain
+{
+    horizontal-align: center;
+    font-size: 24px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-white;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuKeyMain
+{
+    font-family: Stratum2, "Arial Unicode MS";
+    font-weight: Black;
+    font-style: italic;
+    font-size: 24px;
+    transform: translateX( 1px );
+}
+.PuMouseMain       { font-size: 26px; }
+.PuKeyMain--small  { font-size: 17px; }
+.PuKeyMain--mid    { font-size: 22px; }
+.PuKeySub, .PuMouseSub
+{
+    horizontal-align: center;
+    margin-top: -2px;
+    font-size: 12px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ffffffe6;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuKeySub
+{
+    font-family: Stratum2, "Arial Unicode MS";
+    font-weight: Bold;
+    font-style: italic;
+    font-size: 9px;
+    letter-spacing: 0px;
+    transform: translateX( -3px );
+}
+
+/* Mouse: two tapered buttons, left edge parallel to the keyboard's right edge; labels upright */
+.PuMouseBtn    { horizontal-align: left; vertical-align: top; margin-left: 211px; margin-top: 54px; width: 150px; height: 102px; overflow: noclip; }
+.PuMFill       { horizontal-align: left; vertical-align: top; flow-children: down; width: 150px; height: 102px; overflow: noclip; }
+.PuMS          { height: 3px; background-color: #ffffff0a; }
+.PuMouseLabel  { horizontal-align: left; vertical-align: top; width: 60px; flow-children: down; }
+
+/* Generated geometry (offsets / widths / outline segments) */
+.PuM1 { margin-left: 15.00px; margin-top: 11.00px; width: 2px; height: 92.00px; transform: rotateZ( 14.00deg ); }
+.PuM2 { margin-left: 43px; margin-top: 0px; width: 25px; height: 2px; }
+.PuM3 { margin-left: 66px; margin-top: 0px; width: 2px; height: 102px; }
+.PuM4 { margin-left: 5px; margin-top: 100px; width: 63px; height: 2px; }
+.PuM5 { margin-left: 26.41px; margin-top: 9.65px; width: 2px; height: 4.97px; transform: rotateZ( 20.33deg ); }
+.PuM6 { margin-left: 28.08px; margin-top: 6.32px; width: 2px; height: 4.97px; transform: rotateZ( 33.00deg ); }
+.PuM7 { margin-left: 30.44px; margin-top: 3.43px; width: 2px; height: 4.97px; transform: rotateZ( 45.67deg ); }
+.PuM8 { margin-left: 33.38px; margin-top: 1.14px; width: 2px; height: 4.97px; transform: rotateZ( 58.33deg ); }
+.PuM9 { margin-left: 36.75px; margin-top: -0.46px; width: 2px; height: 4.97px; transform: rotateZ( 71.00deg ); }
+.PuM10 { margin-left: 40.38px; margin-top: -1.27px; width: 2px; height: 4.97px; transform: rotateZ( 83.67deg ); }
+.PuM11 { margin-left: 12.2px; margin-top: 28.0px; }
+.PuM12 { margin-left: 126.00px; margin-top: 11.00px; width: 2px; height: 92.00px; transform: rotateZ( -14.00deg ); }
+.PuM13 { margin-left: 74px; margin-top: 0px; width: 26px; height: 2px; }
+.PuM14 { margin-left: 74px; margin-top: 0px; width: 2px; height: 102px; }
+.PuM15 { margin-left: 74px; margin-top: 100px; width: 64px; height: 2px; }
+.PuM16 { margin-left: 100.62px; margin-top: -1.27px; width: 2px; height: 4.97px; transform: rotateZ( -83.67deg ); }
+.PuM17 { margin-left: 104.25px; margin-top: -0.46px; width: 2px; height: 4.97px; transform: rotateZ( -71.00deg ); }
+.PuM18 { margin-left: 107.62px; margin-top: 1.14px; width: 2px; height: 4.97px; transform: rotateZ( -58.33deg ); }
+.PuM19 { margin-left: 110.56px; margin-top: 3.43px; width: 2px; height: 4.97px; transform: rotateZ( -45.67deg ); }
+.PuM20 { margin-left: 112.92px; margin-top: 6.32px; width: 2px; height: 4.97px; transform: rotateZ( -33.00deg ); }
+.PuM21 { margin-left: 114.59px; margin-top: 9.65px; width: 2px; height: 4.97px; transform: rotateZ( -20.33deg ); }
+.PuM22 { margin-left: 70.3px; margin-top: 28.0px; }
+.PuO3 { margin-left: 3px; }
+.PuO4 { margin-left: 4px; }
+.PuO5 { margin-left: 5px; }
+.PuO6 { margin-left: 6px; }
+.PuO7 { margin-left: 7px; }
+.PuO8 { margin-left: 8px; }
+.PuO9 { margin-left: 9px; }
+.PuO10 { margin-left: 10px; }
+.PuO11 { margin-left: 11px; }
+.PuO12 { margin-left: 12px; }
+.PuO13 { margin-left: 13px; }
+.PuO14 { margin-left: 14px; }
+.PuO15 { margin-left: 15px; }
+.PuO16 { margin-left: 16px; }
+.PuO17 { margin-left: 17px; }
+.PuO18 { margin-left: 18px; }
+.PuO19 { margin-left: 19px; }
+.PuO20 { margin-left: 20px; }
+.PuO21 { margin-left: 21px; }
+.PuO22 { margin-left: 22px; }
+.PuO23 { margin-left: 23px; }
+.PuO24 { margin-left: 24px; }
+.PuO25 { margin-left: 25px; }
+.PuO26 { margin-left: 26px; }
+.PuO27 { margin-left: 27px; }
+.PuO28 { margin-left: 28px; }
+.PuO30 { margin-left: 30px; }
+.PuO33 { margin-left: 33px; }
+.PuO38 { margin-left: 38px; }
+.PuO76 { margin-left: 76px; }
+.PuW28 { width: 28px; }
+.PuW29 { width: 29px; }
+.PuW33 { width: 33px; }
+.PuW34 { width: 34px; }
+.PuW36 { width: 36px; }
+.PuW37 { width: 37px; }
+.PuW38 { width: 38px; }
+.PuW39 { width: 39px; }
+.PuW40 { width: 40px; }
+.PuW41 { width: 41px; }
+.PuW42 { width: 42px; }
+.PuW43 { width: 43px; }
+.PuW44 { width: 44px; }
+.PuW45 { width: 45px; }
+.PuW46 { width: 46px; }
+.PuW47 { width: 47px; }
+.PuW48 { width: 48px; }
+.PuW49 { width: 49px; }
+.PuW50 { width: 50px; }
+.PuW51 { width: 51px; }
+.PuW52 { width: 52px; }
+.PuW53 { width: 53px; }
+.PuW54 { width: 54px; }
+.PuW55 { width: 55px; }
+.PuW56 { width: 56px; }
+.PuW57 { width: 57px; }
+.PuW58 { width: 58px; }
+.PuW59 { width: 59px; }
+.PuW60 { width: 60px; }
+.PuW61 { width: 61px; }
+.PuW141 { width: 141px; }
+
+/* "Change Position" button in the settings row, left of the on/off toggle */
+.PuKeysMoveBtn { min-width: 150px; margin-right: 10px; }
