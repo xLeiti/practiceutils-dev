@@ -2221,7 +2221,12 @@
     flow-children: down;
     overflow: noclip;
 }
-.PuKeys.Hidden { visibility: collapse; }
+/* Hidden by the script, and while the game's own chat / buy menu / team menu is open (the engine puts the HUD_*_VISIBLE
+   classes on an ancestor panel). */
+.PuKeys.Hidden,
+.HUD_CHAT_VISIBLE .PuKeys,
+.HUD_BUYMENU_VISIBLE .PuKeys,
+.HUD_TEAMMENU_VISIBLE .PuKeys { visibility: collapse; }
 
 /* Position = binary number: spacer N is shown (class On) when bit N is set, so any x/y from 0 to 8191 px needs only 13 + 13 panels. */
 .PuKeysYStack  { width: 1px; height: fit-children; flow-children: down; overflow: noclip; }
@@ -2316,6 +2321,25 @@
 }
 .PuKeysSpeedUnit { width: 35px; margin-right: 7px; text-align: left; }
 .PuKeysSpeedNum  { margin-right: 50px; }
+
+.PuKeysCoords    { width: fit-children; height: 44px; margin-top: 2px; flow-children: down; overflow: noclip; }
+.PuKeysCoordRow  { width: fit-children; height: 22px; flow-children: right; overflow: noclip; }
+.PuKeysCoordRow--1 { margin-left: 16.7px; }
+.PuKeysCoordRow--2 { margin-left: 11.3px; }
+.PuKeysCoordAxis,
+.PuKeysCoordNum
+{
+    vertical-align: center;
+    text-align: left;
+    font-family: Stratum2, "Arial Unicode MS";
+    font-weight: Black;
+    font-style: italic;
+    font-size: 22px;
+    color: pu-white;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+    overflow: noclip;
+}
+.PuKeysCoordAxis { width: 21px; }
 
 /* One key: 12 fill strips + outline + labels. Container = key width + 6px gap. */
 .PuKey         { width: 50px;  height: 48px; overflow: noclip; }

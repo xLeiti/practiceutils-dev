@@ -7537,6 +7537,8 @@ class KeypressDisplay {
 
     /** Last speed text sent to the HUD (only re-sent when the rounded value changes). */
     private shownSpeed = "";
+    private shownX = "";
+    private shownY = "";
 
     private ticksSinceSync = 0;
 
@@ -7683,6 +7685,34 @@ class KeypressDisplay {
         layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_speed", text);
     }
 
+    /** Decimal places of the X / Y readout: "-9999.99" is the widest text the cell right of W holds. */
+    private static readonly COORD_DECIMALS = 2;
+
+    private static formatCoord(value: number): string {
+        if (!Number.isFinite(value)) return "--";
+        const text = value.toFixed(KeypressDisplay.COORD_DECIMALS);
+        return Number(text) === 0 ? text.replace("-", "") : text;
+    }
+
+    /** X / Y world position of the pawn, shown in the free space right of W. */
+    private syncCoords(layout: HudLayout, pawn: CSPlayerPawn | null) {
+        let x = "--";
+        let y = "--";
+        if (pawn !== null) {
+            const pos = pawn.GetAbsOrigin();
+            x = KeypressDisplay.formatCoord(pos.x);
+            y = KeypressDisplay.formatCoord(pos.y);
+        }
+        if (x !== this.shownX) {
+            this.shownX = x;
+            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_x", x);
+        }
+        if (y !== this.shownY) {
+            this.shownY = y;
+            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_y", y);
+        }
+    }
+
     private syncPosition(layout: HudLayout) {
         const x = this.positioning ? this.clampX(this.dragX) : this.clampX(SETTINGS.keypresses_x.value);
         const y = this.positioning ? this.clampY(this.dragY) : this.clampY(SETTINGS.keypresses_y.value);
@@ -7709,6 +7739,8 @@ class KeypressDisplay {
             this.shownVisible = null;
             this.shownBoxText = "";
             this.shownSpeed = "";
+            this.shownX = "";
+            this.shownY = "";
         }
         if (this.positioning) this.applyDrag();
         const enabled = SETTINGS.keypresses.value || this.positioning;
@@ -7720,6 +7752,7 @@ class KeypressDisplay {
         if (!enabled) return;
         const livePawn = pawn && pawn.IsValid() ? pawn : null;
         this.syncSpeed(layout, livePawn);
+        this.syncCoords(layout, livePawn);
         for (const key of this.keys) {
             // "Just pressed" also catches a press that began and ended within this tick.
             const down = livePawn !== null && (livePawn.IsInputPressed(key.input) || livePawn.WasInputJustPressed(key.input));

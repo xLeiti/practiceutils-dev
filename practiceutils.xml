@@ -1684,6 +1684,16 @@
                                     </Panel>
                                 </Panel>
                             </Panel>
+                            <Panel class="PuKeysCoords" hittest="false">
+                                <Panel class="PuKeysCoordRow PuKeysCoordRow--1" hittest="false">
+                                    <Label class="PuKeysCoordAxis" text="X:" />
+                                    <Label id="pu_keys_x" class="PuKeysCoordNum" text="{s:keys_x}" />
+                                </Panel>
+                                <Panel class="PuKeysCoordRow PuKeysCoordRow--2" hittest="false">
+                                    <Label class="PuKeysCoordAxis" text="Y:" />
+                                    <Label id="pu_keys_y" class="PuKeysCoordNum" text="{s:keys_y}" />
+                                </Panel>
+                            </Panel>
                         </Panel>
                         <Panel class="PuKeysRow PuKeysRow--2">
                             <Panel id="pu_key_shift" class="PuKey PuKey--mod">
