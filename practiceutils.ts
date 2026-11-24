@@ -64,9 +64,11 @@ type GrenadeHistoryEntry = {
     path: Vec3[],
 };
 type ActiveFlash = { ent: Entity, lastPos: Vec3 | null };
-type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number };
+type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number, keys: number };
 type WeaponChange = { time: number, weapon: string | null };
 type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], shots: unknown[], team: PlayableTeam, duration: number };
+/** One player being recorded right now: `slot` is the index of the recording (P1 = 0), `controller` the player it belongs to. */
+type RecordSession = { slot: number, controller: CSPlayerController, rec: Recording };
 type BotSession = {
     recording: Recording,
     botController: CSPlayerController,
@@ -81,7 +83,8 @@ type BotSession = {
     lastAttack2State: boolean,
 };
 type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration: number };
-type CountdownOptions = { showIndicator?: string, maxDuration?: number };
+/** `freeze`: the bodies that are held in place during the countdown (default: the host's). */
+type CountdownOptions = { showIndicator?: string, maxDuration?: number, freeze?: CSPlayerPawn[] };
 type HudPart = [text: string | null, color: string | null, icon?: string];
 type HudMessage = { parts: HudPart[], type: string, time: number, replayTime: number | null, id: number, aggKey: string | null, replaceKey: string | null };
 type FloatingText = { name: string, startTime: number, startX: number, startY: number, startZ: number };
@@ -129,6 +132,10 @@ const SOUNDS: Record<string, string> = {
 type BoolSetting = { value: boolean, type: "bool", desc: string };
 type NumberSetting = { value: number, type: "int" | "float", min: number, max: number, desc: string };
 type SettingDef = BoolSetting | NumberSetting;
+/** Values of the `keypresses` setting. */
+const KEYPRESS_OFF = 0;
+const KEYPRESS_SPEC_ONLY = 1;
+const KEYPRESS_ON = 2;
 const boolSetting = (value: boolean, desc: string): BoolSetting => ({ value, type: "bool", desc });
 const numberSetting = (type: "int" | "float", value: number, min: number, max: number, desc: string): NumberSetting =>
     ({ value, type, min, max, desc });
@@ -142,9 +149,9 @@ const SETTINGS = {
     xray:                   boolSetting(true, "See all players through walls via glow outline."),
     godmode:                boolSetting(true, "Godmode — players/bots are healed to 100 after taking damage."),
     autoregen:              boolSetting(false, "Auto-regeneration via sv_regeneration_force_on."),
-    keypresses:             boolSetting(false, "Show a keypress overlay (WASD, SPACE, SHIFT, CTRL, M1, M2). Move it via 'Change Position' in the settings menu."),
-    keypresses_x:           numberSetting("int", 6, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
-    keypresses_y:           numberSetting("int", 734, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
+    keypresses:             numberSetting("int", KEYPRESS_SPEC_ONLY, KEYPRESS_OFF, KEYPRESS_ON, "Keypress overlay (WASD, SPACE, SHIFT, CTRL, M1, M2): 0 = off, 1 = spec-only (a spectating player sees the keys of the player or bot it watches), 2 = on (the host sees its own keys as well). Move it via 'Change Position' in the settings menu."),
+    keypresses_x:           numberSetting("int", 5, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
+    keypresses_y:           numberSetting("int", 690, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
     keypresses_screen_w:    numberSetting("int", 1920, 640, 7680, "Keypress overlay positioning: width of the HUD area in pixels. 1920 is right for 16:9 when the HUD scales to 1080p; use e.g. 3840 on 4K if the overlay cannot reach the right edge."),
     keypresses_screen_h:    numberSetting("int", 1080, 360, 4320, "Keypress overlay positioning: height of the HUD area in pixels (see keypresses_screen_w)."),
     keypresses_drag_speed:  numberSetting("int", 100, 10, 400, "Keypress overlay positioning: how fast the overlay follows the mouse, in percent."),
@@ -176,6 +183,16 @@ const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 const isSettingKey = (name: string): name is SettingKey => Object.prototype.hasOwnProperty.call(SETTINGS, name);
 const isBoolSettingKey = (name: string): name is BoolSettingKey => isSettingKey(name) && SETTINGS[name].type === "bool";
 const isNumberSettingKey = (name: string): name is NumberSettingKey => isSettingKey(name) && SETTINGS[name].type !== "bool";
+/** Number settings with a few named values: their settings button (`pu_toggle_<name>`) cycles through the labels (the value is the index). */
+const CYCLE_SETTINGS: { [K in NumberSettingKey]?: readonly string[] } = {
+    keypresses: ["Off", "Spec-Only", "On"],
+};
+/** Words `settings --keypresses` accepts besides the numbers (true / false keep working for old configs). */
+const KEYPRESS_MODE_WORDS: Record<string, number> = {
+    off: KEYPRESS_OFF, false: KEYPRESS_OFF, no: KEYPRESS_OFF,
+    spec: KEYPRESS_SPEC_ONLY, "spec-only": KEYPRESS_SPEC_ONLY, specs: KEYPRESS_SPEC_ONLY,
+    on: KEYPRESS_ON, true: KEYPRESS_ON, yes: KEYPRESS_ON,
+};
 const GRENADE_DEFS: GrenadeDef[] = [
     { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke", trail: [205, 210, 215] },
     { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he", trail: [150, 188, 115] },
@@ -272,6 +289,33 @@ const MAX_MESSAGES = 20;
 const HUD_SYNC_RATE = 3;
 const MESSAGE_LIFETIME = 8.0;
 const WEAPON_MENU_REFRESH_INTERVAL = 0.5;
+// --- The keys of the keypress overlay ---------------------------------------------------
+/**
+ * The keys the keypress overlay shows. A recording frame stores them as one number: bit `i` is `KEYPRESS_KEYS[i]`. The order is part of
+ * the replay format (and the seven most used keys come first, so that their bits fit into one byte of a varint): do not reorder.
+ */
+const KEYPRESS_KEYS: readonly { panelId: string, input: CSInputs }[] = [
+    { panelId: "pu_key_w",     input: CSInputs.FORWARD },
+    { panelId: "pu_key_a",     input: CSInputs.LEFT },
+    { panelId: "pu_key_s",     input: CSInputs.BACK },
+    { panelId: "pu_key_d",     input: CSInputs.RIGHT },
+    { panelId: "pu_key_space", input: CSInputs.JUMP },
+    { panelId: "pu_key_shift", input: CSInputs.WALK },
+    { panelId: "pu_key_ctrl",  input: CSInputs.DUCK },
+    { panelId: "pu_key_m1",    input: CSInputs.ATTACK },
+    { panelId: "pu_key_m2",    input: CSInputs.ATTACK2 },
+];
+
+/** The keys a pawn holds down right now, as a bit mask over KEYPRESS_KEYS ("just pressed" also catches a press that began and ended within a tick). */
+function readPressedKeys(pawn: CSPlayerPawn): number {
+    let keys = 0;
+    for (let i = 0; i < KEYPRESS_KEYS.length; i++) {
+        const input = KEYPRESS_KEYS[i].input;
+        if (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input)) keys |= 1 << i;
+    }
+    return keys;
+}
+
 // --- Teams (values of `GetTeamNumber()`) -----------------------------------------------
 const HOST_SLOT = 0;
 const TEAM_UNASSIGNED = 0;
@@ -487,7 +531,7 @@ const PU_TOOLBAR_CATEGORIES = [
 ];
 /** Settings shown as on/off buttons in the settings window (button id `pu_toggle_<name>`). */
 const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
-    "xray", "godmode", "autoregen", "keypresses",
+    "xray", "godmode", "autoregen",
     "posballoons", "posballoons_keepangle",
     "spawnsquares", "spawnsquares_keepangle",
     "noblind", "play_sounds",
@@ -784,11 +828,10 @@ class TextUtil {
             Console.Log(text); 
     }
 
-    static formatDuration(totalSeconds: number) {
-        if (totalSeconds < 60) return `${totalSeconds}s`;
-        const minutes = Math.floor(totalSeconds / 60);
-        const seconds = Math.floor(totalSeconds % 60);
-        return `${minutes}m ${seconds}s`;
+    /** `m:ss`, the way the status panels show times. */
+    static formatClock(totalSeconds: number) {
+        const total = Math.max(0, Math.floor(totalSeconds));
+        return `${Math.floor(total / 60)}:${(total % 60).toString().padStart(2, '0')}`;
     }
 
     static parseToggleState(argStr: string | null | undefined, currentState: boolean): boolean {
@@ -1034,12 +1077,26 @@ class PlayerService {
         return hit.didHit ? hit.end : far;
     }
 
-    togglePlayerFreeze(freeze: boolean) {
-        const pawn = this.getHostPawn();
-        if (!pawn) return null;
-        if (freeze && pawn.IsNoclipping()) return pawn;
-        pawn.SetParent(freeze ? this.worldEntity ?? undefined : undefined);
-        return pawn;
+    /** The bodies that are held in place right now (parented to the world): the countdown's freeze. */
+    private frozenPawns: CSPlayerPawn[] = [];
+
+    /**
+     * Holds the given bodies (default: the host's) in place, or lets them go again. Letting go without a list releases
+     * everybody that is frozen. A body in noclip is not frozen.
+     */
+    togglePlayerFreeze(freeze: boolean, pawns?: CSPlayerPawn[]) {
+        if (freeze) {
+            for (const pawn of pawns ?? [this.getHostPawn()]) {
+                if (!this.isValidEnt(pawn) || pawn.IsNoclipping() || this.frozenPawns.includes(pawn)) continue;
+                pawn.SetParent(this.worldEntity ?? undefined);
+                this.frozenPawns.push(pawn);
+            }
+            return;
+        }
+        for (const pawn of pawns ?? this.frozenPawns) {
+            if (this.isValidEnt(pawn)) pawn.SetParent(undefined);
+        }
+        this.frozenPawns = pawns ? this.frozenPawns.filter(p => !pawns.includes(p)) : [];
     }
 
     updatePlayerStateHistory(pawn: CSPlayerPawn) {
@@ -1267,6 +1324,23 @@ class Menus {
         }
         return DEFAULT_HINT;
     }
+
+    /** A hint that names a key bind ("[RELOAD] ...") only means something to the player who has the menus: the host. */
+    private static namesBind(text: string): boolean { return text.includes("["); }
+
+    /** The hint line for everybody: the active hint without a key bind (the countdown's "Get ready..."), else nothing. */
+    static publicHint(): string {
+        for (const [state, text] of HINTS_BY_PRIORITY) {
+            if (!Menus.namesBind(text) && STATE_ACCESSORS[state]()) return text;
+        }
+        return "";
+    }
+
+    /** The hint line for the host: the current hint if it names a key bind (the others are on the public line). */
+    static hostHint(): string {
+        const text = Menus.currentHint();
+        return Menus.namesBind(text) ? text : "";
+    }
 }
 
 /** Side effects of changing a boolean setting. Keys are checked against the settings table by the compiler. */
@@ -1322,6 +1396,9 @@ class SettingsService {
         for (const name of SETTINGS_WINDOW_BOOLS) {
             layout.SetDialogVariableString(`pu_toggle_${name}`, `${name}_value`, TextUtil.boolText(SETTINGS[name].value));
         }
+        for (const [name, labels] of Object.entries(CYCLE_SETTINGS)) {
+            if (isNumberSettingKey(name)) layout.SetDialogVariableString(`pu_toggle_${name}`, `${name}_value`, labels[SETTINGS[name].value] ?? "?");
+        }
         for (const name of PU_TOOLBAR_TOGGLES) {
             layout.SetDialogVariableString(`pu_toggle_${name}_tb`, `${name}_value_tb`, TextUtil.boolText(SETTINGS[name].value));
         }
@@ -1366,6 +1443,15 @@ class SettingsService {
     }
 
     handleToggleSetting(name: string) {
+        const labels = isNumberSettingKey(name) ? CYCLE_SETTINGS[name] : undefined;
+        if (isNumberSettingKey(name) && labels) {
+            const s = SETTINGS[name];
+            s.value = (s.value + 1) % labels.length;
+            TextUtil.printToConsole(`> ✓ ${name} = ${s.value} (${labels[s.value]})`);
+            this.updateSettingsLayout();
+            Sounds.playSound("click");
+            return;
+        }
         if (!isBoolSettingKey(name)) return;
         const s = SETTINGS[name];
         s.value = !s.value;
@@ -1426,6 +1512,9 @@ class SettingsService {
             return { error: `> ✗ --${canonical} expects true/false.` };
         }
         if (raw === undefined) return { error: `> ✗ --${canonical} requires a numeric value.` };
+        if (canonical === "keypresses" && Object.prototype.hasOwnProperty.call(KEYPRESS_MODE_WORDS, raw.toLowerCase())) {
+            return { value: KEYPRESS_MODE_WORDS[raw.toLowerCase()] };
+        }
         const n = s.type === "int" ? parseInt(raw, 10) : parseFloat(raw);
         if (isNaN(n)) return { error: `> ✗ --${canonical} expects a number.` };
         if (n < s.min) return { error: `> ✗ --${canonical} must be ≥ ${s.min}.` };
@@ -1488,6 +1577,18 @@ class BotService {
     // BOT DUCK + SHOOT + ATTACK2 STATE
     private createBotAnchorState(prefix: string, entityClass: string) {
         const anchors = new Map();
+        /** Slots whose anchor is meant to exist right now. */
+        const wanted = new Set<number>();
+        /**
+         * `ent_create` is a console command: it runs after the script's tick, not inside `set`. A kill that comes right behind it
+         * (a shot of only a few ticks) finds nothing, and the anchor then appears and stays: the bot keeps shooting until the
+         * next kill. So every kill is repeated a few ticks later, unless the anchor is wanted again by then.
+         */
+        const killLater = (slot: number, name: string) => {
+            for (const ticks of [1, 2, 4]) {
+                scheduler.waitForTicks(ticks).then(() => { if (!wanted.has(slot)) EntityUtil.killByName(name); });
+            }
+        };
         return {
             prefix,
             anchors,
@@ -1497,7 +1598,12 @@ class BotService {
                 const anchorName = `${prefix}_${slot}`;
                 EntityUtil.killByName(anchorName);
                 anchors.delete(slot);
-                if (!enabled) return;
+                if (!enabled) {
+                    wanted.delete(slot);
+                    killLater(slot, anchorName);
+                    return;
+                }
+                wanted.add(slot);
                 const pawnName = weapons.ensurePawnName(pawn, slot);
                 Console.ServerCommand(
                     `ent_create ${entityClass} { targetname "${anchorName}" parentname "${pawnName}" parentAttachmentName weapon_center }`
@@ -1506,8 +1612,11 @@ class BotService {
             },
             clear(slot: number) {
                 if (!anchors.has(slot)) return;
-                EntityUtil.killByName(anchors.get(slot));
+                const anchorName = anchors.get(slot);
+                wanted.delete(slot);
+                EntityUtil.killByName(anchorName);
                 anchors.delete(slot);
+                killLater(slot, anchorName);
             },
             isActive(controller: CSPlayerController | null | undefined) {
                 if (!playersService.isValidEnt(controller)) return false;
@@ -1962,6 +2071,20 @@ class HudLayouts {
         this.uiCache.set(key, on);
     }
 
+    setCachedHostText(layout: HudLayout, panelId: string, varName: string, text: string) {
+        const key = `host|${panelId}|${varName}`;
+        if (this.uiCache.get(key) === text) return;
+        layout.SetDialogVariableStringForPlayer(HOST_SLOT, panelId, varName, text);
+        this.uiCache.set(key, text);
+    }
+
+    setCachedHostClass(layout: HudLayout, panelId: string, cls: string, on: boolean) {
+        const key = `host|${panelId}|.${cls}`;
+        if (this.uiCache.get(key) === on) return;
+        layout.SetHasClassForPlayer(HOST_SLOT, panelId, cls, on);
+        this.uiCache.set(key, on);
+    }
+
     private CachedLayout: HudLayout | null = null;
 
     private CachedLayoutTime = -1;
@@ -1989,6 +2112,15 @@ class HudLayouts {
         if (layout) layout.SetHasClass(panelId, cls, on);
     }
 
+    /**
+     * Like `setHudClass`, but for the host only. The menus (and the keypress overlay) are drawn for the host: they are only ever
+     * operated by the host, so the other players keep the layout's own state, which is "closed".
+     */
+    setHostHudClass(panelId: string, cls: string, on: boolean) {
+        const layout = this.getHudLayout();
+        if (layout) layout.SetHasClassForPlayer(HOST_SLOT, panelId, cls, on);
+    }
+
     // Marks exactly one of the numbered rows `${rowPrefix}0..N-1` as "Focused".
     setFocusedRow(layout: HudLayout, rowPrefix: string, rowCount: number, focusedRow: number) {
         for (let row = 0; row < rowCount; row++) layout.SetHasClass(`${rowPrefix}${row}`, "Focused", focusedRow === row);
@@ -2008,10 +2140,13 @@ class HudLayouts {
     updatePersistentOverlay() {
         const layout = this.getHudLayout();
         if (!layout) return;
-        this.setCachedClass(layout, "pu_hint", "Hidden", Menus.isOpen("settings") || Menus.isOpen("weaponMenu"));
-
-        const hintText = Menus.currentHint();
-        this.setCachedText(layout, "pu_hint", "hint_text", hintText);
+        // Hints that name a key bind are for the host, the only one with menus ("pu_hint_host"); the others get just the hints
+        // without one (the countdown's "Get ready...") on "pu_hint", which is also the line the spectators' own hint replaces.
+        const menuCoversHint = Menus.isOpen("settings") || Menus.isOpen("weaponMenu");
+        this.setCachedHostClass(layout, "pu_hint", "Hidden", menuCoversHint);
+        this.setCachedHostClass(layout, "pu_hint_host", "Hidden", menuCoversHint || Menus.isActive("spectating"));
+        this.setCachedText(layout, "pu_hint", "hint_text", Menus.publicHint());
+        this.setCachedHostText(layout, "pu_hint_host", "hint_text", Menus.hostHint());
 
         menuInput.updateMenuNav();
     }
@@ -2021,7 +2156,7 @@ class HudLayouts {
         const layout = this.getHudLayout();
         if (!layout) return;
         if (open && before) before();
-        layout.SetHasClass(panelId, "Hidden", !open);
+        layout.SetHasClassForPlayer(HOST_SLOT, panelId, "Hidden", !open);
         layout.SetInputCaptureEnabled(0, open);
         if (open && after) after();
         this.updatePersistentOverlay();
@@ -3052,7 +3187,16 @@ class ExecuteRecorder {
 
     executeRecordings = this.newExecuteRecordings();
 
+    /** The first slot being recorded, -1 while nothing is recorded. The slots of all players being recorded are in `activeRecords`. */
     activeRecordSlot = -1;
+
+    /** "(0:39)": the length of the earlier recordings that play along while the next one is made. Empty: there are none. */
+    private recordPrevText = "";
+
+    /** Everybody who is recorded right now (several players are recorded at the same time, one slot each, in player-slot order). */
+    activeRecords: RecordSession[] = [];
+
+    private lastRecordLabelRefresh = 0;
 
     recordReopenToolbar = false;
 
@@ -3082,53 +3226,121 @@ class ExecuteRecorder {
 
         hudLayouts.setCachedClass(layout, "pu_rec_status", "Hidden", this.activeRecordSlot === -1);
 
-        let recordText;
-        if (this.activeRecordSlot !== -1) {
-            recordText = `Finish P${this.activeRecordSlot + 1}`;
-        } else {
-            const nextEmpty = this.executeRecordings.findIndex(r => r === null);
-            recordText = nextEmpty !== -1 ? `Record P${nextEmpty + 1}` : `Overwrite P1`;
+        // The toolbar is closed (and cannot be opened) while recording, so its record button only matters otherwise.
+        if (this.activeRecordSlot === -1) {
+            const plan = this.planRecording(this.getRecordablePlayers().length);
+            hudLayouts.setCachedText(layout, "pu_group_execute", "exec_record_text", plan ? `Record ${this.slotRangeText(plan.start, plan.count)}` : "Record");
+            hudLayouts.setCachedClass(layout, "pu_btn_exec_record", "Unavailable", !plan);
         }
-        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_record_text", recordText);
         hudLayouts.setCachedText(layout, "pu_group_execute", "exec_mode_text", this.executeMode === "bot" ? "MODE: BOT" : "MODE: UTIL");
         hudLayouts.setCachedText(layout, "pu_group_execute", "exec_loop_text", this.loopPlaybackActive ? "STOP" : "LOOP");
+    }
+
+    /** "P3" for one slot, "P3-P5" for several (`start` is the index of the first one). */
+    private slotRangeText(start: number, count: number): string {
+        return count <= 1 ? `P${start + 1}` : `P${start + 1}-P${start + count}`;
+    }
+
+    /**
+     * The players that get recorded: humans (no bots) that are alive and not in noclip, in player-slot order. Their recordings take
+     * the next free slots one after the other, so with 3 recordings and 2 such players the new ones are P4 and P5.
+     */
+    getRecordablePlayers(): CSPlayerController[] {
+        const players: CSPlayerController[] = [];
+        for (const controller of playersService.getValidPlayers()) {
+            if (controller.IsBot()) continue;
+            const pawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn) || !pawn.IsAlive() || pawn.IsNoclipping()) continue;
+            players.push(controller);
+        }
+        return players.sort((x, y) => x.GetPlayerSlot() - y.GetPlayerSlot());
+    }
+
+    /**
+     * Where the next recording goes: the first free slot, and how many of the players fit into the free slots that follow it
+     * (the first players, in player-slot order, are recorded when there are not enough). Null when nothing can be recorded:
+     * there is no player or no free slot. The toolbar button is greyed out (and reads just "Record") exactly then.
+     */
+    private planRecording(playerCount: number): { start: number, count: number } | null {
+        const start = this.executeRecordings.findIndex(r => r === null);
+        if (playerCount === 0 || start === -1) return null;
+        let room = 1;
+        while (start + room < MAX_EXECUTE_SLOTS && this.executeRecordings[start + room] === null) room++;
+        return { start, count: Math.min(playerCount, room) };
+    }
+
+    /** The error for a recording that cannot start (`planRecording` returned null). */
+    private static getRecordError(playerCount: number): string {
+        return playerCount === 0 ? "No player available to record." : "All execute slots are full.";
+    }
+
+    /** The recording could not start after all (the countdown may have closed the toolbar: it comes back). */
+    private startRecordingFailed(playerCount: number) {
+        Feedback.error(ExecuteRecorder.getRecordError(playerCount));
+        this.updateExecuteUI();
+        if (this.recordReopenToolbar) {
+            this.recordReopenToolbar = false;
+            toolbar.reopenToolbarAtExecute(0);
+        } else {
+            hudLayouts.updatePersistentOverlay();
+        }
+    }
+
+    /** The longest recording in the slots before `start` (what plays along while recording from `start` on), as "(0:39)". */
+    private previousLengthText(start: number): string {
+        let longest = 0;
+        for (let i = 0; i < start; i++) longest = Math.max(longest, this.executeRecordings[i]?.duration ?? 0);
+        return longest > 0 ? `(${TextUtil.formatClock(longest)})` : "";
+    }
+
+    /** Shows the dimmed length of the earlier recordings behind the record time (no earlier recording: nothing). */
+    setRecordPrev(layout: HudLayout) {
+        layout.SetDialogVariableString("pu_rec_prev", "rec_prev", this.recordPrevText);
+        layout.SetHasClass("pu_rec_prev", "Hidden", this.recordPrevText === "");
     }
 
     private startNewRecording() {
         this.stopAllPlayback();
 
-        let nextSlot = this.executeRecordings.findIndex(r => r === null);
-        if (nextSlot === -1) nextSlot = 0;
-
-        this.activeRecordSlot = nextSlot;
-        this.executeRecordings[nextSlot] = {
-            grenades: [],
-            weaponChanges: [],
-            frames: [],
-            shots: [],
-            team: TEAM_T,
-            duration: 0,
-        };
+        const players = this.getRecordablePlayers();
+        const plan = this.planRecording(players.length);
+        if (!plan) { this.startRecordingFailed(players.length); return; }
+        this.recordPrevText = this.previousLengthText(plan.start);
+        this.activeRecords = [];
+        for (let i = 0; i < plan.count; i++) {
+            const controller = players[i];
+            const pawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn)) continue;
+            const rec: Recording = {
+                grenades: [],
+                weaponChanges: [],
+                frames: [],
+                shots: [],
+                team: playersService.normalizeTeam(pawn.GetTeamNumber()),
+                duration: 0,
+            };
+            const active = pawn.GetActiveWeapon();
+            if (playersService.isValidEnt(active)) {
+                // GetWeaponDataName also reports knife/weapon subclasses correctly
+                rec.weaponChanges.push({ time: 0, weapon: weapons.getWeaponDataName(active) });
+            }
+            const slot = plan.start + this.activeRecords.length;   // no gap, even if a player is gone by now
+            this.executeRecordings[slot] = rec;
+            this.activeRecords.push({ slot, controller, rec });
+        }
+        if (this.activeRecords.length === 0) { this.startRecordingFailed(0); return; }
+        this.activeRecordSlot = plan.start;
         this.recordStartTime = Instance.GetGameTime();
+        const recLayout = hudLayouts.getHudLayout();
+        if (recLayout) this.setRecordPrev(recLayout);
 
         // The countdown has already closed the toolbar (and remembered that it has to come back).
         this.recordReopenToolbar = toolbar.hideToolbarForMenu() || this.recordReopenToolbar;
         hudLayouts.updatePersistentOverlay();
 
-        const hostPawn = playersService.getHostPawn();
-        if (playersService.isValidEnt(hostPawn)) {
-            const rawTeam = hostPawn.GetTeamNumber();
-            this.executeRecordings[nextSlot]!.team = playersService.normalizeTeam(rawTeam);
-            const active = hostPawn.GetActiveWeapon();
-            if (playersService.isValidEnt(active)) {
-                // GetWeaponDataName also reports knife/weapon subclasses correctly
-                this.executeRecordings[nextSlot]!.weaponChanges.push({ time: 0, weapon: weapons.getWeaponDataName(active) });
-            }
-        }
-
-        if (nextSlot > 0) {
+        if (plan.start > 0) {
             const prevRecs: Recording[] = [];
-            for (let i = 0; i < nextSlot; i++) if (this.executeRecordings[i]) prevRecs.push(this.executeRecordings[i]!);
+            for (let i = 0; i < plan.start; i++) if (this.executeRecordings[i]) prevRecs.push(this.executeRecordings[i]!);
             if (this.executeMode === "bot") {
                 botPlayback.startRecordingBotPlayback(prevRecs);
             } else {
@@ -3146,7 +3358,26 @@ class ExecuteRecorder {
         this.setPlaybackIndicator(null);
         this.updateExecuteUI();
 
-        TextUtil.printToConsole(`> Started recording P${nextSlot + 1}`);
+        const recorded = this.activeRecords.length;
+        TextUtil.printToConsole(`> Started recording ${this.slotRangeText(plan.start, recorded)}`);
+        if (recorded < players.length) {
+            TextUtil.printToConsole(`> Only ${recorded} of ${players.length} players fit into the free slots: the others are not recorded.`);
+        }
+    }
+
+    /** The recording session of this pawn (null: it is not being recorded). */
+    findRecordSession(pawn: unknown): RecordSession | null {
+        for (const s of this.activeRecords) {
+            if (s.controller.IsValid() && s.controller.GetPlayerPawn() === pawn) return s;
+        }
+        return null;
+    }
+
+    /** Keeps the toolbar's record button current: players join, die or switch noclip on and off while the toolbar is open. */
+    refreshRecordLabel(now: number) {
+        if (now - this.lastRecordLabelRefresh < 0.25) return;
+        this.lastRecordLabelRefresh = now;
+        if (Menus.isOpen("toolbar")) this.updateExecuteUI();
     }
 
     finishActiveRecording() { if (this.activeRecordSlot !== -1) this.handleRecordAction(); }
@@ -3159,36 +3390,43 @@ class ExecuteRecorder {
 
     handleRecordAction() {
         if (this.activeRecordSlot === -1) {
+            const players = this.getRecordablePlayers();
+            const plan = this.planRecording(players.length);
+            if (!plan) { Feedback.error(ExecuteRecorder.getRecordError(players.length)); return; }
+            this.recordPrevText = this.previousLengthText(plan.start);
             if (SETTINGS.exec_countdown.value) {
-                this.recordReopenToolbar = this.startCountdownClosingToolbar(this.startNewRecording.bind(this), { showIndicator: "rec" }) || this.recordReopenToolbar;
+                // Everybody who is going to be recorded stands still during the countdown.
+                const freeze = players.flatMap(c => { const pawn = c.GetPlayerPawn(); return playersService.isValidEnt(pawn) ? [pawn] : []; });
+                this.recordReopenToolbar = this.startCountdownClosingToolbar(this.startNewRecording.bind(this), { showIndicator: "rec", freeze }) || this.recordReopenToolbar;
             } else {
                 this.startNewRecording();
             }
             return;
         }
 
-        const rec = this.executeRecordings[this.activeRecordSlot]!;
+        for (const { slot, rec } of this.activeRecords) {
+            let maxTime = 0;
+            if (rec.frames.length > 0) maxTime = rec.frames[rec.frames.length - 1].t;
+            for (const g of rec.grenades) maxTime = Math.max(maxTime, g.time);
+            rec.duration = maxTime;
 
-        let maxTime = 0;
-        if (rec.frames.length > 0) maxTime = rec.frames[rec.frames.length - 1].t;
-        for (const g of rec.grenades) maxTime = Math.max(maxTime, g.time);
-        rec.duration = maxTime;
-
-        if (rec.frames.length === 0 && rec.grenades.length === 0) {
-            this.executeRecordings[this.activeRecordSlot] = null;
-            TextUtil.printToConsole(`> Execute P${this.activeRecordSlot + 1} was empty. Discarded.`);
-        } else {
-            TextUtil.printToConsole(`> Finished Execute P${this.activeRecordSlot + 1} (${rec.frames.length} frames, ${rec.grenades.length} nades, ${rec.duration.toFixed(1)}s)`);
+            if (rec.frames.length === 0 && rec.grenades.length === 0) {
+                this.executeRecordings[slot] = null;
+                TextUtil.printToConsole(`> Execute P${slot + 1} was empty. Discarded.`);
+            } else {
+                TextUtil.printToConsole(`> Finished Execute P${slot + 1} (${rec.frames.length} frames, ${rec.grenades.length} nades, ${rec.duration.toFixed(1)}s)`);
+            }
         }
         botPlayback.stopRecordingBotPlayback();
         this.activeRecordSlot = -1;
+        this.activeRecords = [];
         this.timingPlaybackGrenades = [];
 
+        this.updateExecuteUI();   // first: the toolbar comes back with the right record button
         if (this.recordReopenToolbar) {
             this.recordReopenToolbar = false;
             toolbar.reopenToolbarAtExecute(0);
         } else {
-            this.updateExecuteUI();
             hudLayouts.updatePersistentOverlay();
         }
     }
@@ -3383,7 +3621,8 @@ class ExecuteRecorder {
             Math.abs(a.vz - b.vz) < 0.0001 &&
             a.duck === b.duck &&
             a.shooting === b.shooting &&
-            a.attacking2 === b.attacking2;
+            a.attacking2 === b.attacking2 &&
+            a.keys === b.keys;
     }
 
     private captureRecordingFrame(pawn: CSPlayerPawn, rec: Recording, elapsed: number) {
@@ -3398,6 +3637,7 @@ class ExecuteRecorder {
             duck:       playersService.isPawnDucking(pawn) ? 1 : 0,
             shooting:   pawn.IsInputPressed(CSInputs.ATTACK) ? 1 : 0,
             attacking2: pawn.WasInputJustPressed(CSInputs.ATTACK2) ? 1 : 0,
+            keys:       readPressedKeys(pawn),
         };
 
         const last = rec.frames[rec.frames.length - 1];
@@ -3428,21 +3668,23 @@ class ExecuteRecorder {
         }
     }
 
-    private updateRecording(pawn: CSPlayerPawn, now: number, layout: HudLayout) {
+    private updateRecording(hostPawn: CSPlayerPawn | null, now: number, layout: HudLayout) {
         const elapsed = now - this.recordStartTime;
-        const rec = this.executeRecordings[this.activeRecordSlot];
 
-        if (rec && elapsed < MAX_RECORDING_SECONDS) this.captureRecordingFrame(pawn, rec, elapsed);
+        if (elapsed < MAX_RECORDING_SECONDS) {
+            for (const s of this.activeRecords) {
+                const pawn = s.controller.IsValid() ? s.controller.GetPlayerPawn() : null;
+                if (playersService.isValidEnt(pawn) && pawn.IsAlive()) this.captureRecordingFrame(pawn, s.rec, elapsed);
+            }
+        }
 
         if (elapsed >= MAX_RECORDING_SECONDS) {
             this.handleRecordAction();
         } else {
-            const m = Math.floor(elapsed / 60);
-            const s = Math.floor(elapsed % 60);
-            layout.SetDialogVariableString("pu_rec_timer", "rec_timer", `${m}:${s.toString().padStart(2, '0')}`);
+            layout.SetDialogVariableString("pu_rec_timer", "rec_timer", TextUtil.formatClock(elapsed));
         }
 
-        this.playRecordingPreviews(pawn, now);
+        if (hostPawn) this.playRecordingPreviews(hostPawn, now);
     }
 
     private updateUtilPlayback(pawn: CSPlayerPawn, now: number, layout: HudLayout) {
@@ -3468,14 +3710,16 @@ class ExecuteRecorder {
         }
     }
 
-    updateExecuteState(pawn: CSPlayerPawn, now: number) {
+    updateExecuteState(pawn: CSPlayerPawn | null | undefined, now: number) {
 
         hudFeed.activeReplayTime = this.getReplayTime(now);
 
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
 
-        if (this.activeRecordSlot !== -1)        this.updateRecording(pawn, now, layout);
+        // The recording goes on without the host's pawn (the host may be dead while others are recorded); playback needs it.
+        if (this.activeRecordSlot !== -1)        this.updateRecording(pawn ?? null, now, layout);
+        if (!pawn) return;
         if (this.playbackGrenades.length > 0)    this.updateUtilPlayback(pawn, now, layout);
         if (botPlayback.botPlaybackState.active)        botPlayback.updateBotPlayback(now);
     }
@@ -3722,6 +3966,17 @@ class BotPlayback {
         }
     }
 
+    /** The keys the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). */
+    getPlaybackKeys(pawn: CSPlayerPawn): number | null {
+        for (const list of [this.botPlaybackState.sessions, this.recordingBotPlayback.sessions]) {
+            for (const s of list) {
+                if (s.dead || !s.initialized || s.botPawn !== pawn) continue;
+                return s.recording.frames[s.frameIdx]?.keys ?? null;
+            }
+        }
+        return null;
+    }
+
     updateBotSession(session: BotSession, elapsed: number, playSounds: boolean = false) {
         const rec = session.recording;
 
@@ -3825,6 +4080,7 @@ class Countdown {
         if (options.showIndicator === "rec") {
             layout.SetHasClass("pu_rec_status", "Hidden", false);
             layout.SetDialogVariableString("pu_rec_timer", "rec_timer", "--:--");
+            recorder.setRecordPrev(layout);
         } else if (options.showIndicator === "replay") {
             layout.SetHasClass("pu_replay_status", "Hidden", false);
             const maxDur = options.maxDuration ?? 0;
@@ -3844,7 +4100,7 @@ class Countdown {
         this.COUNTDOWN_STATE.lastBeepSecond = -1;
         this.COUNTDOWN_STATE.options = options;
         this.COUNTDOWN_STATE.indicatorSetup = false;
-        if (!wasActive) playersService.togglePlayerFreeze(true);
+        if (!wasActive) playersService.togglePlayerFreeze(true, options.freeze);
         this.setupCountdownIndicator(options);
         this.updateCountdownVisuals();
     }
@@ -3918,7 +4174,8 @@ const GRENADE_SAVE_VERSION = 2;         // bump whenever the layout or the preci
 const GRENADE_SAVE_MAX_CHARS = 262144;  // soft cap per map; the oldest grenades are dropped first
 const GRENADE_SAVE_MIN_INTERVAL = 1.0;  // seconds between writes
 const GRENADE_SAVE_MAX_PATH = 100000;   // sanity limit while decoding
-const REPLAY_SAVE_VERSION = 2;          // replay export format; bump whenever the layout or the precision changes
+const REPLAY_SAVE_VERSION = 3;          // replay export format; bump whenever the layout or the precision changes
+const REPLAY_SAVE_MIN_VERSION = 2;      // oldest format that can still be read (2: no key states, every frame reads as "no key down")
 const REPLAY_TIME_PRECISION = 16777216; // 2^24 per second: lossless for float32 game times (see RecordingCodec)
 const REPLAY_POS_PRECISION = 1000;      // frame positions, step 0.001 units
 const REPLAY_ANG_PRECISION = 1000;      // frame view angles, step 0.001 degrees
@@ -4212,7 +4469,10 @@ class GrenadeHistoryCodec {
  *   version | string table (weapon names) | team | duration
  *   weapon changes : count | (time delta, weapon)*
  *   grenades       : count | (time delta, type, position, angles, velocity, angular velocity)*
- *   frames         : count | (flags, time delta, position residual, angle deltas, velocity deltas)*
+ *   frames         : count | (flags, [keys,] time delta, position residual, angle deltas, velocity deltas)*
+ *
+ * `flags` has the duck / shooting / attacking2 bits and a "keys changed" bit: the key states (a bit per KEYPRESS_KEYS entry) are only
+ * written in the frames where they differ from the frame before (one byte, two with the mouse buttons), which costs about 1%.
  *
  * Times are stored at 2^-24 s. Game time is a float32, so recorded times are exact multiples of that and survive
  * the round trip bit-for-bit. This matters: playback advances with `frames[i + 1].t <= elapsed`, so a time that is
@@ -4257,9 +4517,12 @@ class RecordingCodec {
         prevT = 0;
         let prevDt = 0;
         let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
+        let keys = 0;
         rec.frames.forEach((f, i) => {
             const t = q(f.t, T);
-            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0));
+            const keysChanged = f.keys !== keys;
+            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0) | (keysChanged ? 8 : 0));
+            if (keysChanged) { body.uint(f.keys); keys = f.keys; }
             body.int((t - prevT) - prevDt);       // time step relative to the previous step
             prevDt = t - prevT; prevT = t;
 
@@ -4294,7 +4557,8 @@ class RecordingCodec {
         const T = REPLAY_TIME_PRECISION, POS = REPLAY_POS_PRECISION, ANG = REPLAY_ANG_PRECISION;
         const VEL = REPLAY_VEL_PRECISION, G = GRENADE_SAVE_PRECISION;
         const r = ByteReader.fromBase64(packed);
-        if (r.uint() !== REPLAY_SAVE_VERSION) throw new Error("unsupported replay version");
+        const version = r.uint();
+        if (version < REPLAY_SAVE_MIN_VERSION || version > REPLAY_SAVE_VERSION) throw new Error("unsupported replay version");
         const strings = StringTable.read(r);
 
         const team = playersService.normalizeTeam(r.uint());
@@ -4327,8 +4591,13 @@ class RecordingCodec {
         t = 0;
         let prevDt = 0;
         let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
+        let keys = 0;
         for (let i = 0; i < n; i++) {
             const flags = r.uint();
+            if (flags & 8) {
+                keys = r.uint();
+                if (keys >= 1 << KEYPRESS_KEYS.length) throw new Error("implausible key state");
+            }
             prevDt += r.int();
             t += prevDt;
 
@@ -4350,7 +4619,7 @@ class RecordingCodec {
                 x: pos[0] / POS, y: pos[1] / POS, z: pos[2] / POS,
                 pitch: a[0] / ANG, yaw: a[1] / ANG, roll: a[2] / ANG,
                 vx: v[0] / VEL, vy: v[1] / VEL, vz: v[2] / VEL,
-                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1,
+                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1, keys,
             });
         }
 
@@ -4531,7 +4800,7 @@ class GrenadeHistory {
         this.GH_UI.reopenToolbar = toolbar.hideToolbarForMenu();
         this.GH_UI.open = true;
         this.GH_UI.index = 0;
-        hudLayouts.setHudClass("pu_rethrow_history", "Active", true);
+        hudLayouts.setHostHudClass("pu_rethrow_history", "Active", true);
         this.updateGrenadeHistoryVisuals();
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -4540,7 +4809,7 @@ class GrenadeHistory {
     closeGrenadeHistoryMenu() {
         if (!this.GH_UI.open) return;
         this.GH_UI.open = false;
-        hudLayouts.setHudClass("pu_rethrow_history", "Active", false);
+        hudLayouts.setHostHudClass("pu_rethrow_history", "Active", false);
         if (this.GH_UI.reopenToolbar) toolbar.reopenToolbarAtRethrow(this.GH_UI.reopenSubIdx);
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -5716,8 +5985,8 @@ class TeleportMenu {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         toolbar.hideToolbarForMenu();
-        layout.SetHasClass("pu_teleport", "Active", true);
-        layout.SetHasClass("pu_teleport_titles", "Active", true);
+        layout.SetHasClassForPlayer(HOST_SLOT, "pu_teleport", "Active", true);
+        layout.SetHasClassForPlayer(HOST_SLOT, "pu_teleport_titles", "Active", true);
         this.updateTeleportVisuals();
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -5728,8 +5997,8 @@ class TeleportMenu {
         this.TP_STATE.open = false;
         const layout = hudLayouts.getHudLayout();
         if (layout) {
-            layout.SetHasClass("pu_teleport", "Active", false);
-            layout.SetHasClass("pu_teleport_titles", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_teleport", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_teleport_titles", "Active", false);
         }
         if (playersService.isValidEnt(this.teleportLastHighlighted)) glow.updatePawnGlow(this.teleportLastHighlighted);
         this.teleportLastHighlighted = null;
@@ -5853,7 +6122,7 @@ class LineupMenus {
         this.LU_UI.targetZoneIdx = (preferredZoneIdx !== undefined) ? preferredZoneIdx : this.activeZoneIndex;
         this.activeZoneIndex = this.LU_UI.targetZoneIdx;
         this.LU_UI.targetZoneBackup = null;
-        hudLayouts.setHudClass("pu_lineup_target", "Active", true);
+        hudLayouts.setHostHudClass("pu_lineup_target", "Active", true);
         this.updateTargetMenuVisuals();
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -5888,7 +6157,7 @@ class LineupMenus {
         this.LU_UI.targetOpen = false;
         this.LU_UI.targetRow = 0;
         this.LU_UI.targetZoneBackup = null;
-        hudLayouts.setHudClass("pu_lineup_target", "Active", false);
+        hudLayouts.setHostHudClass("pu_lineup_target", "Active", false);
         if (this.LU_UI.targetReopenToolbar) toolbar.reopenToolbarAtLineup(0);
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -6001,7 +6270,7 @@ class LineupMenus {
         throws.capturedRefState = null;
         this.isWaitingForReference = true;
 
-        hudLayouts.setHudClass("pu_lineup_scan", "Active", true);
+        hudLayouts.setHostHudClass("pu_lineup_scan", "Active", true);
         this.updateScanSetupVisuals();
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -6011,7 +6280,7 @@ class LineupMenus {
         if (!this.LU_UI.scanSetupOpen) return;
         this.LU_UI.scanSetupOpen = false;
         this.isWaitingForReference = false;
-        hudLayouts.setHudClass("pu_lineup_scan", "Active", false);
+        hudLayouts.setHostHudClass("pu_lineup_scan", "Active", false);
         if (reopen && this.LU_UI.scanReopenToolbar) toolbar.reopenToolbarAtLineup(this.LU_UI.scanReopenSubIdx);
         hudLayouts.updatePersistentOverlay();
     }
@@ -6070,7 +6339,7 @@ class LineupMenus {
         this.LU_UI.resultReopenToolbar = toolbar.hideToolbarForMenu() || this.LU_UI.scanReopenToolbar;
         this.LU_UI.scanReopenToolbar = false;
 
-        hudLayouts.setHudClass("pu_lineup_result", "Active", true);
+        hudLayouts.setHostHudClass("pu_lineup_result", "Active", true);
         this.updateResultMenuVisuals();
         hudLayouts.updatePersistentOverlay();
     }
@@ -6078,7 +6347,7 @@ class LineupMenus {
     closeResultMenu() {
         if (!this.LU_UI.resultOpen) return;
         this.LU_UI.resultOpen = false;
-        hudLayouts.setHudClass("pu_lineup_result", "Active", false);
+        hudLayouts.setHostHudClass("pu_lineup_result", "Active", false);
         if (this.LU_UI.resultReopenToolbar) toolbar.reopenToolbarAtLineup(this.LU_UI.resultReopenSubIdx);
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
@@ -6158,8 +6427,12 @@ class LineupMenus {
         const done = scanner.totalScanAngles - scanner.scanQueue.length - scanner.activeProjectiles.length;
         const layout = hudLayouts.getHudLayout();
         if (layout) {
-            layout.SetDialogVariableString("pu_scan_status", "scan_progress", `${done} / ${scanner.totalScanAngles}`);
-            layout.SetDialogVariableString("pu_scan_status", "scan_time", `Time passed: ${TextUtil.formatDuration(elapsedInt)}`);
+            const total = scanner.totalScanAngles;
+            // The estimate needs a few seconds of progress to mean anything.
+            const eta = done > 0 && elapsedSec >= 3 ? TextUtil.formatClock(Math.ceil(elapsedSec * (total - done) / done)) : "--:--";
+            layout.SetDialogVariableString("pu_scan_status", "scan_progress", `${done} / ${total}`);
+            layout.SetDialogVariableString("pu_scan_status", "scan_elapsed", `${TextUtil.formatClock(elapsedInt)} elapsed`);
+            layout.SetDialogVariableString("pu_scan_status", "scan_eta", `~${eta} left`);
         }
         this.lastProgressTimeSec = elapsedInt;
 
@@ -6295,7 +6568,7 @@ class ReplayTransfer {
 
         const layout = hudLayouts.getHudLayout();
         this.exportBar.reset(layout);
-        if (layout) layout.SetHasClass("pu_replay_export_bar", "Active", true);
+        if (layout) layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_export_bar", "Active", true);
 
         // Silence the engine log channels, then clear the console. update() writes the lines a few per tick; once the
         // progress bar is full it swaps the bar for the instruction panel and opens the console.
@@ -6318,8 +6591,8 @@ class ReplayTransfer {
         this.importBar.reset(layout);
         this.importBarShown = false;
         if (layout) {
-            layout.SetHasClass("pu_replay_import_bar", "Active", false);
-            layout.SetHasClass("pu_replay_import", "Active", true);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import_bar", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import", "Active", true);
         }
         this.refreshImportUi();
 
@@ -6344,10 +6617,10 @@ class ReplayTransfer {
 
         const layout = hudLayouts.getHudLayout();
         if (layout) {
-            layout.SetHasClass("pu_replay_export_bar", "Active", false);
-            layout.SetHasClass("pu_replay_export", "Active", false);
-            layout.SetHasClass("pu_replay_import_bar", "Active", false);
-            layout.SetHasClass("pu_replay_import", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_export_bar", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_export", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import_bar", "Active", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import", "Active", false);
         }
         this.exportBar.reset(layout);
         this.importBar.reset(layout);
@@ -6385,8 +6658,8 @@ class ReplayTransfer {
         if (this.exportIndex >= total && barFull && --this.exportHoldTicks <= 0) {
             this.exportConsoleOpened = true;
             if (layout) {
-                layout.SetHasClass("pu_replay_export_bar", "Active", false);
-                layout.SetHasClass("pu_replay_export", "Active", true);
+                layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_export_bar", "Active", false);
+                layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_export", "Active", true);
             }
             Console.ServerCommand(`alias pu_showconsole showconsole;pu_showconsole`);
         }
@@ -6593,8 +6866,8 @@ class ReplayTransfer {
         const wantBar = this.importPhase === "loading" || this.importPhase === "finishing";
         if (wantBar !== this.importBarShown) {
             this.importBarShown = wantBar;
-            layout.SetHasClass("pu_replay_import_bar", "Active", wantBar);
-            layout.SetHasClass("pu_replay_import", "Active", !wantBar);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import_bar", "Active", wantBar);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_replay_import", "Active", !wantBar);
         }
 
         let target = 0;
@@ -6617,7 +6890,7 @@ class Toolbar {
     hideToolbarForMenu() {
         if (!this.PU_STATE.toolbarOpen) return false;
         this.PU_STATE.toolbarOpen = false;
-        hudLayouts.setHudClass("pu_toolbar", "Hidden", true);
+        hudLayouts.setHostHudClass("pu_toolbar", "Hidden", true);
         return true;
     }
 
@@ -6632,7 +6905,7 @@ class Toolbar {
             this.updateDynamicToolbarStates();
             this.updateToolbarSelection();
             recorder.updateExecuteUI();
-            layout.SetHasClass("pu_toolbar", "Hidden", false);
+            layout.SetHasClassForPlayer(HOST_SLOT, "pu_toolbar", "Hidden", false);
         }
         hudLayouts.updatePersistentOverlay();
     }
@@ -6740,7 +7013,7 @@ class Toolbar {
         this.updateDynamicToolbarStates();
         this.updateToolbarSelection();
         recorder.updateExecuteUI();
-        layout.SetHasClass("pu_toolbar", "Hidden", false);
+        layout.SetHasClassForPlayer(HOST_SLOT, "pu_toolbar", "Hidden", false);
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
     }
@@ -6750,7 +7023,7 @@ class Toolbar {
         this.PU_STATE.toolbarOpen = false;
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-        layout.SetHasClass("pu_toolbar", "Hidden", true);
+        layout.SetHasClassForPlayer(HOST_SLOT, "pu_toolbar", "Hidden", true);
         hudLayouts.updatePersistentOverlay();
         Sounds.playSound("click");
     }
@@ -7461,6 +7734,7 @@ class ConsoleCommands {
 
         if (recorder.activeRecordSlot !== -1) {
             recorder.activeRecordSlot = -1;
+            recorder.activeRecords = [];
             recorder.timingPlaybackGrenades = [];
             recorder.recordReopenToolbar = false;
         }
@@ -7469,11 +7743,11 @@ class ConsoleCommands {
     private static hideToolbarAndSettings() {
         if (Menus.isOpen("toolbar")) {
             toolbar.PU_STATE.toolbarOpen = false;
-            hudLayouts.setHudClass("pu_toolbar", "Hidden", true);
+            hudLayouts.setHostHudClass("pu_toolbar", "Hidden", true);
         }
         if (Menus.isOpen("settings")) {
             toolbar.PU_STATE.settingsOpen = false;
-            hudLayouts.setHudClass("pu_settings", "Hidden", true);
+            hudLayouts.setHostHudClass("pu_settings", "Hidden", true);
         }
     }
 
@@ -7522,7 +7796,7 @@ class ConsoleCommands {
 }
 
 /**
- * Keypress overlay (setting `keypresses`, off by default): lights up the HUD keys (`pu_key_*` panels in the layout)
+ * Keypress overlay (setting `keypresses`: off / spec-only (default) / on): lights up the HUD keys (`pu_key_*` panels in the layout)
  * while the host holds the matching input. Only class changes are sent, and the state is re-sent periodically
  * so a re-created HUD layout cannot stay out of sync. A key stays lit for RELEASE_HOLD_TICKS ticks after its
  * input is released (pressing it again within that time keeps it lit and restarts the wait), and a press that
@@ -7538,6 +7812,11 @@ class ConsoleCommands {
  * tick, summed here and applied on the next tick) move it, and the next click anywhere drops it (`-remapmouse`).
  * (The engine only reports clicks, not button down/up, so a hold-and-drag gesture is not possible.)
  * USE confirms, RELOAD aborts; both restore the toolbar and reopen the settings menu.
+ *
+ * Who sees it: with "on" the host sees its own keys (the state set for all players, shown only on the host's screen). With "on" and
+ * "spec-only" a player that spectates (the host too) sees the keys, speed and position of the player or bot it is watching, through
+ * its own per-player overrides. (While the host moves the overlay with "Change Position" it is shown in every mode.)
+ * A bot that plays a recording back shows the keys stored in it; everybody else is read from the pawn.
  */
 class KeypressDisplay {
     private static readonly ROOT_PANEL = "pu_keys";
@@ -7557,33 +7836,15 @@ class KeypressDisplay {
     private static readonly DRAG_SCALE_X = 1;
     private static readonly DRAG_SCALE_Y = 1;
 
-    private readonly keys: { panelId: string, input: CSInputs }[] = [
-        { panelId: "pu_key_w",     input: CSInputs.FORWARD },
-        { panelId: "pu_key_a",     input: CSInputs.LEFT },
-        { panelId: "pu_key_s",     input: CSInputs.BACK },
-        { panelId: "pu_key_d",     input: CSInputs.RIGHT },
-        { panelId: "pu_key_space", input: CSInputs.JUMP },
-        { panelId: "pu_key_shift", input: CSInputs.WALK },
-        { panelId: "pu_key_ctrl",  input: CSInputs.DUCK },
-        { panelId: "pu_key_m1",    input: CSInputs.ATTACK },
-        { panelId: "pu_key_m2",    input: CSInputs.ATTACK2 },
-    ];
+    /** The host's own overlay (the all-player state; only the host's screen shows the overlay's panel). */
+    private readonly ownView = new KeyOverlayView(null);
 
-    /** Last class state sent per panel (`Pressed` for keys, `On` for position bits); cleared to force a resend. */
-    private sent = new Map<string, boolean>();
-
-    /** Per key: ticks left until it is shown as released (reset to RELEASE_HOLD_TICKS on every tick the input is down). */
-    private holdLeft = new Map<string, number>();
+    /** The overlay of every player that spectates right now, by player slot. */
+    private readonly viewerViews = new Map<number, KeyOverlayView>();
 
     private shownVisible: boolean | null = null;
 
     private shownBoxText = "";
-
-    /** Last speed text sent to the HUD (only re-sent when the rounded value changes). */
-    private shownSpeed = "";
-    private shownX = "";
-    private shownY = "";
-    private shownZ = "";
 
     private ticksSinceSync = 0;
 
@@ -7699,11 +7960,21 @@ class KeypressDisplay {
 
     private clampY(v: number): number { return Math.round(Math.min(Math.max(v, 0), this.maxY())); }
 
-    private setPanelClass(layout: HudLayout, panelId: string, cls: string, on: boolean) {
+    /** Sets a class on a panel for one view (and remembers it: only changes are sent). */
+    private setClass(layout: HudLayout, view: KeyOverlayView, panelId: string, cls: string, on: boolean) {
         const key = `${panelId}.${cls}`;
-        if (this.sent.get(key) === on) return;
-        this.sent.set(key, on);
-        layout.SetHasClass(panelId, cls, on);
+        if (view.sent.get(key) === on) return;
+        view.sent.set(key, on);
+        if (view.slot === null) layout.SetHasClass(panelId, cls, on);
+        else layout.SetHasClassForPlayer(view.slot, panelId, cls, on);
+    }
+
+    private setText(layout: HudLayout, view: KeyOverlayView, panelId: string, varName: string, text: string) {
+        const key = `${panelId}.${varName}`;
+        if (view.texts.get(key) === text) return;
+        view.texts.set(key, text);
+        if (view.slot === null) layout.SetDialogVariableString(panelId, varName, text);
+        else layout.SetDialogVariableStringForPlayer(view.slot, panelId, varName, text);
     }
 
     private applyDrag() {
@@ -7717,17 +7988,14 @@ class KeypressDisplay {
     }
 
     /** Horizontal (x/y) speed in whole units per second, shown in the free space left of W (the "u/s" label is static in the layout). */
-    private syncSpeed(layout: HudLayout, pawn: CSPlayerPawn | null) {
+    private syncSpeed(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null) {
         let speed = 0;
         if (pawn !== null) {
             const v = pawn.GetAbsVelocity();
             speed = Math.round(Math.hypot(v.x, v.y));
             if (!Number.isFinite(speed)) speed = 0;
         }
-        const text = `${speed}`;
-        if (text === this.shownSpeed) return;
-        this.shownSpeed = text;
-        layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_speed", text);
+        this.setText(layout, view, KeypressDisplay.ROOT_PANEL, "keys_speed", `${speed}`);
     }
 
     /** Decimal places of the X / Y / Z readout: "-9999.99" is the widest text the cell right of W holds. */
@@ -7740,7 +8008,7 @@ class KeypressDisplay {
     }
 
     /** X / Y / Z world position of the pawn (three rows), shown in the free space right of W. */
-    private syncCoords(layout: HudLayout, pawn: CSPlayerPawn | null) {
+    private syncCoords(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null) {
         let x = "--";
         let y = "--";
         let z = "--";
@@ -7750,30 +8018,23 @@ class KeypressDisplay {
             y = KeypressDisplay.formatCoord(pos.y);
             z = KeypressDisplay.formatCoord(pos.z);
         }
-        if (x !== this.shownX) {
-            this.shownX = x;
-            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_x", x);
-        }
-        if (y !== this.shownY) {
-            this.shownY = y;
-            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_y", y);
-        }
-        if (z !== this.shownZ) {
-            this.shownZ = z;
-            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_z", z);
-        }
+        this.setText(layout, view, KeypressDisplay.ROOT_PANEL, "keys_x", x);
+        this.setText(layout, view, KeypressDisplay.ROOT_PANEL, "keys_y", y);
+        this.setText(layout, view, KeypressDisplay.ROOT_PANEL, "keys_z", z);
     }
 
+    /** The overlay's position and the positioning box: one state for everybody (it is only ever moved by the host). */
     private syncPosition(layout: HudLayout) {
+        const view = this.ownView;
         const x = this.positioning ? this.clampX(this.dragX) : this.clampX(SETTINGS.keypresses_x.value);
         const y = this.positioning ? this.clampY(this.dragY) : this.clampY(SETTINGS.keypresses_y.value);
         for (let bit = 0; bit < KeypressDisplay.POSITION_BITS; bit++) {
-            this.setPanelClass(layout, `pu_keys_xb${bit}`, "On", ((x >> bit) & 1) === 1);
-            this.setPanelClass(layout, `pu_keys_yb${bit}`, "On", ((y >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_xb${bit}`, "On", ((x >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_yb${bit}`, "On", ((y >> bit) & 1) === 1);
         }
-        this.setPanelClass(layout, KeypressDisplay.BOX_PANEL, "On", this.positioning);
-        this.setPanelClass(layout, KeypressDisplay.BOX_PANEL, "Selected", this.positioning && this.carrying);
-        this.setPanelClass(layout, KeypressDisplay.CATCHER_PANEL, "On", this.positioning && this.carrying);
+        this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "On", this.positioning);
+        this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "Selected", this.positioning && this.carrying);
+        this.setClass(layout, view, KeypressDisplay.CATCHER_PANEL, "On", this.positioning && this.carrying);
         const text = this.positioning ? `X ${x}   Y ${y}` : "";
         if (text !== this.shownBoxText) {
             this.shownBoxText = text;
@@ -7781,37 +8042,98 @@ class KeypressDisplay {
         }
     }
 
+    /** Shows the speed and position of `pawn` and the keys in `keys` (a bit per KEYPRESS_KEYS entry) in one view. */
+    private renderView(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null, keys: number) {
+        this.syncSpeed(layout, view, pawn);
+        this.syncCoords(layout, view, pawn);
+        for (let i = 0; i < KEYPRESS_KEYS.length; i++) {
+            const panelId = KEYPRESS_KEYS[i].panelId;
+            const down = (keys & (1 << i)) !== 0;
+            const left = view.holdLeft.get(panelId) ?? 0;
+            view.holdLeft.set(panelId, down ? KeypressDisplay.RELEASE_HOLD_TICKS : Math.max(0, left - 1));
+            this.setClass(layout, view, panelId, "Pressed", down || left > 0);
+        }
+    }
+
+    /**
+     * The overlay of everybody who spectates: what the watched player or bot does. A bot that plays a recording back shows the keys
+     * of the recording, everybody else is read from the pawn. A viewer that stops watching gets the plain state back.
+     */
+    private updateViewers(layout: HudLayout, watching: { slot: number, pawn: CSPlayerPawn }[]) {
+        for (const [slot, view] of this.viewerViews) {
+            if (watching.some(w => w.slot === slot)) continue;
+            this.clearViewer(layout, slot);
+            this.viewerViews.delete(slot);
+        }
+        for (const { slot, pawn } of watching) {
+            let view = this.viewerViews.get(slot);
+            if (!view) {
+                view = new KeyOverlayView(slot);
+                this.viewerViews.set(slot, view);
+            }
+            // The host's panel is switched with its own settings (below); everybody else's is only open while it watches.
+            if (slot !== HOST_SLOT) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", false);
+            this.renderView(layout, view, pawn, botPlayback.getPlaybackKeys(pawn) ?? readPressedKeys(pawn));
+        }
+    }
+
+    /** Takes back everything `updateViewers` set for one player (no value: back to the all-player state). */
+    private clearViewer(layout: HudLayout, slot: number) {
+        for (const key of KEYPRESS_KEYS) layout.SetHasClassForPlayer(slot, key.panelId, "Pressed");
+        for (const name of ["keys_speed", "keys_x", "keys_y", "keys_z"]) {
+            layout.SetDialogVariableStringForPlayer(slot, KeypressDisplay.ROOT_PANEL, name);
+        }
+        if (slot !== HOST_SLOT) layout.SetHasClassForPlayer(slot, KeypressDisplay.ROOT_PANEL, "Hidden");
+    }
+
     update(pawn: CSPlayerPawn | null | undefined) {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         if (++this.ticksSinceSync >= KeypressDisplay.RESYNC_TICKS) {
             this.ticksSinceSync = 0;
-            this.sent.clear();
+            this.ownView.resend();
+            for (const view of this.viewerViews.values()) view.resend();
             this.shownVisible = null;
             this.shownBoxText = "";
-            this.shownSpeed = "";
-            this.shownX = "";
-            this.shownY = "";
-            this.shownZ = "";
         }
         if (this.positioning) this.applyDrag();
-        const enabled = (SETTINGS.keypresses.value || this.positioning) && !spectator.isSpectating(HOST_SLOT);
-        if (this.shownVisible !== enabled) {
-            this.shownVisible = enabled;
-            layout.SetHasClass(KeypressDisplay.ROOT_PANEL, "Hidden", !enabled);
+        const mode = SETTINGS.keypresses.value;
+        const watching = mode !== KEYPRESS_OFF ? spectator.getWatched() : [];
+        const hostSpectating = spectator.isSpectating(HOST_SLOT);
+        const showOwn = mode === KEYPRESS_ON || this.positioning;
+        // While the host spectates, its panel is only there once it watches somebody (before and after it would show stale values).
+        const hostVisible = hostSpectating ? watching.some(w => w.slot === HOST_SLOT) : showOwn;
+        if (this.shownVisible !== hostVisible) {
+            this.shownVisible = hostVisible;
+            // The host's panel (everybody else's is opened per viewer, see updateViewers).
+            layout.SetHasClassForPlayer(HOST_SLOT, KeypressDisplay.ROOT_PANEL, "Hidden", !hostVisible);
         }
         this.syncPosition(layout);
-        if (!enabled) return;
+        this.updateViewers(layout, watching);
+        // While the host spectates, its panel shows what it watches (see updateViewers) instead of its own keys.
+        if (!showOwn || hostSpectating) return;
         const livePawn = pawn && pawn.IsValid() ? pawn : null;
-        this.syncSpeed(layout, livePawn);
-        this.syncCoords(layout, livePawn);
-        for (const key of this.keys) {
-            // "Just pressed" also catches a press that began and ended within this tick.
-            const down = livePawn !== null && (livePawn.IsInputPressed(key.input) || livePawn.WasInputJustPressed(key.input));
-            const left = this.holdLeft.get(key.panelId) ?? 0;
-            this.holdLeft.set(key.panelId, down ? KeypressDisplay.RELEASE_HOLD_TICKS : Math.max(0, left - 1));
-            this.setPanelClass(layout, key.panelId, "Pressed", down || left > 0);
-        }
+        this.renderView(layout, this.ownView, livePawn, livePawn !== null ? readPressedKeys(livePawn) : 0);
+    }
+}
+
+/** What one overlay shows and what was last sent for it, so that only changes go to the HUD. `slot` null: the all-player state. */
+class KeyOverlayView {
+    /** Last class state sent per panel (`Pressed` for keys, `On` for position bits). */
+    readonly sent = new Map<string, boolean>();
+
+    /** Last text sent per dialog variable. */
+    readonly texts = new Map<string, string>();
+
+    /** Per key: ticks left until it is shown as released (reset to RELEASE_HOLD_TICKS on every tick the input is down). */
+    readonly holdLeft = new Map<string, number>();
+
+    constructor(readonly slot: number | null) {}
+
+    /** Forgets what was sent, so that everything is sent again. */
+    resend() {
+        this.sent.clear();
+        this.texts.clear();
     }
 }
 
@@ -8000,6 +8322,17 @@ class ObserverSpectator {
 
     hasSessions(): boolean { return this.sessions.size > 0; }
 
+    /** The pawn each player is looking at right now (only players that are watching): the keypress overlay shows that pawn's keys. */
+    getWatched(): { slot: number, pawn: CSPlayerPawn }[] {
+        const out: { slot: number, pawn: CSPlayerPawn }[] = [];
+        for (const [slot, s] of this.sessions) {
+            if (s.phase !== "watching" || !s.lastTarget) continue;
+            const watched = playersService.getValidPlayers().find(c => c.GetPlayerPawn() === s.lastTarget)?.GetPlayerPawn();
+            if (playersService.isValidEnt(watched) && watched.IsAlive()) out.push({ slot, pawn: watched });
+        }
+        return out;
+    }
+
     /** Once per tick. */
     update(now: number) {
         for (const [slot, session] of [...this.sessions]) {
@@ -8042,14 +8375,15 @@ class ObserverSpectator {
         const slot = viewer.GetPlayerSlot();
         const team = viewer.GetTeamNumber();
         const targetPawn = target.GetPlayerPawn();
-        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) { Feedback.error("Spectate failed: the target is not alive."); return; }
-        if (!playersService.isPlayableTeam(team)) { Feedback.error("Spectate failed: join a team first."); return; }
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) { Feedback.error("Can't spectate: target is dead."); return; }
+        if (!playersService.isPlayableTeam(team)) { Feedback.error("Can't spectate: join a team first."); return; }
+        // Everybody who is about to be recorded is frozen in place, so nobody may leave their body now.
+        if (Menus.isActive("recordCountdown")) { Feedback.error("Can't spectate during the record countdown."); return; }
         // Only the host has menus; they must be closed (the toolbar is closed by the spectate itself).
-        if (slot === HOST_SLOT && Menus.isActive("recordCountdown")) { Feedback.error("Spectate failed: a recording is about to start."); return; }
-        if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) { Feedback.error("Spectate failed: close the open menu first."); return; }
+        if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) { Feedback.error("Can't spectate: close the menu first."); return; }
 
         // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
-        if (slot === HOST_SLOT && Menus.isActive("countdown")) playersService.togglePlayerFreeze(false);
+        if (slot === HOST_SLOT && Menus.isActive("countdown")) playersService.togglePlayerFreeze(false, [pawn]);
         const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideToolbarForMenu();
         const session: SpectateSession = {
             viewer, target,
@@ -8113,12 +8447,13 @@ class ObserverSpectator {
         if (now - s.since <= ObserverSpectator.JOIN_TIMEOUT) return;
         if (s.viewer.GetTeamNumber() !== TEAM_SPECTATOR) {
             // Nothing changed for the player: no pawn was lost, so there is nothing to put back.
-            Feedback.error("Spectate failed: could not join the spectators (mp_spectators_max / mp_allowspectators).");
+            Feedback.error("Can't join the spectators.");
+            TextUtil.printToConsole("> Check mp_spectators_max and mp_allowspectators.");
             this.unpark(s);
             this.finish(slot, s, "join-refused");
             return;
         }
-        Feedback.error("Spectate failed: the target cannot be observed.");
+        Feedback.error("Can't spectate this target.");
         this.leave(slot, "observe-failed");
     }
 
@@ -8148,7 +8483,7 @@ class ObserverSpectator {
         }
         s.pawnSeen = false;
         if (now - s.since <= ObserverSpectator.RETURN_TIMEOUT) return;
-        Feedback.error("Spectate: the player was not respawned. Pick a team to play again.");
+        Feedback.error("Not respawned: pick a team to play again.");
         this.finish(slot, s, "respawn-timeout");
     }
 
@@ -8401,7 +8736,12 @@ class TargetHints {
     private static readonly PANEL = "pu_target_hint";
     /**
      * How long the same target has to stay in the crosshair before the text comes up, and how long the text stays after the
-     * target left it..
+     * target left it. Both measured from 60 fps recordings of the game's own "Enemy: ..." text next to this one:
+     * with 0.5s / 0s ours came up 8 frames (0.13s) after the game's text and went away 4 to 6 frames (about 0.07s) before it.
+     * Checked again at host_timescale 0.1 (where one server tick, 1/64s, is about 9 video frames): the delays are counted in game
+     * time, like the game's own, and with 0.375s / 0.07s ours still came up and went away one tick (about 0.016s) before the
+     * game's text. So both are one tick longer now: 25 ticks (0.390625s) and 6 ticks (0.09375s), the values below sit between
+     * the tick before and that tick, because the script only runs on ticks.
      */
     private static readonly SHOW_DELAY = 0.385;
     private static readonly HIDE_DELAY = 0.086;
@@ -8542,10 +8882,9 @@ class GameLoop {
     }
 
     private static tickNormally(pawn: CSPlayerPawn | null | undefined, now: number) {
-        if (pawn) {
-            recorder.updateExecuteState(pawn, now);
-            playersService.updatePlayerStateHistory(pawn);
-        }
+        recorder.updateExecuteState(pawn, now);
+        recorder.refreshRecordLabel(now);
+        if (pawn) playersService.updatePlayerStateHistory(pawn);
         throws.updateAllPawnThrowInputs();
         floatingTexts.updateFloatingTexts();
         grenadeHistoryService.updateGrenadeHistoryTracking();
@@ -8695,11 +9034,9 @@ class GameEvents {
                 throws.lastGrenades[typeStr] = nadeData;
                 throws.lastGrenades["last"]  = nadeData;
             }
-            if (recorder.activeRecordSlot !== -1) {
-                const rec = recorder.executeRecordings[recorder.activeRecordSlot];
-                if (rec) {
-                    rec.grenades.push({ time: Instance.GetGameTime() - recorder.recordStartTime, ...nadeData });
-                }
+            const recordSession = recorder.findRecordSession(thrower);
+            if (recordSession) {
+                recordSession.rec.grenades.push({ time: Instance.GetGameTime() - recorder.recordStartTime, ...nadeData });
             }
 
             grenadeHistoryService.addGrenadeToHistory(projectile, thrower);
@@ -8709,11 +9046,11 @@ class GameEvents {
     private static registerGunFire() {
         Instance.OnGunFire(({ weapon }) => {
             if (recorder.activeRecordSlot === -1) return;
-            const rec = recorder.executeRecordings[recorder.activeRecordSlot];
-            if (!rec) return;
             const owner = weapon ? weapon.GetOwner() : null;
-            const hostPawn = playersService.getHostPawn();
-            if (!owner || !hostPawn || owner !== hostPawn) return;
+            if (!owner) return;
+            const recordSession = recorder.findRecordSession(owner);
+            if (!recordSession) return;
+            const rec = recordSession.rec;
             // GetWeaponDataName also reports knife/weapon subclasses correctly
             const name = weapons.getWeaponDataName(weapon);
             if (!name) return;

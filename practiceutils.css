@@ -459,36 +459,47 @@
 /* ==========================================================================
    5. STATUS PANELS
    ========================================================================== */
+/* A tab in the top right corner of the screen: a fixed width, so it does not change size from one state to the next, and low
+   enough to stay clear of the kill feed (its first row starts about 78px from the top). Every panel is a row (icon and title on the
+   left, the time on the right) with an accent line at the bottom; SCAN has one more small line between the two. */
 .PuRecStatus
 {
     horizontal-align: right;
     vertical-align: top;
-    margin-top: 20px;
-    margin-right: 20px;
-    padding: 10px 16px;
+    width: 280px;
     flow-children: down;
     background-color: pu-bg-status;
-    border-left: 4px solid pu-red;
-    border-radius: 2px;
+    border-radius: 0px 0px 0px 8px;
     opacity: 1;
 }
 .PuRecStatus.Hidden { visibility: collapse; }
 
-.PuReplayStatus,
-.PuLoopStatus { border-left: 4px solid pu-pink; }
-.PuScanStatus { border-left: 4px solid pu-cyan; }
-
-.PuRecTitleRow
+.PuRecRow
+{
+    width: 100%;
+    height: 40px;
+}
+/* The two halves lie on top of each other (the row does not flow): one sticks to the left edge, the other to the right. */
+.PuRecLeft
 {
     horizontal-align: left;
+    vertical-align: center;
+    margin-left: 14px;
+    flow-children: right;
+}
+.PuRecRight
+{
+    horizontal-align: right;
+    vertical-align: center;
+    margin-right: 16px;
     flow-children: right;
 }
 
 .PuRecIcon
 {
-    width: 22px;
-    height: 22px;
-    margin-right: 8px;
+    width: 20px;
+    height: 20px;
+    margin-right: 10px;
     vertical-align: center;
     wash-color: pu-white;
 }
@@ -496,7 +507,8 @@
 
 .PuRecTitle
 {
-    font-size: 26px;
+    vertical-align: center;
+    font-size: 24px;
     font-family: Stratum2, 'Arial Unicode MS';
     font-weight: bold;
     letter-spacing: 2px;
@@ -506,8 +518,7 @@
 
 .PuRecTimer
 {
-    horizontal-align: right;
-    margin-top: 4px;
+    vertical-align: center;
     font-size: 20px;
     font-family: Stratum2 Mono, 'Arial Unicode MS';
     font-weight: bold;
@@ -517,19 +528,43 @@
 .PuLoopStatus .PuRecTimer { color: pu-pink; }
 .PuScanStatus .PuRecTimer { color: pu-cyan; }
 
-.PuScanTimeRow
-{
-    horizontal-align: right;
-    margin-top: 2px;
-    flow-children: right;
-}
-.PuScanTime
+/* The dimmed length of the earlier recordings behind the record time: "0:11 (0:39)". Only there when there are some. */
+.PuRecPrev
 {
     vertical-align: center;
-    font-size: 13px;
+    margin-left: 8px;
+    font-size: 16px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    color: #ffffffa6;
+}
+.PuRecPrev.Hidden { visibility: collapse; }
+
+.PuRecAccent
+{
+    width: 100%;
+    height: 3px;
+    background-color: pu-red;
+    border-radius: 0px 0px 0px 8px;
+}
+.PuReplayStatus .PuRecAccent,
+.PuLoopStatus .PuRecAccent { background-color: pu-pink; }
+.PuScanStatus .PuRecAccent { background-color: pu-cyan; }
+
+/* SCAN: the time that has passed on the left, the estimated time that is left on the right. */
+.PuScanSubRow
+{
+    width: 100%;
+    height: 24px;
+}
+.PuScanSub
+{
+    vertical-align: top;
+    font-size: 14px;
     font-family: Stratum2 Mono, 'Arial Unicode MS';
     color: #ffffff77;
 }
+.PuScanSub--left  { horizontal-align: left;  margin-left: 14px; }
+.PuScanSub--right { horizontal-align: right; margin-right: 16px; }
 
 
 /* ==========================================================================
@@ -1239,6 +1274,8 @@
 .PuToolbar__Category.Selected .PuToolbar__Label,
 .PuToolbar__Button.Selected .PuToolButtonLabel { color: pu-gold; }
 .PuToolbar__Category.Selected .PuToolbar__Icon { wash-color: pu-gold; }
+/* A button that is still clickable but has nothing to do right now (it answers with an error): greyed out, even when selected. */
+.PuToolbar__Button.Unavailable .PuToolButtonLabel { color: pu-text-dim; }
 
 
 /* ==========================================================================

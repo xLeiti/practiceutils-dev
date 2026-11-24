@@ -794,7 +794,7 @@
                             <Panel id="pu_group_execute" class="PuToolbar__Group Hidden">
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_exec_record" class="PuToolbar__Button PuToolbar__Button--toggle">
-                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Overwrite P1" />
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Record P1-P10" />
                                     <Label class="PuToolButtonLabel" text="{s:exec_record_text}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
@@ -1214,14 +1214,20 @@
 
         <!-- ============================ HUD OVERLAYS ============================ -->
         <Panel id="pu_scan_status" class="PuRecStatus PuScanStatus Hidden">
-            <Panel class="PuRecTitleRow">
-                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/search.vsvg" />
-                <Label class="PuRecTitle" text="SCAN" />
+            <Panel class="PuRecRow">
+                <Panel class="PuRecLeft">
+                    <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/search.vsvg" />
+                    <Label class="PuRecTitle" text="SCAN" />
+                </Panel>
+                <Panel class="PuRecRight">
+                    <Label class="PuRecTimer" text="{s:scan_progress}" />
+                </Panel>
             </Panel>
-            <Label class="PuRecTimer" text="{s:scan_progress}" />
-            <Panel class="PuScanTimeRow">
-                <Label class="PuScanTime" text="{s:scan_time}" />
+            <Panel class="PuScanSubRow">
+                <Label class="PuScanSub PuScanSub--left" text="{s:scan_elapsed}" />
+                <Label class="PuScanSub PuScanSub--right" text="{s:scan_eta}" />
             </Panel>
+            <Panel class="PuRecAccent" />
         </Panel>
 
         <!-- ============================ REPLAY: EXPORT MENU, PHASE 1 (progress bar, console is being filled) ============================ -->
@@ -1397,6 +1403,7 @@
             <Panel class="PuHintLine PuHintLine--right" hittest="false" />
         </Panel>
         <Label id="pu_hint" class="PuOpenHint" text="{s:hint_text}" />
+        <Label id="pu_hint_host" class="PuOpenHint" text="{s:hint_text}" />
 
         <Panel id="pu_target_hint" class="PuTargetHint" hittest="false">
             <Label class="PuTargetHint__Line" text="[TAB] Spectate" />
@@ -1982,27 +1989,43 @@
         </Panel>
 
         <Panel id="pu_rec_status" class="PuRecStatus Hidden">
-            <Panel class="PuRecTitleRow">
-                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/camera.vsvg" />
-                <Label class="PuRecTitle" text="REC" />
+            <Panel class="PuRecRow">
+                <Panel class="PuRecLeft">
+                    <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/camera.vsvg" />
+                    <Label class="PuRecTitle" text="RECORD" />
+                </Panel>
+                <Panel class="PuRecRight">
+                    <Label id="pu_rec_timer" class="PuRecTimer" text="{s:rec_timer}" />
+                    <Label id="pu_rec_prev" class="PuRecPrev Hidden" text="{s:rec_prev}" />
+                </Panel>
             </Panel>
-            <Label id="pu_rec_timer" class="PuRecTimer" text="{s:rec_timer}" />
+            <Panel class="PuRecAccent" />
         </Panel>
 
         <Panel id="pu_replay_status" class="PuRecStatus PuReplayStatus Hidden">
-            <Panel class="PuRecTitleRow">
-                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/play.vsvg" />
-                <Label class="PuRecTitle" text="REPLAY" />
+            <Panel class="PuRecRow">
+                <Panel class="PuRecLeft">
+                    <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/play.vsvg" />
+                    <Label class="PuRecTitle" text="REPLAY" />
+                </Panel>
+                <Panel class="PuRecRight">
+                    <Label id="pu_replay_timer" class="PuRecTimer" text="{s:replay_timer}" />
+                </Panel>
             </Panel>
-            <Label id="pu_replay_timer" class="PuRecTimer" text="{s:replay_timer}" />
+            <Panel class="PuRecAccent" />
         </Panel>
 
         <Panel id="pu_loop_status" class="PuRecStatus PuLoopStatus Hidden">
-            <Panel class="PuRecTitleRow">
-                <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/replay.vsvg" />
-                <Label class="PuRecTitle" text="LOOP" />
+            <Panel class="PuRecRow">
+                <Panel class="PuRecLeft">
+                    <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/replay.vsvg" />
+                    <Label class="PuRecTitle" text="LOOP" />
+                </Panel>
+                <Panel class="PuRecRight">
+                    <Label id="pu_loop_timer" class="PuRecTimer" text="{s:loop_timer}" />
+                </Panel>
             </Panel>
-            <Label id="pu_loop_timer" class="PuRecTimer" text="{s:loop_timer}" />
+            <Panel class="PuRecAccent" />
         </Panel>
 
     </Panel>
