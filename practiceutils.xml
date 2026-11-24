@@ -1391,7 +1391,17 @@
             <Label class="PuWatermarkTitle" text="PracticeUtils" />
             <Label class="PuWatermarkSub" text="by Leiti" />
         </Panel>
+        <Panel id="pu_hint_bg" class="PuHintBg" hittest="false">
+            <Panel class="PuHintFill" hittest="false" />
+            <Panel class="PuHintLine PuHintLine--left" hittest="false" />
+            <Panel class="PuHintLine PuHintLine--right" hittest="false" />
+        </Panel>
         <Label id="pu_hint" class="PuOpenHint" text="{s:hint_text}" />
+
+        <Panel id="pu_target_hint" class="PuTargetHint" hittest="false">
+            <Label class="PuTargetHint__Line" text="[TAB] Spectate" />
+            <Label class="PuTargetHint__Line BotOnly" text="[USE] Equip Weapon" />
+        </Panel>
 
         <Label id="pu_welcome" class="PuWelcomeText" text="PracticeUtils" />
 
@@ -1692,6 +1702,10 @@
                                 <Panel class="PuKeysCoordRow PuKeysCoordRow--2" hittest="false">
                                     <Label class="PuKeysCoordAxis" text="Y:" />
                                     <Label id="pu_keys_y" class="PuKeysCoordNum" text="{s:keys_y}" />
+                                </Panel>
+                                <Panel class="PuKeysCoordRow PuKeysCoordRow--3" hittest="false">
+                                    <Label class="PuKeysCoordAxis" text="Z:" />
+                                    <Label id="pu_keys_z" class="PuKeysCoordNum" text="{s:keys_z}" />
                                 </Panel>
                             </Panel>
                         </Panel>

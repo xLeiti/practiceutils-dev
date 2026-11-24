@@ -6,6 +6,11 @@
    1. DESIGN TOKENS
    ========================================================================== */
 @define pu-gold:        #f5c841;
+@define pu-spec-ct:     rgb(150, 200, 250);   /* csgostyles.css: ct-color */
+@define pu-spec-t:      #eabe54;              /* csgostyles.css: t-color */
+@define pu-hint-fill-ct: rgb(158, 204, 252);   /* the team colour lines of the game's player bar over a dark scene (additive blending result, measured) */
+@define pu-hint-fill-t:  rgb(243, 194, 101);
+@define pu-enemy-red:   #ba0808;              /* the game's "Enemy:" text colour. The game draws it with -s2-mix-blend-mode: additive (hudreticle.css: .targetid), so it is NOT a transparent red: measured on a dark background the red channel adds 0.49 in linear light (= sRGB 186) and green/blue add about nothing */
 @define pu-gold-light:  #ffe0a0;
 @define pu-gold-glow:   #f5c84188;
 @define pu-gold-10:     #f5c8411a;
@@ -161,6 +166,98 @@
     transition-duration: 0.18s;
 }
 .PuOpenHint.Hidden { opacity: 0; }
+/* While spectating: sits on the game's own hint line at the bottom edge and covers it. As wide as the game's player bar
+   above it (its team coloured side lines are continued down to the screen edge); the text has to fit inside. */
+.PuOpenHint.Spectating
+{
+    width: 460px;   /* csgostyles.css: spec-width */
+    height: 19px;
+    margin-bottom: 0px;
+    padding: 2px 0px 0px 0px;
+    text-align: center;
+    font-size: 15px;
+    letter-spacing: 0px;
+    /* Dark text on the light team colour bar (the game's #cccccc additive text would vanish on it). */
+    color: #0d1117;
+    -s2-mix-blend-mode: normal;
+    text-shadow: none;
+}
+
+/* Background of the spectating hint: the HUD blur (hides the game's own hint line underneath) with one full-size child panel
+   in a solid team colour. It is the colour the game's team coloured side lines have over a dark scene, but WITHOUT additive
+   blending: additive blending adds the colour to the scene, so over a bright scene the bar went pale / near white and uneven
+   across its width. Hidden until the script gives it `Spectating` (and `TeamT` for T). */
+.PuHintBg
+{
+    horizontal-align: center;
+    vertical-align: bottom;
+    width: 460px;
+    height: 19px;
+    overflow: noclip;
+    opacity: 0;
+}
+.PuHintBg.Spectating
+{
+    opacity: 1;
+    world-blur: gaussian(2, 2, 2);
+}
+.PuHintFill
+{
+    width: 100%;
+    height: 100%;
+    background-color: pu-hint-fill-ct;
+}
+.PuHintBg.TeamT .PuHintFill { background-color: pu-hint-fill-t; }
+/* Our own solid side lines, drawn over the game's: the game's lines (x 490-491 and 948-949 at 1440 wide, from y 993 down to the
+   box) are drawn with additive blending, so their colour depends on the scene and did not match the solid box. These are the
+   same colour as the box, 2px wide, and reach up to the top of the game's player bar (box height 19px + the rest = 87px). `overflow: noclip`
+   on the box lets them stick out above it. If the lines start too high / too low, change `height`. */
+.PuHintLine
+{
+    width: 2px;
+    height: 87px;
+    vertical-align: bottom;
+    background-color: pu-hint-fill-ct;
+}
+.PuHintLine--left  { horizontal-align: left; }
+.PuHintLine--right { horizontal-align: right; }
+.PuHintBg.TeamT .PuHintLine { background-color: pu-hint-fill-t; }
+
+/* Under the game's "Enemy: ..." target text. That text (hudreticle.css: .targetid) starts at y 580px from the top of the
+   screen: same coordinate system, so the first line starts right below it. Like the game's text it slides in from below while
+   it fades in, and slides out the same way: 7px, 0.1s, ease-in-out, exactly the values of the game's .targetid / .targetid--hidden.
+   There is NO transition-delay here on purpose: the script decides when the panel is told to show and to hide (SHOW_DELAY and
+   HIDE_DELAY in TargetHints), and the same short transition runs in both directions. */
+.PuTargetHint
+{
+    horizontal-align: center;
+    vertical-align: top;
+    margin-top: 606px;
+    width: fit-children;
+    flow-children: down;
+    opacity: 0;
+    transform: translateY( 7px );
+    -s2-mix-blend-mode: additive;   /* same as the game's .targetid: the text is added to the scene instead of covering it */
+    transition-property: opacity, transform;
+    transition-duration: 0.1s, 0.1s;
+    transition-timing-function: ease-in-out;
+}
+.PuTargetHint.Show
+{
+    opacity: 1;
+    transform: translateY( 0px );
+}
+.PuTargetHint__Line
+{
+    horizontal-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 0px;
+    color: pu-enemy-red;
+    font-family: Stratum2, 'Arial Unicode MS';
+}
+.PuTargetHint__Line.BotOnly { visibility: collapse; }
+.PuTargetHint.Bot .PuTargetHint__Line.BotOnly { visibility: visible; }
 
 .PuWelcomeText
 {
@@ -2322,10 +2419,22 @@
 .PuKeysSpeedUnit { width: 35px; margin-right: 7px; text-align: left; }
 .PuKeysSpeedNum  { margin-right: 50px; }
 
-.PuKeysCoords    { width: fit-children; height: 44px; margin-top: 2px; flow-children: down; overflow: noclip; }
-.PuKeysCoordRow  { width: fit-children; height: 22px; flow-children: right; overflow: noclip; }
-.PuKeysCoordRow--1 { margin-left: 16.7px; }
-.PuKeysCoordRow--2 { margin-left: 11.3px; }
+/* X / Y / Z position of the pawn, right of W ("-9999.99" is the widest text), same look as the speed readout: Stratum2
+   Black italic, white, with shadow. Three rows of 16px = the 48px height of the key row, so the block is centred on W.
+   Left-bound: the axis letter has a fixed-width box, so the number always starts at the same x and only its end moves.
+   Padding: the speed readout ends ~14px before W's slanted left edge, so the text starts ~14px after W's slanted right
+   edge, measured at each row's own height. That edge leans like the keyboard (14deg: top further right), so each row
+   lower down starts 16 * tan(14deg) = 4px further left:
+     W's right edge, relative to the W key box: x(y) = 50 + (24 - y) * 0.2493   (the box is 50px wide)
+     margin = x(y) + 14 - 50 = 14 + (24 - y) * 0.2493, at each row's centre:
+     row 1 centre y = 8  -> 18.0;  row 2 centre y = 24 -> 14.0;  row 3 centre y = 40 -> 10.0
+   There is no room for yaw / pitch next to the numbers: a row would need ~155px, but only ~115-125px are left between W's
+   slanted edge + 14px and the keyboard's slanted right edge (the mouse buttons M1 / M2 fill that edge below). */
+.PuKeysCoords    { width: fit-children; height: 48px; margin-top: 0px; flow-children: down; overflow: noclip; }
+.PuKeysCoordRow  { width: fit-children; height: 16px; flow-children: right; overflow: noclip; }
+.PuKeysCoordRow--1 { margin-left: 18px; }
+.PuKeysCoordRow--2 { margin-left: 14px; }
+.PuKeysCoordRow--3 { margin-left: 10px; }
 .PuKeysCoordAxis,
 .PuKeysCoordNum
 {
@@ -2334,12 +2443,12 @@
     font-family: Stratum2, "Arial Unicode MS";
     font-weight: Black;
     font-style: italic;
-    font-size: 22px;
+    font-size: 16px;
     color: pu-white;
     text-shadow: 1px 1px 1px 1 pu-shadow;
     overflow: noclip;
 }
-.PuKeysCoordAxis { width: 21px; }
+.PuKeysCoordAxis { width: 15px; }
 
 /* One key: 12 fill strips + outline + labels. Container = key width + 6px gap. */
 .PuKey         { width: 50px;  height: 48px; overflow: noclip; }

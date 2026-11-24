@@ -1,4 +1,4 @@
-import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase } from 'cs_script/point_script';
+import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase, CSObserverMode } from 'cs_script/point_script';
 
 // ============================================================================
 // TYPES
@@ -10,8 +10,11 @@ type Ang3 = { pitch: number, yaw: number, roll: number };
 type Color4 = { r: number, g: number, b: number, a: number };
 type HudLayout = Entity & {
     SetHasClass(panelId: string, cls: string, on: boolean): void,
-    SetHasClassForPlayer(slot: number, panelId: string, cls: string, on: boolean): void,
+    /** Omit `on` to defer to the all-player value. */
+    SetHasClassForPlayer(slot: number, panelId: string, cls: string, on?: boolean): void,
     SetDialogVariableString(panelId: string, varName: string, value: string): void,
+    /** Omit `value` to defer to the all-player value. */
+    SetDialogVariableStringForPlayer(slot: number, panelId: string, varName: string, value?: string): void,
     SetInputCaptureEnabled(slot: number, enabled: boolean): void,
 };
 type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number] };
@@ -270,6 +273,7 @@ const HUD_SYNC_RATE = 3;
 const MESSAGE_LIFETIME = 8.0;
 const WEAPON_MENU_REFRESH_INTERVAL = 0.5;
 // --- Teams (values of `GetTeamNumber()`) -----------------------------------------------
+const HOST_SLOT = 0;
 const TEAM_UNASSIGNED = 0;
 const TEAM_SPECTATOR = 1;
 const TEAM_T = 2;
@@ -578,6 +582,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["autoregen [on/off]", "Toggle auto-regeneration (sv_regeneration_force_on)."],
     ["mending [on/off]", "Toggle armor mending (armor is restored to 100 as soon as it drops)."],
     ["banish", "Banish crosshair target (spectator for players, bot_kick for bots)."],
+    ["spectate_stop", "Leave spectating (start: aim at a player/bot within reach and press SHOW_SCORES, leave: switch the observer mode)."],
     ["noblind [on/off]", "Prevent flashbangs from blinding (spawns blocking balloons)."],
     ["printpos", "Print your current position/angles."],
     ["savepos", "Save current position/angles (+ duck state + weapon + team)."],
@@ -623,11 +628,12 @@ const COMMAND_HELP: [command: string, description: string][] = [
 // ============================================================================
 /** Plays UI/feedback sounds and lists the sound resources to precache. */
 class Sounds {
-    static playSound(name: string) {
+    /** Plays a UI sound for ONE player (a client command, so only that player hears it). Default: the host. */
+    static playSound(name: string, slot: number = HOST_SLOT) {
         if (!SETTINGS.play_sounds.value) return;
         const path = SOUNDS[name];
         if (!path) return;
-        Console.ServerCommand(`play ${Sounds.resolveSoundPath(path)}`);
+        Console.ClientCommand(slot, `play ${Sounds.resolveSoundPath(path)}`);
     }
 
     private static resolveSoundPath(path: string): string { return path.startsWith("sounds/") ? path : `cfg/${path}`; }
@@ -1116,7 +1122,7 @@ type MenuId =
     | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
-type ActivityId = "countdown" | "recording" | "scanning" | "keypositioning";
+type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "keypositioning" | "spectating";
 
 type StateId = MenuId | ActivityId;
 
@@ -1124,7 +1130,7 @@ type StateId = MenuId | ActivityId;
 type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "replay" | "all";
 
 /** Things a player can do in the world that menus can suppress. */
-type InteractionId = "botWeaponEquip" | "spawnSquareTeleport" | "posBalloonTeleport" | "toolbarInput";
+type InteractionId = "botWeaponEquip" | "spawnSquareTeleport" | "posBalloonTeleport" | "toolbarInput" | "spectateEnter";
 
 /** Menus that another menu may close automatically when it opens. */
 type AutoClosableMenu = "settings" | "weaponMenu";
@@ -1142,9 +1148,12 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     replayExport:    () => replayTransfer.exportOpen,
     replayImport:    () => replayTransfer.importOpen,
     countdown:       () => countdown.COUNTDOWN_STATE.active,
+    /** The countdown in front of a recording (the one in front of a replay is "countdown" only). */
+    recordCountdown: () => countdown.COUNTDOWN_STATE.active && countdown.COUNTDOWN_STATE.options?.showIndicator === "rec",
     recording:       () => recorder.activeRecordSlot !== -1,
     scanning:        () => scanner.isScanning,
     keypositioning:  () => keypresses.isPositioning,
+    spectating:      () => spectator.isSpectating(HOST_SLOT),
 };
 
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
@@ -1201,6 +1210,10 @@ const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     posBalloonTeleport:  ["teleport", "keypositioning"],
     /** Selecting / activating toolbar buttons. */
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
+    /** SHOW_SCORES at a pawn. The toolbar is not listed: it is closed by the spectate itself and comes back after. */
+    /** The countdown in front of a replay does not block it (watch the replay from a bot), the one in front of a recording does: the recording needs the player's own body. */
+    spectateEnter:       ["recordCountdown", "keypositioning", "recording", "scanning", "spectating",
+                          ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay],
 };
 
 /** Bottom hint line: the first active state wins, so the order is the priority. */
@@ -1235,6 +1248,8 @@ class Menus {
      * `false` if something still blocks opening `menu`.
      */
     static requestOpen(menu: MenuId): boolean {
+        // The host has no pawn to navigate with while it spectates.
+        if (STATE_ACCESSORS.spectating()) return false;
         const rule = OPEN_RULES[menu];
         for (const other of rule.closes ?? []) {
             if (STATE_ACCESSORS[other]()) MENU_CLOSERS[other]();
@@ -1585,26 +1600,34 @@ class BotService {
         return controller;
     }
 
+    /** USE on a bot in reach (200 units) gives it the weapon in the player's hand. Works for every player, not only the host. */
     processBotWeaponEquip() {
-        if (Menus.isBlocked("botWeaponEquip")) return;
-        const hostPawn = playersService.getHostPawn();
-        if (!playersService.isValidEnt(hostPawn)) return;
-        if (!hostPawn.WasInputJustPressed(CSInputs.USE)) return;
-        if (markers.findAimedSpawnSquare(hostPawn)) return;
-        if (markers.findAimedPosBalloon(hostPawn))  return;
-        const controller = this.findAimedBot(hostPawn, 200);
-        if (!controller) return;
-        const myWeapon = hostPawn.GetActiveWeapon();
-        if (!playersService.isValidEnt(myWeapon)) return;
+        for (const viewer of playersService.getValidPlayers()) {
+            if (viewer.IsBot()) continue;
+            const slot = viewer.GetPlayerSlot();
+            // Only the host has menus; nothing can be open for the others.
+            if (slot === HOST_SLOT && Menus.isBlocked("botWeaponEquip")) continue;
+            if (spectator.isSpectating(slot)) continue;
+            const pawn = viewer.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) continue;
+            if (!pawn.WasInputJustPressed(CSInputs.USE)) continue;
+            if (markers.findAimedSpawnSquare(pawn)) continue;
+            if (markers.findAimedPosBalloon(pawn))  continue;
+            const controller = this.findAimedBot(pawn, ObserverSpectator.MAX_DISTANCE);
+            if (!controller) continue;
+            const myWeapon = pawn.GetActiveWeapon();
+            if (!playersService.isValidEnt(myWeapon)) continue;
 
-        const weaponName = weapons.getWeaponDataName(myWeapon);
+            const weaponName = weapons.getWeaponDataName(myWeapon);
 
-        const botPawn = controller.GetPlayerPawn();
-        if (!playersService.isValidEnt(botPawn)) return;
-        if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
-            playersService.closeBuyMenuForPawn(hostPawn);
-            Sounds.playSound("click");
-            TextUtil.printToConsole(`> Gave ${weaponName} to ${controller.GetPlayerName()}.`);
+            const botPawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(botPawn)) continue;
+            if (weapons.equipWeaponOnPawn(botPawn, weaponName)) {
+                playersService.closeBuyMenuForPawn(pawn);
+                // `play` is a client command: the player who gave the weapon hears the click (not the host).
+                Sounds.playSound("click", slot);
+                TextUtil.printToConsole(`> ${viewer.GetPlayerName()} gave ${weaponName} to ${controller.GetPlayerName()}.`);
+            }
         }
     }
 
@@ -3088,7 +3111,8 @@ class ExecuteRecorder {
         };
         this.recordStartTime = Instance.GetGameTime();
 
-        this.recordReopenToolbar = toolbar.hideToolbarForMenu();
+        // The countdown has already closed the toolbar (and remembered that it has to come back).
+        this.recordReopenToolbar = toolbar.hideToolbarForMenu() || this.recordReopenToolbar;
         hudLayouts.updatePersistentOverlay();
 
         const hostPawn = playersService.getHostPawn();
@@ -3136,7 +3160,7 @@ class ExecuteRecorder {
     handleRecordAction() {
         if (this.activeRecordSlot === -1) {
             if (SETTINGS.exec_countdown.value) {
-                countdown.startCountdownThen(this.startNewRecording.bind(this), { showIndicator: "rec" });
+                this.recordReopenToolbar = this.startCountdownClosingToolbar(this.startNewRecording.bind(this), { showIndicator: "rec" }) || this.recordReopenToolbar;
             } else {
                 this.startNewRecording();
             }
@@ -3167,6 +3191,17 @@ class ExecuteRecorder {
             this.updateExecuteUI();
             hudLayouts.updatePersistentOverlay();
         }
+    }
+
+    /**
+     * Starts the countdown in front of a recording. The toolbar closes right away: it used to stay on screen for the
+     * whole countdown and only closed when the recording started. Returns whether it was open, i.e. whether it has to come back.
+     */
+    private startCountdownClosingToolbar(onComplete: () => void, options: CountdownOptions): boolean {
+        const toolbarWasOpen = toolbar.hideToolbarForMenu();
+        countdown.startCountdownThen(onComplete, options);
+        hudLayouts.updatePersistentOverlay();
+        return toolbarWasOpen;
     }
 
     setPlaybackIndicator(mode: string | null) {
@@ -5124,7 +5159,8 @@ class GlowService {
             Console.ServerCommand(`ent_fire ${proxyName} kill`);
         }
         const isTargeted = teleportMenu.getTeleportHighlightedController() === controller;
-        const shouldGlow = SETTINGS.xray.value || isTargeted;
+        // A spectating player's parked body must not show up anywhere.
+        const shouldGlow = !spectator.isSpectating(controller.GetPlayerSlot()) && (SETTINGS.xray.value || isTargeted);
         const color = isTargeted ? "255 0 0" : (controller.GetTeamNumber() === TEAM_T ? "222 155 53" : "93 121 174");
         if (!this.createdGlowProxies[uniqueId]) {
             const pawn = controller.GetPlayerPawn();
@@ -6934,6 +6970,7 @@ class ConsoleCommands {
         commands.registerCommand("bot_place2", ConsoleCommands.botPlace);
         commands.registerCommand("bot_weapon", ConsoleCommands.botWeapon);
         commands.registerCommand("banish", ConsoleCommands.banish);
+        commands.registerCommand("spectate_stop", ConsoleCommands.spectateStop);
         commands.registerCommand("kickbots", ConsoleCommands.kickBots);
     }
 
@@ -7344,6 +7381,11 @@ class ConsoleCommands {
         Sounds.playSound("success");
     }
 
+    private static spectateStop() {
+        if (!spectator.hasSessions()) { TextUtil.printToConsole("> Nobody is spectating."); return; }
+        spectator.stopAll("command");
+    }
+
     private static kickBots() {
         bots.clearAllBotStates();
         Console.ServerCommand("bot_kick");
@@ -7387,6 +7429,8 @@ class ConsoleCommands {
 
     /** `-practiceutils`: closes every menu, stops playback/scans and removes all entities the script created. */
     private static shutdown() {
+        spectator.stopAll("shutdown");
+        targetHints.stopAll();
         ConsoleCommands.closeMenus();
         ConsoleCommands.stopPlaybackAndRecording();
         ConsoleCommands.hideToolbarAndSettings();
@@ -7539,6 +7583,7 @@ class KeypressDisplay {
     private shownSpeed = "";
     private shownX = "";
     private shownY = "";
+    private shownZ = "";
 
     private ticksSinceSync = 0;
 
@@ -7685,7 +7730,7 @@ class KeypressDisplay {
         layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_speed", text);
     }
 
-    /** Decimal places of the X / Y readout: "-9999.99" is the widest text the cell right of W holds. */
+    /** Decimal places of the X / Y / Z readout: "-9999.99" is the widest text the cell right of W holds. */
     private static readonly COORD_DECIMALS = 2;
 
     private static formatCoord(value: number): string {
@@ -7694,14 +7739,16 @@ class KeypressDisplay {
         return Number(text) === 0 ? text.replace("-", "") : text;
     }
 
-    /** X / Y world position of the pawn, shown in the free space right of W. */
+    /** X / Y / Z world position of the pawn (three rows), shown in the free space right of W. */
     private syncCoords(layout: HudLayout, pawn: CSPlayerPawn | null) {
         let x = "--";
         let y = "--";
+        let z = "--";
         if (pawn !== null) {
             const pos = pawn.GetAbsOrigin();
             x = KeypressDisplay.formatCoord(pos.x);
             y = KeypressDisplay.formatCoord(pos.y);
+            z = KeypressDisplay.formatCoord(pos.z);
         }
         if (x !== this.shownX) {
             this.shownX = x;
@@ -7710,6 +7757,10 @@ class KeypressDisplay {
         if (y !== this.shownY) {
             this.shownY = y;
             layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_y", y);
+        }
+        if (z !== this.shownZ) {
+            this.shownZ = z;
+            layout.SetDialogVariableString(KeypressDisplay.ROOT_PANEL, "keys_z", z);
         }
     }
 
@@ -7741,9 +7792,10 @@ class KeypressDisplay {
             this.shownSpeed = "";
             this.shownX = "";
             this.shownY = "";
+            this.shownZ = "";
         }
         if (this.positioning) this.applyDrag();
-        const enabled = SETTINGS.keypresses.value || this.positioning;
+        const enabled = (SETTINGS.keypresses.value || this.positioning) && !spectator.isSpectating(HOST_SLOT);
         if (this.shownVisible !== enabled) {
             this.shownVisible = enabled;
             layout.SetHasClass(KeypressDisplay.ROOT_PANEL, "Hidden", !enabled);
@@ -7763,6 +7815,692 @@ class KeypressDisplay {
     }
 }
 
+/** Fields of a game event as the listener reports them, plus the JSON text they arrived as. */
+type GameEventHandler = (fields: Record<string, unknown>, raw: string) => void;
+
+/**
+ * Game events the script API has no callback for (`hegrenade_detonate`, `decoy_started`, ...).
+ * A `logic_eventlistener` entity fires `OnEventFired` with the event's fields as a JSON string, and the script
+ * connects to that output. One listener per subscribed event, created on demand (`ent_create` needs sv_cheats).
+ * Listeners can vanish on a round restart, so they are re-checked about once a second.
+ */
+class EventBridge {
+    private static readonly NAME_PREFIX = "pu_event_";
+    private static readonly SYNC_INTERVAL = 1;
+    /** Syncs after which a requested listener that still does not exist is reported once. */
+    private static readonly MISSING_WARN_SYNCS = 3;
+
+    private handlers = new Map<string, GameEventHandler[]>();
+    private connections = new Map<string, { listener: Entity, id: number }>();
+    /** Events whose listener was requested, with the number of syncs since. */
+    private requested = new Map<string, number>();
+    private nextSync = 0;
+
+    /** Subscribes to a game event; its listener is created by the next sync. */
+    on(event: string, handler: GameEventHandler) {
+        // The name goes into a console command.
+        if (!/^[a-z0-9_]+$/.test(event)) throw new Error(`Not a game event name: ${event}`);
+        const list = this.handlers.get(event) ?? [];
+        list.push(handler);
+        this.handlers.set(event, list);
+        this.nextSync = 0;
+    }
+
+    /** The player slot behind an event's `userid` (CS2 keeps the slot in the low byte), or null. */
+    static playerSlot(userid: unknown): number | null {
+        return typeof userid === "number" && Number.isInteger(userid) && userid >= 0 ? userid & 0xff : null;
+    }
+
+    /** Once per tick; does its work at most once a second. */
+    update(now: number) {
+        if (this.handlers.size === 0 || now < this.nextSync) return;
+        this.nextSync = now + EventBridge.SYNC_INTERVAL;
+        this.sync();
+    }
+
+    /** A round restart can remove entities made with `ent_create`: forget the requests and look again. */
+    reset() {
+        this.requested.clear();
+        this.nextSync = 0;
+    }
+
+    private sync() {
+        const listeners = EntityUtil.findByClass("logic_eventlistener");
+        for (const event of this.handlers.keys()) {
+            const name = `${EventBridge.NAME_PREFIX}${event}`;
+            const listener = listeners.find(e => e.IsValid() && e.GetEntityName() === name);
+            const known = this.connections.get(event);
+            if (!listener) {
+                if (known) {                       // it was there once: gone now, so ask for a new one
+                    this.connections.delete(event);
+                    this.requested.delete(event);
+                }
+                this.requestListener(event, name);
+                continue;
+            }
+            this.requested.delete(event);
+            if (known && known.listener.IsValid()) continue;
+            const id = EntityUtil.onOutput(listener, "OnEventFired", (data) => this.dispatch(event, data.value));
+            if (id === undefined) continue;
+            this.connections.set(event, { listener, id });
+            TextUtil.printToConsoleDebug(`[events] listening to ${event}`);
+        }
+    }
+
+    private requestListener(event: string, name: string) {
+        const waited = this.requested.get(event);
+        if (waited === undefined) {
+            Console.ServerCommand(`ent_create logic_eventlistener {"targetname" "${name}" "eventname" "${event}" "IsEnabled" "1" "TeamNum" "-1"}`);
+            this.requested.set(event, 0);
+            return;
+        }
+        this.requested.set(event, waited + 1);
+        if (waited + 1 === EventBridge.MISSING_WARN_SYNCS) {
+            TextUtil.printToConsole(`> Event listener for ${event} was not created (sv_cheats must be on).`);
+        }
+    }
+
+    /** The output's value is a JSON string; an object is accepted in case a later build passes one. */
+    private dispatch(event: string, value: unknown) {
+        let fields: unknown = value;
+        if (typeof value === "string") {
+            try { fields = JSON.parse(value); } catch { fields = null; }
+        }
+        const raw = typeof value === "string" ? value : JSON.stringify(value ?? null);
+        const parsed = (typeof fields === "object" && fields !== null && !Array.isArray(fields)) ? fields as Record<string, unknown> : {};
+        for (const handler of this.handlers.get(event) ?? []) {
+            try { handler(parsed, raw); } catch (e) { TextUtil.printToConsole(`> Event handler error (${event}): ${e}`); }
+        }
+    }
+}
+
+/**
+ * Prints every grenade detonation event exactly as the game sends it (debug mode only), to see what the events carry:
+ * which `userid` form they use, whether `entityid` is there, how `decoy_started` / `decoy_detonate` and the molotov differ.
+ */
+class DetonateLogger {
+    private static readonly EVENTS = [
+        "hegrenade_detonate", "flashbang_detonate", "smokegrenade_detonate",
+        "molotov_detonate", "decoy_detonate", "decoy_started",
+    ];
+
+    static register() {
+        for (const event of DetonateLogger.EVENTS) {
+            eventBridge.on(event, (fields, raw) => {
+                const slot = EventBridge.playerSlot(fields.userid);
+                TextUtil.printToConsoleDebug(`[event] t=${Instance.GetGameTime().toFixed(2)} ${event} slot=${slot ?? "?"} ${raw}`);
+            });
+        }
+    }
+}
+
+type SpectateKit = { weapons: string[], active: CSGearSlot | undefined };
+type SpectatePhase = "joining" | "watching" | "returning";
+type SpectateSession = {
+    viewer: CSPlayerController,
+    target: CSPlayerController,
+    /** The pawn the player had: joining the spectators leaves it behind in the level. */
+    body: CSPlayerPawn,
+    bodyHidden: boolean,
+    phase: SpectatePhase,
+    /** Game time the phase began. */
+    since: number,
+    /** While returning: the viewer's new pawn was seen alive on its team on the tick before. */
+    pawnSeen: boolean,
+    /** Ticks in which a mode other than IN_EYE is still taken for "not applied yet". */
+    graceTicks: number,
+    /** The last player pawn the view was on (the dead body does not count): the next one is picked after it. */
+    lastTarget: Entity | undefined,
+    /** Which way the player cycles through the others: +1 up the slot numbers, -1 down. */
+    direction: 1 | -1,
+    /** Jumps over the dead body in a row, without a normal view in between (a loop breaker). */
+    bodyJumps: number,
+    /** The team class last put on the hint line (the colour of its side lines). */
+    hintTeam: number,
+    team: PlayableTeam,
+    /** Where the viewer stood and what it carried: joining the spectators removes the pawn, the respawn starts from scratch. */
+    saved: TeleportEntry,
+    kit: SpectateKit,
+    reopenToolbar: { category: number, sub: number } | null,
+    hintTicks: number,
+};
+
+/**
+ * Spectate a player or bot: aim at it from up to MAX_DISTANCE units and press SHOW_SCORES.
+ *
+ * The viewer joins the spectators, its old pawn is parked out of sight, and its observer pawn is pointed at the target in first
+ * person (`SetObserverTarget` + `CSObserverMode.IN_EYE`). After that the game's own spectator controls are left alone
+ * (left/right click switch the player). Changing the observer mode (SPACE) leaves: the viewer rejoins its old team and,
+ * once the game has respawned it, is put back on its old spot with its old rifle, pistol, grenades and active weapon.
+ * A team change by the player itself and the `spectate_stop` command leave as well.
+ *
+ * Sessions are per player slot. Only the host has menus: its toolbar is closed while spectating and comes back after.
+ */
+class ObserverSpectator {
+    /** How close the target must be (also decides when the hint under the target text shows). */
+    static readonly MAX_DISTANCE = 2500;
+    /** The observer pawn may only appear a tick or more after the team change. */
+    /** Where the old pawn waits, far outside the map. */
+    private static readonly PARK_POSITION: Vec3 = { x: 50000, y: 50000, z: -50000 };
+    private static readonly ZERO: Vec3 = { x: 0, y: 0, z: 0 };
+    private static readonly JOIN_TIMEOUT = 1.5;
+    private static readonly RETURN_TIMEOUT = 5;
+    private static readonly HINT_RESYNC_TICKS = 64;
+    private static readonly HINT_PANEL = "pu_hint";
+    /** Blurred, dotted background behind the hint text (a separate panel, like the game's own blurred panels). */
+    private static readonly HINT_BG_PANEL = "pu_hint_bg";
+    /** Replaces the game's own spectator hint line at the bottom of the screen. */
+    private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next Player    ·    [MOUSE2] Last Player    ·    [CTRL] Draw-Map    ·    [H] Loadout";
+    private static readonly GRENADES = ["weapon_flashbang", "weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_decoy"];
+
+    private sessions = new Map<number, SpectateSession>();
+
+    /** True from the request until the viewer is back (or the attempt was given up). */
+    isSpectating(slot: number): boolean { return this.sessions.has(slot); }
+
+    hasSessions(): boolean { return this.sessions.size > 0; }
+
+    /** Once per tick. */
+    update(now: number) {
+        for (const [slot, session] of [...this.sessions]) {
+            try {
+                this.tickSession(slot, session, now);
+            } catch (error) {
+                this.report("update", error);
+                this.finish(slot, session, "error");
+            }
+        }
+        this.startRequestedSessions(now);
+    }
+
+    onDisconnect(slot: number) {
+        const own = this.sessions.get(slot);
+        if (own) this.finish(slot, own, "viewer-disconnected");
+    }
+
+    /** Everybody goes back (script shutdown, `spectate_stop`). */
+    stopAll(reason: string) {
+        for (const slot of [...this.sessions.keys()]) this.leave(slot, reason);
+    }
+
+    // ---- starting -------------------------------------------------------------------------
+    private startRequestedSessions(now: number) {
+        for (const controller of playersService.getValidPlayers()) {
+            if (controller.IsBot() || this.sessions.has(controller.GetPlayerSlot())) continue;
+            const pawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) continue;
+            if (!pawn.WasInputJustPressed(CSInputs.SHOW_SCORES)) continue;
+            this.tryStart(controller, pawn, now);
+        }
+    }
+
+    private tryStart(viewer: CSPlayerController, pawn: CSPlayerPawn, now: number) {
+        // SHOW_SCORES is also the scoreboard key: without a target in reach it is not a request, so nothing is reported.
+        const target = bots.findAimedPlayer(pawn, ObserverSpectator.MAX_DISTANCE);
+        if (!target || target === viewer) return;
+
+        const slot = viewer.GetPlayerSlot();
+        const team = viewer.GetTeamNumber();
+        const targetPawn = target.GetPlayerPawn();
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) { Feedback.error("Spectate failed: the target is not alive."); return; }
+        if (!playersService.isPlayableTeam(team)) { Feedback.error("Spectate failed: join a team first."); return; }
+        // Only the host has menus; they must be closed (the toolbar is closed by the spectate itself).
+        if (slot === HOST_SLOT && Menus.isActive("recordCountdown")) { Feedback.error("Spectate failed: a recording is about to start."); return; }
+        if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) { Feedback.error("Spectate failed: close the open menu first."); return; }
+
+        // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
+        if (slot === HOST_SLOT && Menus.isActive("countdown")) playersService.togglePlayerFreeze(false);
+        const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideToolbarForMenu();
+        const session: SpectateSession = {
+            viewer, target,
+            body: pawn, bodyHidden: false,
+            phase: "joining", since: now, pawnSeen: false, graceTicks: 1, lastTarget: undefined, direction: 1, bodyJumps: 0, hintTeam: -1,
+            team,
+            saved: positions.pawnToTeleportEntry(pawn),
+            kit: ObserverSpectator.kitOf(pawn),
+            reopenToolbar: toolbarWasOpen
+                ? { category: toolbar.PU_STATE.selectedCategoryIndex, sub: toolbar.PU_STATE.selectedSubIndex }
+                : null,
+            hintTicks: 0,
+        };
+        // Registered before the team change, so every way out below goes through finish().
+        this.sessions.set(slot, session);
+        hudLayouts.updatePersistentOverlay();
+        glow.updatePawnGlow(viewer);
+        TextUtil.printToConsoleDebug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
+        // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
+        // earshot and sight first. (The position to come back to was saved above.)
+        pawn.Teleport({ position: ObserverSpectator.PARK_POSITION, velocity: ObserverSpectator.ZERO });
+        try {
+            viewer.JoinTeam(TEAM_SPECTATOR);
+        } catch (error) {
+            this.report("JoinTeam", error);
+            this.unpark(session);
+            this.finish(slot, session, "join-error");
+        }
+    }
+
+    /** The team change did not happen, so the pawn is still alive: back to where it was taken from. */
+    private unpark(s: SpectateSession) {
+        if (!s.body.IsValid() || !s.body.IsAlive()) return;
+        try {
+            positions.doTeleport(s.body, s.saved, false);
+        } catch (error) {
+            this.report("unpark", error);
+        }
+    }
+
+    // ---- running --------------------------------------------------------------------------
+    private tickSession(slot: number, s: SpectateSession, now: number) {
+        if (!s.viewer.IsValid() || !s.viewer.IsConnected()) { this.finish(slot, s, "viewer-left"); return; }
+        if (s.phase === "joining") this.tickJoining(slot, s, now);
+        else if (s.phase === "watching") this.tickWatching(slot, s, now);
+        else this.tickReturning(slot, s, now);
+    }
+
+    private tickJoining(slot: number, s: SpectateSession, now: number) {
+        const observer = s.viewer.GetObserverPawn();
+        if (s.viewer.GetTeamNumber() === TEAM_SPECTATOR) {
+            this.hideBody(s);
+            if (playersService.isValidEnt(observer) && this.aim(s, observer)) {
+                s.phase = "watching";
+                s.since = now;
+                this.showHint(slot, s);
+                TextUtil.printToConsole(`> Spectating ${s.target.GetPlayerName()}. Switch the observer mode (SPACE) to leave, or run spectate_stop.`);
+                return;
+            }
+        }
+        if (now - s.since <= ObserverSpectator.JOIN_TIMEOUT) return;
+        if (s.viewer.GetTeamNumber() !== TEAM_SPECTATOR) {
+            // Nothing changed for the player: no pawn was lost, so there is nothing to put back.
+            Feedback.error("Spectate failed: could not join the spectators (mp_spectators_max / mp_allowspectators).");
+            this.unpark(s);
+            this.finish(slot, s, "join-refused");
+            return;
+        }
+        Feedback.error("Spectate failed: the target cannot be observed.");
+        this.leave(slot, "observe-failed");
+    }
+
+    private tickWatching(slot: number, s: SpectateSession, now: number) {
+        const team = s.viewer.GetTeamNumber();
+        if (team !== TEAM_SPECTATOR) {
+            // The player picked a team itself (team menu): nothing to join, only the old spot to go back to.
+            if (!playersService.isPlayableTeam(team)) { this.finish(slot, s, "team-changed"); return; }
+            s.team = team;
+            this.beginReturn(slot, s, now, false, "team-changed");
+            return;
+        }
+        const observer = s.viewer.GetObserverPawn();
+        if (playersService.isValidEnt(observer) && !this.keepViewing(slot, s, observer)) return;
+        // The game's own hint line comes back with a layout reload: say it again now and then.
+        if (++s.hintTicks % ObserverSpectator.HINT_RESYNC_TICKS === 0) this.showHint(slot, s);
+    }
+
+    private tickReturning(slot: number, s: SpectateSession, now: number) {
+        const pawn = s.viewer.GetPlayerPawn();
+        if (playersService.isValidEnt(pawn) && pawn.IsAlive() && s.viewer.GetTeamNumber() === s.team) {
+            // One tick after it appeared, so the spawn's own setup is done.
+            if (!s.pawnSeen) { s.pawnSeen = true; return; }
+            this.restore(s, pawn);
+            this.finish(slot, s, "restored");
+            return;
+        }
+        s.pawnSeen = false;
+        if (now - s.since <= ObserverSpectator.RETURN_TIMEOUT) return;
+        Feedback.error("Spectate: the player was not respawned. Pick a team to play again.");
+        this.finish(slot, s, "respawn-timeout");
+    }
+
+    /** Longest run of jumps over the body without a normal view in between before the session gives up. */
+    private static readonly MAX_BODY_JUMPS = 4;
+
+    /**
+     * Checks what the observer looks at. The dead body of the viewer is no view (it has no first person): the view jumps
+     * over it, in the direction the player is cycling. Any other change of the observer mode ends the session.
+     * Returns false when it ended.
+     */
+    private keepViewing(slot: number, s: SpectateSession, observer: NonNullable<ReturnType<CSPlayerController["GetObserverPawn"]>>): boolean {
+        // The grace counts ticks, not mode changes: a mode set a tick ago may not read back yet.
+        const inGrace = s.graceTicks > 0;
+        if (inGrace) s.graceTicks--;
+
+        const watched = observer.GetObserverTarget();
+        if (watched && (watched === s.body || watched === s.viewer.GetPlayerPawn())) return this.jumpOverBody(slot, s, observer);
+        s.bodyJumps = 0;
+        if (watched) this.setHintTeam(slot, s, watched.GetTeamNumber());
+
+        if (observer.GetObserverMode() === CSObserverMode.IN_EYE) {
+            if (watched && watched !== s.lastTarget) {
+                s.direction = this.directionOfChange(s, s.lastTarget, watched) ?? s.direction;
+                s.lastTarget = watched;
+            }
+            return true;
+        }
+        if (inGrace) {
+            observer.SetObserverMode(CSObserverMode.IN_EYE);
+            return true;
+        }
+        this.leave(slot, "mode-changed");
+        return false;
+    }
+
+    private jumpOverBody(slot: number, s: SpectateSession, observer: NonNullable<ReturnType<CSPlayerController["GetObserverPawn"]>>): boolean {
+        const others = this.livingPawns(s);
+        if (others.length === 0 || ++s.bodyJumps > ObserverSpectator.MAX_BODY_JUMPS) {
+            this.leave(slot, others.length === 0 ? "no-player-left" : "view-loop");
+            return false;
+        }
+        // The body sits at the viewer's own slot in the cycle: next to the last view, up or down, it says which way the player went.
+        if (s.bodyJumps === 1) s.direction = this.directionOntoBody(s) ?? s.direction;
+        const at = s.lastTarget ? others.findIndex(pawn => pawn === s.lastTarget) : -1;
+        const index = at === -1
+            ? (s.direction === 1 ? 0 : others.length - 1)
+            : (at + s.direction + others.length) % others.length;
+        const next = others[index];
+        observer.SetObserverTarget(next);
+        observer.SetObserverMode(CSObserverMode.IN_EYE);
+        s.lastTarget = next;
+        s.graceTicks = 1;
+        TextUtil.printToConsoleDebug(`[spectate] the view was on the dead body: moved ${s.direction === 1 ? "up" : "down"}`);
+        return true;
+    }
+
+    /** +1 / -1 when the body is right after / before the last view in slot order, else null. */
+    private directionOntoBody(s: SpectateSession): 1 | -1 | null {
+        if (!s.lastTarget) return null;
+        const slotOf = (pawn: CSPlayerPawn) => pawn.GetPlayerController()?.GetPlayerSlot() ?? -1;
+        const ring = [...this.livingPawns(s).map(pawn => ({ pawn, slot: slotOf(pawn) })), { pawn: s.body, slot: s.viewer.GetPlayerSlot() }]
+            .sort((a, b) => a.slot - b.slot);
+        const n = ring.length;
+        const i = ring.findIndex(e => e.pawn === s.lastTarget);
+        const b = ring.findIndex(e => e.pawn === s.body);
+        if (n < 3 || i === -1 || b === -1) return null;
+        if ((i + 1) % n === b) return 1;
+        if ((b + 1) % n === i) return -1;
+        return null;
+    }
+
+    /** +1 / -1 when the view went from one living pawn to the next one up / down the slots, else null (unclear). */
+    private directionOfChange(s: SpectateSession, from: Entity | undefined, to: Entity): 1 | -1 | null {
+        const others = this.livingPawns(s);
+        const n = others.length;
+        const i = from ? others.findIndex(pawn => pawn === from) : -1;
+        const j = others.findIndex(pawn => pawn === to);
+        if (n < 3 || i === -1 || j === -1) return null;
+        if ((i + 1) % n === j) return 1;
+        if ((j + 1) % n === i) return -1;
+        return null;
+    }
+
+    /** The living players other than the viewer, by slot. */
+    private livingPawns(s: SpectateSession): CSPlayerPawn[] {
+        return playersService.getValidPlayers()
+            .filter(c => c !== s.viewer)
+            .sort((a, b) => a.GetPlayerSlot() - b.GetPlayerSlot())
+            .map(c => c.GetPlayerPawn())
+            .filter((pawn): pawn is CSPlayerPawn => playersService.isValidEnt(pawn) && pawn.IsAlive() && pawn !== s.body);
+    }
+
+    /** Points the observer view at the target, first person (the start only). Returns whether the target was accepted. */
+    private aim(s: SpectateSession, observer: NonNullable<ReturnType<CSPlayerController["GetObserverPawn"]>>): boolean {
+        const targetPawn = s.target.GetPlayerPawn();
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) return false;
+        let accepted = observer.GetObserverTarget() === targetPawn;
+        if (!accepted) accepted = observer.SetObserverTarget(targetPawn);
+        if (accepted) s.lastTarget = targetPawn;
+        if (observer.GetObserverMode() !== CSObserverMode.IN_EYE) observer.SetObserverMode(CSObserverMode.IN_EYE);
+        return accepted;
+    }
+
+    /**
+     * Joining the spectators leaves the old pawn lying in the level, with its gloves and glow. It must NOT be removed:
+     * the controller keeps pointing at it and the game reuses it on the respawn, so removing it crashed the game when
+     * the player rejoined a team. It is parked far away and frozen to the world instead (what is attached to it, the
+     * gloves and the glow proxies, goes with it), and released again before the player rejoins.
+     */
+    private hideBody(s: SpectateSession) {
+        if (s.bodyHidden || !s.body.IsValid()) return;
+        s.bodyHidden = true;
+        s.body.Teleport({ position: ObserverSpectator.PARK_POSITION, velocity: ObserverSpectator.ZERO });
+        // Teleport first, parent second: a parented entity's position is relative to its parent.
+        if (playersService.isValidEnt(playersService.worldEntity)) s.body.SetParent(playersService.worldEntity);
+    }
+
+    /** The respawn reuses the pawn, so what was done to it has to be undone first. */
+    private showBody(s: SpectateSession) {
+        if (!s.bodyHidden) return;
+        s.bodyHidden = false;
+        if (s.body.IsValid()) s.body.SetParent(undefined);
+    }
+
+    // ---- leaving --------------------------------------------------------------------------
+    leave(slot: number, reason: string) {
+        const s = this.sessions.get(slot);
+        if (!s || s.phase === "returning") return;
+        this.beginReturn(slot, s, Instance.GetGameTime(), true, reason);
+    }
+
+    private beginReturn(slot: number, s: SpectateSession, now: number, joinTeam: boolean, reason: string) {
+        s.phase = "returning";
+        s.since = now;
+        s.pawnSeen = false;
+        this.showBody(s);
+        this.hideHint(slot);
+        TextUtil.printToConsoleDebug(`[spectate] ${s.viewer.GetPlayerName()}: leaving (${reason})`);
+        if (!joinTeam || s.viewer.GetTeamNumber() === s.team) return;
+        try {
+            s.viewer.JoinTeam(s.team);
+        } catch (error) {
+            this.report("JoinTeam (back)", error);
+            this.finish(slot, s, "join-back-error");
+        }
+    }
+
+    /** Ends the session for good. Safe to call whatever state it is in. */
+    private finish(slot: number, s: SpectateSession, reason: string) {
+        this.hideHint(slot);
+        this.showBody(s);
+        // The glow was off while the viewer spectated.
+        if (s.viewer.IsValid()) glow.updatePawnGlow(s.viewer);
+        if (this.sessions.get(slot) === s) this.sessions.delete(slot);
+        TextUtil.printToConsoleDebug(`[spectate] slot ${slot}: session ended (${reason})`);
+        if (s.reopenToolbar && s.viewer.IsValid()) {
+            toolbar.reopenToolbarAtCategory(s.reopenToolbar.category, s.reopenToolbar.sub);
+            s.reopenToolbar = null;
+        }
+        hudLayouts.updatePersistentOverlay();
+    }
+
+    private restore(s: SpectateSession, pawn: CSPlayerPawn) {
+        try {
+            positions.doTeleport(pawn, s.saved, false);
+            ObserverSpectator.giveKit(pawn, s.kit);
+        } catch (error) {
+            this.report("restore", error);
+        }
+    }
+
+    // ---- loadout --------------------------------------------------------------------------
+    /** The rifle, the pistol and the grenades a pawn carries, and which slot is in hand. */
+    private static kitOf(pawn: CSPlayerPawn): SpectateKit {
+        const carried = [
+            weapons.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.RIFLE)),
+            weapons.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.PISTOL)),
+            ...ObserverSpectator.GRENADES.filter(name => pawn.FindWeapon(name)),
+        ].filter((name): name is string => !!name);
+        const active = pawn.GetActiveWeapon();
+        return { weapons: carried, active: playersService.isValidEnt(active) ? active.GetData()?.GetGearSlot() : undefined };
+    }
+
+    /** Replaces what the respawned pawn carries by the kit. */
+    private static giveKit(pawn: CSPlayerPawn, kit: SpectateKit) {
+        for (const slot of [CSGearSlot.RIFLE, CSGearSlot.PISTOL]) {
+            const w = pawn.FindWeaponBySlot(slot);
+            if (playersService.isValidEnt(w)) pawn.DestroyWeapon(w);
+        }
+        for (const name of ObserverSpectator.GRENADES) {
+            const held = pawn.FindWeapon(name);
+            if (playersService.isValidEnt(held) && !kit.weapons.includes(name)) pawn.DestroyWeapon(held);
+        }
+        // The flashbang goes last: given first, the fifth grenade after it can be refused.
+        const last = (name: string) => name === "weapon_flashbang" ? 1 : 0;
+        for (const name of [...kit.weapons].sort((a, b) => last(a) - last(b))) {
+            if (!ObserverSpectator.GRENADES.includes(name) || !pawn.FindWeapon(name)) pawn.GiveNamedItem(name, false);
+        }
+        // Freshly created weapons only exist on the next tick.
+        scheduler.waitForTicks(1).then(() => {
+            if (!playersService.isValidEnt(pawn) || kit.active === undefined) return;
+            const active = pawn.FindWeaponBySlot(kit.active);
+            if (playersService.isValidEnt(active)) pawn.SwitchToWeapon(active);
+        });
+    }
+
+    // ---- hint line (per player) -------------------------------------------------------------
+    /**
+     * Our own line sits on the game's spectator hint at the bottom edge and covers it. The `Spectating` class gives it the
+     * width of the game's player bar, whose team coloured side lines it continues; `TeamT` switches them to the T colour.
+     */
+    private showHint(slot: number, s: SpectateSession) {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        layout.SetDialogVariableStringForPlayer(slot, ObserverSpectator.HINT_PANEL, "hint_text", ObserverSpectator.HINT_TEXT);
+        layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_PANEL, "Spectating", true);
+        layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_BG_PANEL, "Spectating", true);
+        s.hintTeam = -1;
+        this.setHintTeam(slot, s, (s.lastTarget ?? s.target.GetPlayerPawn())?.GetTeamNumber() ?? TEAM_CT);
+    }
+
+    private setHintTeam(slot: number, s: SpectateSession, team: number) {
+        if (s.hintTeam === team) return;
+        s.hintTeam = team;
+        const layout = hudLayouts.getHudLayout();
+        if (layout) layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_BG_PANEL, "TeamT", team === TEAM_T);
+    }
+
+    private hideHint(slot: number) {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        // No value: back to the all-player state.
+        layout.SetDialogVariableStringForPlayer(slot, ObserverSpectator.HINT_PANEL, "hint_text");
+        layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_PANEL, "Spectating");
+        layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_BG_PANEL, "Spectating");
+        layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_BG_PANEL, "TeamT");
+    }
+
+    private report(where: string, error: unknown) {
+        TextUtil.printToConsole(`> Spectate error (${where}): ${error}`);
+    }
+}
+
+/**
+ * The lines under the game's "Enemy: ..." text: what the player or bot in the crosshair offers. [TAB] spectates anybody within
+ * reach; [USE] (give the held weapon) only works on bots, so only for those the line is shown.
+ */
+class TargetHints {
+    private static readonly PANEL = "pu_target_hint";
+    /**
+     * How long the same target has to stay in the crosshair before the text comes up, and how long the text stays after the
+     * target left it..
+     */
+    private static readonly SHOW_DELAY = 0.385;
+    private static readonly HIDE_DELAY = 0.086;
+    /** The layout can be reloaded without telling the script: everything is sent again now and then. */
+    private static readonly RESYNC_TICKS = 128;
+
+    private ticks = 0;
+    /** What the panel of each player was last told. */
+    private shown = new Map<number, { show: boolean, bot: boolean }>();
+    /** Since when each player has had the same target in the crosshair. */
+    private aiming = new Map<number, { target: number, since: number }>();
+    /** Since when each player has had nobody in the crosshair (only while the text is still up). */
+    private lost = new Map<number, number>();
+
+    /**
+     * The delays are counted here and not with a CSS transition-delay: the panel is only told to show once the target has been
+     * in the crosshair long enough, and told to hide a moment after it left, so the only timing left to CSS is the short slide.
+     */
+    update() {
+        this.ticks++;
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        if (this.ticks % TargetHints.RESYNC_TICKS === 0) this.shown.clear();
+        const now = Instance.GetGameTime();
+
+        const seen = new Set<number>();
+        for (const controller of playersService.getValidPlayers()) {
+            if (controller.IsBot()) continue;
+            const slot = controller.GetPlayerSlot();
+            seen.add(slot);
+            const state = this.stateFor(controller, slot);
+            const last = this.shown.get(slot);
+
+            let show = false;
+            if (state.target !== null) {
+                this.lost.delete(slot);
+                let aim = this.aiming.get(slot);
+                if (!aim || aim.target !== state.target) {
+                    aim = { target: state.target, since: now };
+                    this.aiming.set(slot, aim);
+                }
+                show = now - aim.since >= TargetHints.SHOW_DELAY;
+            } else {
+                this.aiming.delete(slot);
+                if (last?.show) {
+                    let lostAt = this.lost.get(slot);
+                    if (lostAt === undefined) { lostAt = now; this.lost.set(slot, lostAt); }
+                    show = now - lostAt < TargetHints.HIDE_DELAY;
+                } else {
+                    this.lost.delete(slot);
+                }
+            }
+            // While it fades out the lines stay as they were (a bot's second line must not vanish first).
+            const bot = state.target !== null ? state.bot : (last?.bot ?? false);
+
+            if (last && last.show === show && last.bot === bot) continue;
+            this.shown.set(slot, { show, bot });
+            if (!last || last.show !== show) layout.SetHasClassForPlayer(slot, TargetHints.PANEL, "Show", show);
+            if (!last || last.bot !== bot) layout.SetHasClassForPlayer(slot, TargetHints.PANEL, "Bot", bot);
+        }
+        for (const slot of [...this.shown.keys()]) {
+            if (seen.has(slot)) continue;
+            this.shown.delete(slot);
+            this.aiming.delete(slot);
+            this.lost.delete(slot);
+        }
+    }
+
+    /** Script shutdown: back to the all-player state (hidden). */
+    stopAll() {
+        const layout = hudLayouts.getHudLayout();
+        if (layout) {
+            for (const slot of this.shown.keys()) {
+                layout.SetHasClassForPlayer(slot, TargetHints.PANEL, "Show");
+                layout.SetHasClassForPlayer(slot, TargetHints.PANEL, "Bot");
+            }
+        }
+        this.shown.clear();
+        this.aiming.clear();
+        this.lost.clear();
+    }
+
+    /** The slot of the player or bot this player could act on right now (null: nobody), and whether it is a bot that takes weapons. */
+    private stateFor(controller: CSPlayerController, slot: number): { target: number | null, bot: boolean } {
+        const none = { target: null, bot: false };
+        if (spectator.isSpectating(slot) || !playersService.isPlayableTeam(controller.GetTeamNumber())) return none;
+        const pawn = controller.GetPlayerPawn();
+        if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) return none;
+        // Only offered where it would work: the same checks as the actions themselves (menus exist for the host only).
+        const host = slot === HOST_SLOT;
+        if (host && Menus.isBlocked("spectateEnter")) return none;
+        const target = bots.findAimedPlayer(pawn, ObserverSpectator.MAX_DISTANCE);
+        if (!target || target === controller) return none;
+        const targetPawn = target.GetPlayerPawn();
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) return none;
+        return { target: target.GetPlayerSlot(), bot: target.IsBot() && !(host && Menus.isBlocked("botWeaponEquip")) };
+    }
+}
+
 /** The per-tick think function. */
 class GameLoop {
     private static lastWeaponMenuRefresh = 0;
@@ -7778,6 +8516,9 @@ class GameLoop {
 
         countdown.updateCountdown(now);
         replayTransfer.update(now);
+        eventBridge.update(now);
+        spectator.update(now);
+        targetHints.update();
 
         if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
         else GameLoop.tickNormally(pawn, now);
@@ -7850,6 +8591,12 @@ class GameEvents {
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
         GameEvents.registerChat();
+        GameEvents.registerEventBridge();
+    }
+
+    // ---- listener entities can vanish on a round restart ----------------------------------
+    private static registerEventBridge() {
+        Instance.OnRoundStart(() => eventBridge.reset());
     }
 
     // ---- chat: the replay import takes its file name from here ------------------
@@ -7993,6 +8740,7 @@ class GameEvents {
         Instance.OnPlayerDisconnect((event) => {
             const slot = event?.playerSlot;
             if (slot !== undefined) {
+                spectator.onDisconnect(slot);
                 bots.clearBotStatesForSlot(slot);
                 spottedService.clearSpottedForSlot(slot);
                 throws.pawnThrowInputTracker.delete(slot);
@@ -8048,6 +8796,7 @@ class GameEvents {
 class Bootstrap {
     static start(): void {
         HudClickRouter.register();
+        DetonateLogger.register();
         ConsoleCommands.registerAll();
         GameLoop.register();
         GameEvents.registerAll();
@@ -8086,5 +8835,8 @@ const lineupMenus = new LineupMenus();
 const toolbar = new Toolbar();
 const menuInput = new MenuInput();
 const replayTransfer = new ReplayTransfer();
+const eventBridge = new EventBridge();
+const spectator = new ObserverSpectator();
+const targetHints = new TargetHints();
 
 Bootstrap.start();
