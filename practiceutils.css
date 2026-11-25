@@ -459,20 +459,25 @@
 /* ==========================================================================
    5. STATUS PANELS
    ========================================================================== */
-/* A tab in the top right corner of the screen: a fixed width, so it does not change size from one state to the next, and low
-   enough to stay clear of the kill feed (its first row starts about 78px from the top). Every panel is a row (icon and title on the
-   left, the time on the right) with an accent line at the bottom; SCAN has one more small line between the two. */
+/* A tab in the top right corner of the screen, low enough to stay clear of the kill feed (its first row starts about 78px from the top).
+   Every panel is a row (icon and title on the left, the time on the right) with an accent line at the bottom; SCAN has one more
+   small line between the two. Each tab has its own fixed width: just enough for its title and its longest time, so it fits
+   snugly but does not change size while the numbers count. */
 .PuRecStatus
 {
     horizontal-align: right;
     vertical-align: top;
-    width: 280px;
+    width: 180px;                                       /* REC  "--:--" / "2:00" */
     flow-children: down;
     background-color: pu-bg-status;
     border-radius: 0px 0px 0px 8px;
     opacity: 1;
 }
 .PuRecStatus.Hidden { visibility: collapse; }
+.PuRecStatus.PuRecStatus--prev { width: 232px; }      /* REC  "0:06 (2:00)": earlier recordings exist */
+.PuReplayStatus { width: 280px; }                     /* REPLAY "2:00 / 2:00" (countdown: "-:-- / 2:00") */
+.PuLoopStatus   { width: 250px; }                     /* LOOP   "2:00 / 2:00" */
+.PuScanStatus   { width: 276px; }                     /* SCAN   "99999 / 99999" */
 
 .PuRecRow
 {
@@ -550,11 +555,13 @@
 .PuLoopStatus .PuRecAccent { background-color: pu-pink; }
 .PuScanStatus .PuRecAccent { background-color: pu-cyan; }
 
-/* SCAN: the time that has passed on the left, the estimated time that is left on the right. */
+/* SCAN: the time that has passed on the left, the estimated time that is left on the right. Pulled up close to the first row,
+   with only a little room below it, so the tab stays low. */
 .PuScanSubRow
 {
     width: 100%;
-    height: 24px;
+    height: 19px;
+    margin-top: -6px;
 }
 .PuScanSub
 {

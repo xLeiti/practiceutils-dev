@@ -2032,7 +2032,7 @@
             <Panel class="PuRecRow">
                 <Panel class="PuRecLeft">
                     <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/camera.vsvg" />
-                    <Label class="PuRecTitle" text="RECORD" />
+                    <Label class="PuRecTitle" text="REC" />
                 </Panel>
                 <Panel class="PuRecRight">
                     <Label id="pu_rec_timer" class="PuRecTimer" text="{s:rec_timer}" />

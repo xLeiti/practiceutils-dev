@@ -342,7 +342,7 @@ const SCAN_HINT_KEEPALIVE_TICKS = 30;       // how often the scan hud-hint is re
 const SETTINGS_SYNC_INTERVAL_TICKS = 30;    // how often settings are pushed to the HUD
 const HUD_LAYOUT_CACHE_SECONDS = 1.0;
 const MAX_PLAYER_STATE_HISTORY = 15;
-const MAX_RECORDING_SECONDS = 60;
+const MAX_RECORDING_SECONDS = 120;
 const MAX_SAVED_POSITIONS = 10;
 const POSITION_PRECISION = 100000;          // saved coordinates/angles are rounded to 5 decimal places
 const roundPosition = (n: number) => Math.round(n * POSITION_PRECISION) / POSITION_PRECISION;
@@ -1733,6 +1733,9 @@ class BotService {
         } catch (e) { return false; }
     }
 
+    /** Drops the pending auto-hide of the last "Press [Duck]" hint. */
+    cancelDuckHintHide() { ++this.duckHintToken; }
+
     showDuckHint(pawn: CSPlayerPawn) {
         EntityUtil.fireByName("pu_duck_hint", "ShowHudHint", { activator: pawn });
         const token = ++this.duckHintToken;
@@ -1910,8 +1913,8 @@ class WeaponService {
     }
 
     // Freshly created weapons only exist on the next tick, so the switch has to wait for it.
-    private switchToKnifeNextTick(pawn: CSPlayerPawn) {
-        scheduler.waitForTicks(1).then(() => {
+    private switchToKnifeDelayed(pawn: CSPlayerPawn) {
+        scheduler.waitForTicks(5).then(() => {
             if (!playersService.isValidEnt(pawn)) return;
             this.switchToWeaponSafe(pawn, pawn.FindWeaponBySlot(CSGearSlot.KNIFE));
         });
@@ -2001,7 +2004,7 @@ class WeaponService {
         if (controller.IsBot()) {
             if (!oldKnife) {
                 pawn.GiveNamedItem("weapon_knife", true);
-                this.switchToKnifeNextTick(pawn);
+                this.switchToKnifeDelayed(pawn);
             } else {
                 this.switchToOwned(pawn, oldKnife);
             }
@@ -2035,7 +2038,7 @@ class WeaponService {
             otherKnife.FireInput({input: "ChangeSubclass", value: `${weapons.getWeaponDataName(otherKnife)}`})
             
         });
-        this.switchToKnifeNextTick(pawn);
+        this.switchToKnifeDelayed(pawn);
         if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
         return true;
     }
@@ -3056,7 +3059,6 @@ class ThrowTracker {
 
     knownProjectileEntities: Set<Entity> = new Set();
 
-    scriptGrenadeSuppressUntil = 0;
 
     pawnThrowInputTracker = new Map();
 
@@ -3223,11 +3225,10 @@ class ThrowTracker {
         }
     }
 
-    spawnRecordedGrenade(pawn: CSPlayerPawn, g: NadeData) {
-        this.scriptGrenadeSuppressUntil = Instance.GetGameTime() + 0.2;
+    /** Spawns a saved grenade without an owner (util-mode replays, rethrows): OnGrenadeThrow sees no thrower and ignores it. */
+    spawnRecordedGrenade(g: NadeData) {
         GrenadeCatalog.spawnProjectile({
             type: g.type,
-            thrower: pawn,
             position: g.position,
             angles: g.angles,
             velocity: g.velocity,
@@ -3235,8 +3236,22 @@ class ThrowTracker {
         });
     }
 
-    spawnGrenadeWithRadio(pawn: CSPlayerPawn, g: NadeData, forceVoice: boolean = false) {
-        this.spawnRecordedGrenade(pawn, g);
+    /** Spawns a saved grenade thrown by this bot (bot-mode replays). OnGrenadeThrow ignores it: bots never throw on their own. */
+    spawnBotGrenade(botPawn: CSPlayerPawn, g: NadeData) {
+        GrenadeCatalog.spawnProjectile({
+            type: g.type,
+            thrower: botPawn,
+            position: g.position,
+            angles: g.angles,
+            velocity: g.velocity,
+            angularVelocity: g.angularVelocity,
+        });
+    }
+
+    /** A replayed grenade plus its radio call. `thrower` = the bot that throws it (bot mode); null = no owner (util mode). */
+    spawnGrenadeWithRadio(thrower: CSPlayerPawn | null, g: NadeData, forceVoice: boolean = false) {
+        if (thrower) this.spawnBotGrenade(thrower, g);
+        else this.spawnRecordedGrenade(g);
         if (recorder.executeMode === "bot" && !forceVoice) return;
         const def = GrenadeCatalog.grenadeDefByType(g.type);
         if (def) Sounds.playSound(def.voice);
@@ -3246,7 +3261,7 @@ class ThrowTracker {
         const key = typeStr ? typeStr.toLowerCase().trim() : "last";
         const rec = this.lastGrenades[key];
         if (!rec) { Feedback.error(`No recorded ${key} to rethrow.`); return; }
-        this.spawnRecordedGrenade(pawn, rec);
+        this.spawnRecordedGrenade(rec);
         Sounds.playSound("click");
     }
 
@@ -3417,6 +3432,8 @@ class ExecuteRecorder {
     setRecordPrev(layout: HudLayout) {
         layout.SetDialogVariableString("pu_rec_prev", "rec_prev", this.recordPrevText);
         layout.SetHasClass("pu_rec_prev", "Hidden", this.recordPrevText === "");
+        // REC is only widened for the "(0:39)" when there is one.
+        layout.SetHasClass("pu_rec_status", "PuRecStatus--prev", this.recordPrevText !== "");
     }
 
     private startNewRecording() {
@@ -3725,7 +3742,7 @@ class ExecuteRecorder {
         layout.SetDialogVariableString(
             isLoop ? "pu_loop_timer" : "pu_replay_timer",
             isLoop ? "loop_timer"    : "replay_timer",
-            `${elapsed.toFixed(1)} / ${maxLen.toFixed(1)}`);
+            `${TextUtil.formatClock(elapsed)} / ${TextUtil.formatClock(maxLen)}`);
     }
 
     private framesEqual(a: RecordingFrame | undefined, b: RecordingFrame | undefined): boolean {
@@ -3778,7 +3795,7 @@ class ExecuteRecorder {
             while (this.timingPlaybackIndex < this.timingPlaybackGrenades.length &&
                 this.timingPlaybackGrenades[this.timingPlaybackIndex].time <= targetElapsed) {
                 const g = this.timingPlaybackGrenades[this.timingPlaybackIndex++];
-                throws.spawnGrenadeWithRadio(pawn, g);
+                throws.spawnGrenadeWithRadio(null, g);
             }
         }
 
@@ -3815,7 +3832,7 @@ class ExecuteRecorder {
         while (this.playbackIndex < this.playbackGrenades.length &&
             this.playbackGrenades[this.playbackIndex].time <= elapsed) {
             const g = this.playbackGrenades[this.playbackIndex++];
-            throws.spawnRecordedGrenade(pawn, g);
+            throws.spawnRecordedGrenade(g);
         }
 
         if (elapsed > maxLen) {
@@ -4133,7 +4150,7 @@ class BotPlayback {
         while (session.grenadeIdx < rec.grenades.length &&
             rec.grenades[session.grenadeIdx].time <= elapsed) {
             const g = rec.grenades[session.grenadeIdx++];
-            throws.spawnGrenadeWithRadio(pawn, g, playSounds);
+            throws.spawnGrenadeWithRadio(pawn, g, playSounds);   // the bot is the thrower
         }
 
         const frames = rec.frames;
@@ -4204,7 +4221,7 @@ class Countdown {
         } else if (options.showIndicator === "replay") {
             layout.SetHasClass("pu_replay_status", "Hidden", false);
             const maxDur = options.maxDuration ?? 0;
-            layout.SetDialogVariableString("pu_replay_timer", "replay_timer", `-- / ${maxDur.toFixed(1)}`);
+            layout.SetDialogVariableString("pu_replay_timer", "replay_timer", `-:-- / ${TextUtil.formatClock(maxDur)}`);
         }
     }
 
@@ -4998,7 +5015,7 @@ class GrenadeHistory {
         if (pawn.WasInputJustPressed(CSInputs.USE)) {
             const entry = this.grenadeHistory[this.GH_UI.index];
             if (entry) {
-                throws.spawnRecordedGrenade(pawn, entry);
+                throws.spawnRecordedGrenade(entry);
                 this.printRethrowPositions(entry);
                 Sounds.playSound("click");
             }
@@ -5161,7 +5178,8 @@ class PositionStore {
         });
     }
 
-    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean) {
+    /** @param opts.duckHint show "Press [Duck]" for a ducking entry (default true; off when the caller already showed a combined hint). */
+    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean } = {}) {
         if (!entry) return;
         const oldVelocity = targetPawn.GetAbsAngularVelocity();
         const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: 0 };
@@ -5180,7 +5198,7 @@ class PositionStore {
                 this.reseatFloatingBot(targetPawn, entry);
             } else{
                 Console.ClientCommand(controller.GetPlayerSlot(), "noclip 0");
-                if (entry.ducking) bots.showDuckHint(targetPawn);
+                if (entry.ducking && (opts.duckHint ?? true)) bots.showDuckHint(targetPawn);
             }
         }
 
@@ -5357,6 +5375,14 @@ class PositionMarkers {
         return `ent_create env_hudhint { "message" "${message}" "targetname" "${name}" }`;
     }
 
+    /** Companion of a marker hint for ducking spots: "<label>   ·   Press [Duck]" in one hint (two hints would replace each other). */
+    private static duckHintName(hintName: string): string { return `${hintName}_duck`; }
+
+    private static duckHintMessage(label: string): string {
+        const gap = NBSP.repeat(3);
+        return `${label}${gap}·${gap}Press [Duck]`;
+    }
+
     /**
      * Names of the 4 beam helper points for a square rotated by `rot` radians (see SQUARE_BEAM_OFFSETS).
      * Unrotated squares use the global helpers created at startup; rotated ones get their own set, shared by all
@@ -5400,6 +5426,9 @@ class PositionMarkers {
         const beamNames = [];
 
         this.squareQueue.addCommand(PositionMarkers.hintCommand(hintName, label));
+        if (spawn.ducking) {
+            this.squareQueue.addCommand(PositionMarkers.hintCommand(PositionMarkers.duckHintName(hintName), PositionMarkers.duckHintMessage(label)));
+        }
 
         for (let i = 0; i < 4; i++) {
             const beamName = `#spawn_square_beam_${idx}_${i}`;
@@ -5461,7 +5490,10 @@ class PositionMarkers {
     updateSpawnSquare(spawn: Spawn, idx: number) {
         if (this.spawnSquareData[idx]) {
             const old = this.spawnSquareData[idx];
-            if (old.hintName) EntityUtil.killByName(old.hintName);
+            if (old.hintName) {
+                EntityUtil.killByName(old.hintName);
+                EntityUtil.killByName(PositionMarkers.duckHintName(old.hintName));
+            }
             if (old.beamNames) for (const bn of old.beamNames) EntityUtil.killByName(bn);
             this.spawnSquareData[idx] = null;
         }
@@ -5519,11 +5551,13 @@ class PositionMarkers {
                 `ent_create point_worldtext { targetname "${PositionMarkers.posLabelName(n)}" ` +
                 `message "${NBSP}${NBSP}${n}${NBSP}" origin "0 0 0" ` +
                 `enabled 0 fullbright 1 font_size ${POS_TRIANGLE_LABEL_FONT_SIZE} ` +
-                `color "255 255 255 128" ` +
+                `color "255 255 255 75" ` +
                 `world_units_per_pixel 0.125 justify_horizontal 1 justify_vertical 1 ` +
                 `texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
             );
             this.triangleQueue.addCommand(PositionMarkers.hintCommand(PositionMarkers.posHintName(n), `Position ${n}`));
+            this.triangleQueue.addCommand(PositionMarkers.hintCommand(
+                PositionMarkers.duckHintName(PositionMarkers.posHintName(n)), PositionMarkers.duckHintMessage(`Position ${n}`)));
         }
     }
 
@@ -5657,9 +5691,12 @@ class PositionMarkers {
 
     private teleportToMarker(controller: CSPlayerController, pawn: CSPlayerPawn, entry: TeleportEntry, hintName: string, keepAngle: boolean) {
         playersService.closeBuyMenu(controller.GetPlayerSlot());
-        const hint = EntityUtil.findByName(hintName);
+        // A ducking spot shows one combined hint ("Position X   ·   Press [Duck]") instead of the marker hint plus the duck hint.
+        const duckHint = entry.ducking ? EntityUtil.findByName(PositionMarkers.duckHintName(hintName)) : undefined;
+        const hint = duckHint ?? EntityUtil.findByName(hintName);
         if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator: pawn });
-        positions.doTeleport(pawn, entry, keepAngle);
+        if (duckHint) bots.cancelDuckHintHide();   // a pending hide of an earlier duck hint must not take this one down
+        positions.doTeleport(pawn, entry, keepAngle, { duckHint: !duckHint });
         if (controller.GetPlayerSlot() === 0) Sounds.playSound("teleported");
     }
 }
@@ -8621,7 +8658,7 @@ class ObserverSpectator {
     /** Blurred, dotted background behind the hint text (a separate panel, like the game's own blurred panels). */
     private static readonly HINT_BG_PANEL = "pu_hint_bg";
     /** Replaces the game's own spectator hint line at the bottom of the screen. */
-    private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next Player    ·    [MOUSE2] Last Player    ·    [X] Names     ·    [CTRL] Map    ·    [H] Loadout";
+    private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next    ·    [MOUSE2] Previous    ·    [X] Names     ·    [CTRL] Map    ·    [H] Loadout";
     private static readonly GRENADES = ["weapon_flashbang", "weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_decoy"];
 
     private sessions = new Map<number, SpectateSession>();
@@ -9751,9 +9788,12 @@ class GameEvents {
     private static registerGrenadeThrow() {
         Instance.OnGrenadeThrow(({ projectile }) => {
             if (scanner.isScanning) return;
-            if (Instance.GetGameTime() < throws.scriptGrenadeSuppressUntil) return;
+            // Only real throws by humans count. The script's own grenades are skipped: replays and rethrows have no owner,
+            // and a grenade with a bot as thrower is a bot-mode replay (bot AI is off, bots never throw on their own).
             const thrower = projectile.GetThrower();
-            if (!thrower) return;
+            if (!playersService.isValidEnt(thrower)) return;
+            const throwerController = thrower.GetPlayerController();
+            if (!playersService.isValidEnt(throwerController) || throwerController.IsBot()) return;
             const type = projectile.GetGrenadeType();
             const typeStr = GrenadeCatalog.getGrenadeTypeString(type);
 
@@ -9769,6 +9809,7 @@ class GameEvents {
                 throws.lastGrenades[typeStr] = nadeData;
                 throws.lastGrenades["last"]  = nadeData;
             }
+            // Only throws of a player who is being recorded go into a recording.
             const recordSession = recorder.findRecordSession(thrower);
             if (recordSession) {
                 recordSession.rec.grenades.push({ time: Instance.GetGameTime() - recorder.recordStartTime, ...nadeData });
