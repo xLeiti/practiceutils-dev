@@ -160,6 +160,7 @@ const SETTINGS = {
     keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
     keypresses_drag_speed:  numberSetting("int", 100, 10, 400, "Keypress overlay positioning: how fast the overlay follows the mouse, in percent."),
     mending:                boolSetting(true, "Mending — armor is restored to 100 as soon as it drops (players and bots)."),
+    autofix_props:          boolSetting(false, "Autofix Props — a recorded map prop (e.g. a window or door) is respawned as soon as it breaks."),
     pip_preview:            boolSetting(true, "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)."),
     grenade_trails:         boolSetting(true, "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)."),
     follow_nades:           boolSetting(false, "Follow nades — the view of a player who throws a grenade by hand follows it until it has detonated."),
@@ -522,7 +523,7 @@ const PU_TOOLBAR_CATEGORIES = [
         ]},
     { id: "cat_misc", group: "pu_group_misc", buttons: [
             "pu_btn_noclip", "pu_btn_clear_nades", "pu_toggle_godmode_tb", "pu_toggle_autoregen_tb",
-            "pu_toggle_mending_tb",
+            "pu_toggle_mending_tb", "pu_btn_fix_props", "pu_toggle_autofix_props_tb",
         ]},
     { id: "cat_rethrow", group: "pu_group_rethrow", buttons: [
             "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
@@ -562,7 +563,7 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
 const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"];
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
     "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
-    "print_spotted", "godmode", "autoregen", "mending", "pip_preview", "grenade_trails", "follow_nades", "bot_mimic", "exec_countdown",
+    "print_spotted", "godmode", "autoregen", "mending", "autofix_props", "pip_preview", "grenade_trails", "follow_nades", "bot_mimic", "exec_countdown",
 ];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
@@ -603,6 +604,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
         GrenadeCatalog.killAllGrenades();
         Feedback.click("> Cleared all grenades.");
     }],
+    ["pu_btn_fix_props", () => propRestorer.fixProps()],
     ["pu_btn_zoom", (pawn) => {
         if (!pawn) return;
         toolbar.zoomState = !toolbar.zoomState;
@@ -666,6 +668,9 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["bot_place2", "Place a bot at crosshair (auto-adds one if none exist)."],
     ["bot_weapon [name] [weapon]", "Give a weapon to a bot (crosshair or by name)."],
     ["kickbots", "Kick all bots."],
+    ["fix_props", "Respawn map props (prop_dynamic, prop_door_rotating) destroyed since the script started."],
+    ["list_props [filter]", "List every tracked map prop, one per line (filter e.g. broken, door, glass)."],
+    ["autofix_props [on/off]", "Toggle Autofix Props (a recorded map prop is respawned as soon as it breaks)."],
     ["tp [source] <target>", "Teleport source to target (default source is you)."],
     ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
     ["execute_record", "Start/stop recording an execute."],
@@ -1917,16 +1922,56 @@ class WeaponService {
         return this.getWeaponDataName(pawn.GetActiveWeapon()) === fullName;
     }
 
-    equipWeaponOnPawn(pawn: CSPlayerPawn, weaponName: string | null | undefined): boolean {
+    static isKnifeName(fullName: string | null | undefined): boolean {
+        return !!fullName && (fullName.startsWith("weapon_knife") || fullName === "weapon_bayonet");
+    }
+
+    // The pawn's copy of exactly this item (compared by weapon data name, so m4a1 != m4a1_silencer), or null.
+    // Primaries / secondaries are looked up by slot, since FindWeapon can't tell variants that share a class apart.
+    private findOwnedWeapon(pawn: CSPlayerPawn, fullName: string): CSWeaponBase | null {
+        let candidate: CSWeaponBase | null | undefined = null;
+        try {
+            if (PRIMARY_WEAPON_NAMES.has(fullName)) candidate = pawn.FindWeaponBySlot(CSGearSlot.RIFLE);
+            else if (SECONDARY_WEAPON_NAMES.has(fullName)) candidate = pawn.FindWeaponBySlot(CSGearSlot.PISTOL);
+            else candidate = pawn.FindWeapon(fullName);
+        } catch { return null; }
+        return this.getWeaponDataName(candidate) === fullName ? candidate! : null;
+    }
+
+    // The pawn's knife (any subclass), or null. The knife slot can also hold the Zeus, so the name is checked.
+    private findKnife(pawn: CSPlayerPawn): CSWeaponBase | null {
+        let knife: CSWeaponBase | null | undefined = null;
+        try { knife = pawn.FindWeaponBySlot(CSGearSlot.KNIFE); } catch { return null; }
+        return WeaponService.isKnifeName(this.getWeaponDataName(knife)) ? knife! : null;
+    }
+
+    // Switches to a weapon the pawn already owns (no-op if it's already in hand).
+    private switchToOwned(pawn: CSPlayerPawn, weapon: CSWeaponBase) {
+        const active = pawn.GetActiveWeapon();
+        if (playersService.isValidEnt(active) && active === weapon) return;
+        this.switchToWeaponSafe(pawn, weapon);
+    }
+
+    /**
+     * Equips an item on the pawn. If the pawn already owns this exact item it is only switched to,
+     * never destroyed and given again.
+     * @param opts.exactKnife knives only: `true` = the pawn needs this exact knife subclass,
+     *                        `false` = any knife the pawn already has is fine (default).
+     */
+    equipWeaponOnPawn(pawn: CSPlayerPawn, weaponName: string | null | undefined, opts: { exactKnife?: boolean } = {}): boolean {
         if (!weaponName) return false;
         const fullName = weaponName.startsWith("weapon_") || weaponName.startsWith("item_") ? weaponName : `weapon_${weaponName}`;
 
-        if (fullName.startsWith("weapon_knife") || fullName === "weapon_bayonet") {
-            return this.equipKnifeForPawn(pawn, fullName);
+        if (WeaponService.isKnifeName(fullName)) {
+            return this.equipKnifeForPawn(pawn, fullName, opts.exactKnife ?? false);
         }
 
-        // Already holding this exact weapon: nothing to do.
-        if (this.isHoldingWeapon(pawn, fullName)) return true;
+        // Already own this exact item: just take it out.
+        const owned = this.findOwnedWeapon(pawn, fullName);
+        if (owned) {
+            this.switchToOwned(pawn, owned);
+            return true;
+        }
 
         this.clearSameSlotFor(pawn, fullName);
 
@@ -1942,22 +1987,35 @@ class WeaponService {
         }
     }
 
-    private equipKnifeForPawn(pawn: CSPlayerPawn, fullName: string) {
+    /**
+     * @param exactSubclass `true` = the pawn must end up with exactly `fullName` (weapon menu);
+     *                      `false` = any knife the pawn already has is fine (position teleports).
+     *                      Without a knife, `fullName` is given either way. Bots always get a plain knife.
+     */
+    private equipKnifeForPawn(pawn: CSPlayerPawn, fullName: string, exactSubclass: boolean) {
         const controller = pawn.GetPlayerController();
         if (!playersService.isValidEnt(controller)) return false;
-        const isHost = controller.GetPlayerSlot() === 0;
 
-        const oldKnife = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+        const oldKnife = this.findKnife(pawn);
 
         if (controller.IsBot()) {
-            if (!playersService.isValidEnt(oldKnife)) {
+            if (!oldKnife) {
                 pawn.GiveNamedItem("weapon_knife", true);
+                this.switchToKnifeNextTick(pawn);
+            } else {
+                this.switchToOwned(pawn, oldKnife);
             }
-            this.switchToKnifeNextTick(pawn);
             return true;
         }
-        else if(oldKnife)
-            pawn.DestroyWeapon(oldKnife)
+
+        // The knife we have is good enough: just take it out.
+        if (oldKnife && (!exactSubclass || this.getWeaponDataName(oldKnife) === fullName)) {
+            this.switchToOwned(pawn, oldKnife);
+            if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
+            return true;
+        }
+
+        if (oldKnife) pawn.DestroyWeapon(oldKnife);
 
         //capture all other knives - required later to restore subclasses
         const otherKnives = Entities.FindByClass("weapon_knife") as CSWeaponBase [];
@@ -2055,8 +2113,8 @@ class WeaponService {
                 return;
             }
 
-            if (itemKey.startsWith("weapon_knife")||itemKey === "weapon_bayonet") {
-                if (this.equipKnifeForPawn(pawn, itemKey)) {
+            if (WeaponService.isKnifeName(itemKey)) {
+                if (this.equipKnifeForPawn(pawn, itemKey, true)) {
                     Feedback.click(`> Gave ${itemKey}.`);
                 } else {
                     Feedback.error(`Failed to give ${itemKey}.`);
@@ -2067,7 +2125,7 @@ class WeaponService {
 
             if (this.isHoldingWeapon(pawn, itemKey)) return;
 
-            this.equipWeaponOnPawn(pawn, itemKey);
+            this.equipWeaponOnPawn(pawn, itemKey, { exactKnife: true });
 
             Feedback.click(`> Gave ${itemKey}.`);
             this.refreshWeaponMenuState();
@@ -5113,7 +5171,7 @@ class PositionStore {
         };
         if (!keepAngle) moveConfig.angles = { pitch: 0, yaw: entry.yaw, roll: 0 };
         targetPawn.Teleport(moveConfig);
-        if (entry.weapon) weapons.equipWeaponOnPawn(targetPawn, entry.weapon);
+        if (entry.weapon) weapons.equipWeaponOnPawn(targetPawn, entry.weapon, { exactKnife: false });
         if (!keepAngle) targetPawn.SetEyeAngles(eyeAngles);
         const controller = targetPawn.GetPlayerController();
         if (playersService.isValidEnt(controller)) {
@@ -5461,7 +5519,7 @@ class PositionMarkers {
                 `ent_create point_worldtext { targetname "${PositionMarkers.posLabelName(n)}" ` +
                 `message "${NBSP}${NBSP}${n}${NBSP}" origin "0 0 0" ` +
                 `enabled 0 fullbright 1 font_size ${POS_TRIANGLE_LABEL_FONT_SIZE} ` +
-                `color "255 255 255 255" ` +
+                `color "255 255 255 128" ` +
                 `world_units_per_pixel 0.125 justify_horizontal 1 justify_vertical 1 ` +
                 `texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
             );
@@ -7622,6 +7680,7 @@ class ConsoleCommands {
         commands.registerToggleCommand("godmode",   "godmode",   "Godmode",   { feedback: true });
         commands.registerToggleCommand("autoregen", "autoregen", "AutoRegen", { feedback: true });
         commands.registerToggleCommand("mending",   "mending",   "Mending",   { feedback: true });
+        commands.registerToggleCommand("autofix_props", "autofix_props", "Autofix Props", { feedback: true });
         commands.registerToggleCommand("printflash",   "print_flash",   "Print Flash");
         commands.registerToggleCommand("printnade",    "print_nade",    "Print Nade flight time");
         commands.registerToggleCommand("printdamage",  "print_damage",  "Print Damage (OnPlayerDamage)");
@@ -7662,6 +7721,8 @@ class ConsoleCommands {
     }
 
     private static registerCleanupCommands() {
+        commands.registerCommand("fix_props", () => propRestorer.fixProps());
+        commands.registerCommand("list_props", (argStr) => propRestorer.listProps(argStr));
         commands.registerCommand("-prac_hud", ConsoleCommands.closeHud);
         commands.registerCommand("-practiceutils", ConsoleCommands.shutdown);
     }
@@ -9169,6 +9230,434 @@ class GameLoop {
     }
 }
 
+/** One map prop as it was when the script started: everything `Entities.Spawn` needs to put an identical copy back. */
+type PropSnapshot = {
+    /** Position in the snapshot, shown by `list_props`. */
+    index: number,
+    className: string, name: string, model: string,
+    origin: Vec3, angles: Ang3, scale: number, color: Color4 | null,
+    /** The prop standing at this spot right now: the original, or the latest copy the script placed. */
+    entity: Entity,
+    /** How many copies the script has placed on this spot so far (0 = `entity` is the original). */
+    copies: number,
+    /** A copy for this spot is queued or not placed yet: nothing else may spawn one. */
+    pending: boolean,
+    /** Double doors: the other door of the pair (found by position at startup). A pair is always respawned together. */
+    partner: PropSnapshot | null,
+    /** Double doors: this copy is spawned with `slavename` = the partner's name, so the engine links the two again. */
+    isMaster: boolean,
+};
+type ModelEntity = Entity & { GetModelName?(): string, GetModelScale?(): number, GetColor?(): Color4 };
+/** A single prop, or both doors of a pair: spawned in one `Entities.Spawn` call. */
+type PropSpawnJob = { snaps: PropSnapshot[], resolve: (result: { placed: number, failed: number }) => void };
+type SpawnKeyValues = Parameters<typeof Entities.Spawn>[0][number];
+
+/**
+ * Brings back map props that were destroyed (e.g. the breakable windows on Nuke, breakable doors) without restarting the match.
+ * The map's prop_dynamic and prop_door_rotating entities are recorded ONCE, when the script first activates.
+ * - "Fix Props" respawns every recorded prop whose current entity is gone AND that has no stand-in on its spot: a prop of
+ *   the same model within MATCH_DIST units of the recorded origin (e.g. the map's own prop after a round restart).
+ * - "Autofix Props" (setting `autofix_props`) respawns a recorded prop as soon as it fires OnKilled, the original as well as
+ *   every copy the script placed.
+ * Both go through one spawn queue that spawns copies side by side; a spot that already has a copy queued is never queued twice.
+ * Double doors (two prop_door_rotating found side by side at startup, see `pairDoors`) are restored as a pair: if one of them
+ * needs fixing, the other is removed too and both are respawned together, linked again with `slavename`.
+ */
+class PropRestorer {
+    /**
+     * What differs per tracked class:
+     *  - `spawn`:   extra keyvalues for `Entities.Spawn`
+     *  - `disable`: inputs fired right after the spawn (the copy must not collide / move / show before it is placed)
+     *  - `enable`:  inputs fired after the teleport onto the recorded spot
+     */
+    private static readonly CLASS_RULES: Record<string, { spawn: { [key: string]: number | boolean }, disable: string[], enable: string[] }> = {
+        prop_dynamic: {
+            spawn: { solid: 6, StartDisabled: true },   // VPhysics collision like the map's own props, switched on in `place`
+            disable: ["Disable", "DisableCollision"],
+            enable: ["Enable", "EnableCollision"],
+        },
+        prop_dynamic_override: {
+            spawn: { solid: 6, StartDisabled: true },
+            disable: ["Disable", "DisableCollision"],
+            enable: ["Enable", "EnableCollision"],
+        },
+        /**
+         * A script cannot read a door's settings back from the map, so a copied door gets fixed values: closed, 90 degrees
+         * both ways, speed 200, "Use closes", never closes by itself, lever hardware. Sound overrides are not copied either.
+         */
+        prop_door_rotating: {
+            spawn: { spawnpos: 0, distance: 90, speed: 200, opendir: 0, returndelay: -1, spawnflags: 8192, hardware: 1 },
+            disable: ["Disable", "DisableCollision"],
+            enable: ["Enable", "EnableCollision"],
+        },
+    };
+    private static readonly CLASSES = Object.keys(PropRestorer.CLASS_RULES);
+    /** How close (units) a prop of the same model has to stand to count as "the prop at this location". */
+    private static readonly MATCH_DIST = 2;
+    /** Props the script makes itself (position preview, glow bridges / proxies, noblind balloons): never recorded. */
+    private static readonly SCRIPT_NAME_PREFIXES = [MASTER_POSVIS_NAME, "#bridge_", "#glowproxy_", "noblind_balloon_"];
+    /**
+     * Double door detection (a script cannot read `slavename`): two prop_door_rotating with the same model, hinges at the
+     * same height and at most PAIR_MAX_DIST apart, facing opposite ways (yaw 180 +- PAIR_YAW_TOL apart), and the line
+     * between the hinges running along the door panels (at most PAIR_MAX_ALIGN = |cos| between it and the doors' facing).
+     */
+    private static readonly PAIR_MAX_DIST = 160;
+    private static readonly PAIR_MAX_DZ = 1;
+    private static readonly PAIR_YAW_TOL = 5;
+    private static readonly PAIR_MAX_ALIGN = 0.25;
+
+    private snapshot: PropSnapshot[] | null = null;
+    private queue: PropSpawnJob[] = [];
+    /** Copies already spawned (disabled), waiting for the next tick to be placed. */
+    private placing: { job: PropSpawnJob, ents: Entity[] }[] = [];
+    private pumping = false;
+
+    /** Records the map's props. Only the first call counts: later activations keep the original snapshot. */
+    captureSnapshot() {
+        if (this.snapshot) return;
+        const snapshot: PropSnapshot[] = [];
+        for (const ent of this.findAllProps()) {
+            const snap = this.snapshotOf(ent, snapshot.length);
+            if (!snap) continue;
+            snapshot.push(snap);
+            this.watchBreak(snap, ent);
+        }
+        const pairs = PropRestorer.pairDoors(snapshot);
+        this.snapshot = snapshot;
+        TextUtil.printToConsoleDebug(`> PropRestorer: recorded ${snapshot.length} props, ${pairs} double door${pairs === 1 ? "" : "s"}.`);
+    }
+
+    /** "Fix Props": respawns every recorded prop that is gone and has no stand-in. */
+    fixProps() {
+        if (!this.snapshot) { Feedback.error("No props recorded yet."); return; }
+
+        // Every prop standing right now, by model: a recorded prop with a same-model prop on its spot needs nothing.
+        const standing = new Map<string, Vec3[]>();
+        for (const ent of this.findAllProps()) {
+            const model = PropRestorer.modelOf(ent);
+            if (!model) continue;
+            let list = standing.get(model);
+            if (!list) standing.set(model, list = []);
+            list.push(ent.GetAbsOrigin());
+        }
+
+        const missing = this.snapshot.filter(s => !s.pending && !s.entity.IsValid() && !this.hasStandIn(s, standing));
+        const inFlight = this.snapshot.filter(s => s.pending).length;
+        if (missing.length === 0) {
+            Feedback.click(inFlight > 0
+                ? `> Fix Props: ${PropRestorer.plural(inFlight)} already being restored.`
+                : "> Fix Props: nothing to restore, all props are intact.");
+            return;
+        }
+
+        // One job per prop, or per double door (both doors in it, even if only one of them is missing).
+        const jobs: PropSnapshot[][] = [];
+        const taken = new Set<PropSnapshot>();
+        for (const s of missing) {
+            if (taken.has(s)) continue;
+            const group = PropRestorer.groupOf(s);
+            if (group.some(g => g.pending)) continue;
+            for (const g of group) taken.add(g);
+            jobs.push(group);
+        }
+
+        Promise.all(jobs.map(group => this.enqueue(group))).then(results => {
+            const placed = results.reduce((n, r) => n + r.placed, 0);
+            const failed = results.reduce((n, r) => n + r.failed, 0);
+            if (failed === 0) Feedback.success(`> Fix Props: restored ${PropRestorer.plural(placed)}.`);
+            else Feedback.error(`Fix Props: restored ${PropRestorer.plural(placed)}, ${PropRestorer.plural(failed)} did not spawn.`);
+        });
+    }
+
+    /**
+     * `list_props [filter]`: one console line per recorded prop. The optional filter keeps only the lines that contain it
+     * (case-insensitive), e.g. `list_props broken`, `list_props door`, `list_props glass`.
+     */
+    listProps(argStr: string = "") {
+        if (!this.snapshot) { Feedback.error("No props recorded yet."); return; }
+        const filter = (argStr ?? "").toString().trim().toLowerCase();
+        const counts = { orig: 0, copy: 0, pending: 0, broken: 0 };
+        const lines: string[] = [];
+        for (const s of this.snapshot) {
+            const status = PropRestorer.statusOf(s);
+            counts[status.kind]++;
+            const line = PropRestorer.formatLine(s, status.text);
+            if (!filter || line.toLowerCase().includes(filter)) lines.push(line);
+        }
+        TextUtil.printToConsole(
+            `> Tracked props: ${this.snapshot.length} (${counts.orig} original, ${counts.copy} copy, ` +
+            `${counts.pending} restoring, ${counts.broken} broken) | Autofix ${SETTINGS.autofix_props.value ? "ON" : "OFF"}` +
+            (filter ? ` | filter "${filter}": ${lines.length} shown` : "")
+        );
+        TextUtil.printToConsole(
+            `  ${"#".padStart(4)} ${"STATUS".padEnd(7)} ${"CLASS".padEnd(24)} ${"MODEL".padEnd(36)} ` +
+            `${"ORIGIN".padEnd(26)} ${"ANGLES".padEnd(20)} ${"SCALE".padEnd(5)} ${"RGBA".padEnd(15)} ${"PAIR".padEnd(6)} NAME`
+        );
+        for (const line of lines) TextUtil.printToConsole(line);
+    }
+
+    /**
+     * Autofix trigger: OnKilled fires when the prop itself dies. (OnBreak is not used: it also fires when only a PART of a
+     * prop breaks, e.g. one of a door's destructible pieces, while the prop stays.)
+     */
+    private watchBreak(snap: PropSnapshot, ent: Entity) {
+        EntityUtil.onOutput(ent, "OnKilled", () => {
+            if (!SETTINGS.autofix_props.value) return;
+            if (snap.pending || snap.entity !== ent) return;   // already handled, or an outdated copy
+            const group = PropRestorer.groupOf(snap);
+            if (group.some(g => g.pending)) return;
+            this.enqueue(group).then(r => {
+                if (r.placed > 0) TextUtil.printToConsoleDebug(`> Autofix Props: restored #${snap.index} ${snap.model}${snap.partner ? ` (+ partner #${snap.partner.index})` : ""}.`);
+            });
+        });
+    }
+
+    private enqueue(snaps: PropSnapshot[]): Promise<{ placed: number, failed: number }> {
+        for (const s of snaps) s.pending = true;
+        return new Promise(resolve => {
+            this.queue.push({ snaps, resolve });
+            this.pump().catch(e => Console.Log(`> PropRestorer error: ${e}`));
+        });
+    }
+
+    /**
+     * Runs while there is work. Each round it
+     *   0. removes what still stands of a queued job (the surviving door of a double door, or a prop that is just dying),
+     *      and waits a tick so the old entities are really gone (a door copy must not link to the old partner by name),
+     *   1. spawns every queued job with one `Entities.Spawn` call per job, DISABLED (invisible, no collision), and
+     *   2. one tick later places them: the spawn may push a new prop upwards when it thinks the prop is inside something,
+     *      so every copy is teleported onto its recorded origin / angles, then enabled and made solid.
+     * Copies queued at the same time (one Fix Props press, or several windows breaking together) are spawned side by side.
+     */
+    private async pump() {
+        if (this.pumping) return;
+        this.pumping = true;
+        try {
+            // Let the caller finish queueing: everything one Fix Props press queues is spawned in the same tick.
+            await Promise.resolve();
+            while (this.queue.length > 0 || this.placing.length > 0) {
+                const jobs = this.queue.splice(0);
+                let removed = false;
+                for (const job of jobs) for (const s of job.snaps) {
+                    if (s.entity.IsValid()) { s.entity.Kill(); removed = true; }
+                }
+                if (removed) await scheduler.waitForTicks(1);
+
+                for (const job of jobs) {
+                    const ents = PropRestorer.spawnGroup(job.snaps);
+                    if (ents) { this.placing.push({ job, ents }); continue; }
+                    for (const s of job.snaps) TextUtil.printToConsole(`> Fix Props: copy of #${s.index} ${s.model} did not spawn.`);
+                    PropRestorer.finish(job, 0);
+                }
+                if (this.placing.length === 0) continue;
+
+                await scheduler.waitForTicks(1);
+
+                for (const { job, ents } of this.placing.splice(0)) {
+                    let placed = 0;
+                    job.snaps.forEach((s, i) => {
+                        const ent = ents[i];
+                        if (!ent.IsValid()) {
+                            TextUtil.printToConsole(`> Fix Props: copy of #${s.index} ${s.model} was removed before it could be placed.`);
+                            return;
+                        }
+                        this.place(ent, s);
+                        placed++;
+                    });
+                    PropRestorer.finish(job, placed);
+                }
+            }
+        } finally {
+            this.pumping = false;
+        }
+    }
+
+    private static finish(job: PropSpawnJob, placed: number) {
+        for (const s of job.snaps) s.pending = false;
+        job.resolve({ placed, failed: job.snaps.length - placed });
+    }
+
+    /**
+     * Spawns disabled copies of `snaps` in ONE `Entities.Spawn` call (they carry the original targetnames; a door pair is
+     * linked by the master's `slavename`). Returns the copies in the order of `snaps`, or null if not all of them spawned.
+     */
+    private static spawnGroup(snaps: PropSnapshot[]): Entity[] | null {
+        let spawned: Entity[];
+        try {
+            spawned = Entities.Spawn(snaps.map(s => PropRestorer.spawnKeyValues(s))).filter(e => e && e.IsValid());
+        } catch (e) {
+            Console.Log(`> Fix Props: Spawn failed for ${snaps.map(s => `${s.className} ${s.model}`).join(", ")}: ${e}`);
+            return null;
+        }
+        // Match by name where it is unique within the group (a door pair has two different names), otherwise by order.
+        const ents: Entity[] = [];
+        const used = new Set<Entity>();
+        for (let i = 0; i < snaps.length; i++) {
+            const s = snaps[i];
+            const byName = s.name && snaps.filter(o => o.name === s.name).length === 1
+                ? spawned.find(e => !used.has(e) && e.GetEntityName() === s.name) : undefined;
+            const ent = byName ?? spawned.find(e => !used.has(e));
+            if (!ent) {
+                for (const e of spawned) e.Kill();
+                return null;
+            }
+            used.add(ent);
+            ents.push(ent);
+        }
+        snaps.forEach((s, i) => { for (const input of PropRestorer.rulesOf(s).disable) EntityUtil.fireOn(ents[i], input); });
+        return ents;
+    }
+
+    /** Puts a freshly spawned (disabled) copy exactly where the original stood, then switches it on and makes it solid. */
+    private place(ent: Entity, s: PropSnapshot) {
+        ent.Teleport({
+            position: { x: s.origin.x, y: s.origin.y, z: s.origin.z },
+            angles: { pitch: s.angles.pitch, yaw: s.angles.yaw, roll: s.angles.roll },
+            velocity: { x: 0, y: 0, z: 0 },
+            angularVelocity: { x: 0, y: 0, z: 0 },
+        });
+        const rules = PropRestorer.rulesOf(s);
+        for (const input of rules.enable) EntityUtil.fireOn(ent, input);
+        s.entity = ent;
+        s.copies++;
+        this.watchBreak(s, ent);
+    }
+
+    private static spawnKeyValues(s: PropSnapshot): SpawnKeyValues {
+        const kv: SpawnKeyValues = {
+            classname: s.className,
+            origin: { x: s.origin.x, y: s.origin.y, z: s.origin.z },
+            angles: { pitch: s.angles.pitch, yaw: s.angles.yaw, roll: s.angles.roll },
+            model: s.model,
+        };
+        // The copy keeps the original targetname, so map logic still reaches it.
+        if (s.name) kv.targetname = s.name;
+        // Double door: the master copy links the partner copy (spawned in the same call) again.
+        if (s.isMaster && s.partner && s.partner.name) kv.slavename = s.partner.name;
+        const rules = PropRestorer.rulesOf(s);
+        Object.assign(kv, rules.spawn);
+        if (Math.abs(s.scale - 1) > 1e-4) kv.modelscale = s.scale;
+        if (s.color) {
+            kv.rendercolor = `${s.color.r} ${s.color.g} ${s.color.b}`;
+            kv.renderamt = s.color.a;
+        }
+        return kv;
+    }
+
+    private findAllProps(): Entity[] {
+        const seen = new Set<Entity>();
+        for (const cls of PropRestorer.CLASSES) for (const ent of EntityUtil.findByClass(cls)) if (ent && ent.IsValid()) seen.add(ent);
+        return Array.from(seen);
+    }
+
+    private snapshotOf(ent: Entity, index: number): PropSnapshot | null {
+        // A parented prop moves with its parent (and the glow proxies are bone-merged onto pawns): no fixed spot to restore it to.
+        if (ent.GetParent()) return null;
+        const name = ent.GetEntityName() || "";
+        if (PropRestorer.SCRIPT_NAME_PREFIXES.some(p => name.startsWith(p))) return null;
+        const model = PropRestorer.modelOf(ent);
+        if (!model || model === BALLOON_MODEL) return null;
+        const m = ent as ModelEntity;
+        const o = ent.GetAbsOrigin();
+        const a = ent.GetAbsAngles();
+        return {
+            index,
+            className: ent.GetClassName() || "prop_dynamic",
+            name, model,
+            origin: { x: o.x, y: o.y, z: o.z },
+            angles: { pitch: a.pitch, yaw: a.yaw, roll: a.roll },
+            scale: typeof m.GetModelScale === "function" ? m.GetModelScale() : 1,
+            color: typeof m.GetColor === "function" ? m.GetColor() : null,
+            entity: ent,
+            copies: 0,
+            pending: false,
+            partner: null,
+            isMaster: false,
+        };
+    }
+
+    /** The props that are always restored together with `s`: the prop itself, plus its partner door. */
+    private static groupOf(s: PropSnapshot): PropSnapshot[] { return s.partner ? [s, s.partner] : [s]; }
+
+    /**
+     * Finds the double doors among the recorded prop_door_rotating (see PAIR_*): every candidate pair, closest first, each
+     * door in at most one pair. The master is the door whose partner has a name (its copy gets `slavename` = that name);
+     * if neither door has a name, the two are still restored together, but cannot be linked. Returns the number of pairs.
+     */
+    private static pairDoors(snapshot: PropSnapshot[]): number {
+        const doors = snapshot.filter(s => s.className === "prop_door_rotating");
+        const candidates: { a: PropSnapshot, b: PropSnapshot, dist: number }[] = [];
+        for (let i = 0; i < doors.length; i++) {
+            for (let j = i + 1; j < doors.length; j++) {
+                const a = doors[i], b = doors[j];
+                if (a.model !== b.model) continue;
+                if (Math.abs(a.origin.z - b.origin.z) > PropRestorer.PAIR_MAX_DZ) continue;
+                const dx = b.origin.x - a.origin.x, dy = b.origin.y - a.origin.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 1 || dist > PropRestorer.PAIR_MAX_DIST) continue;
+                const yawDiff = ((b.angles.yaw - a.angles.yaw) % 360 + 360) % 360;
+                if (Math.abs(yawDiff - 180) > PropRestorer.PAIR_YAW_TOL) continue;
+                const yaw = a.angles.yaw * Math.PI / 180;
+                const align = Math.abs((Math.cos(yaw) * dx + Math.sin(yaw) * dy) / dist);
+                if (align > PropRestorer.PAIR_MAX_ALIGN) continue;
+                candidates.push({ a, b, dist });
+            }
+        }
+        candidates.sort((p, q) => p.dist - q.dist);
+        let pairs = 0;
+        for (const { a, b } of candidates) {
+            if (a.partner || b.partner) continue;
+            a.partner = b;
+            b.partner = a;
+            if (b.name) a.isMaster = true;
+            else if (a.name) b.isMaster = true;
+            pairs++;
+        }
+        return pairs;
+    }
+
+    private hasStandIn(s: PropSnapshot, standing: Map<string, Vec3[]>): boolean {
+        const list = standing.get(s.model);
+        if (!list) return false;
+        const maxSq = PropRestorer.MATCH_DIST * PropRestorer.MATCH_DIST;
+        return list.some(p => {
+            const dx = p.x - s.origin.x, dy = p.y - s.origin.y, dz = p.z - s.origin.z;
+            return dx * dx + dy * dy + dz * dz <= maxSq;
+        });
+    }
+
+    private static rulesOf(s: PropSnapshot) {
+        return PropRestorer.CLASS_RULES[s.className] ?? PropRestorer.CLASS_RULES.prop_dynamic;
+    }
+
+    private static statusOf(s: PropSnapshot): { kind: "orig" | "copy" | "pending" | "broken", text: string } {
+        if (s.pending) return { kind: "pending", text: "RESTORE" };
+        if (!s.entity.IsValid()) return { kind: "broken", text: "BROKEN" };
+        if (s.copies > 0) return { kind: "copy", text: `COPY${s.copies}` };
+        return { kind: "orig", text: "ORIG" };
+    }
+
+    /** `#12 BROKEN  prop_dynamic  glass_window_01  -1234.5 567.8 -90.1  0 90 0  1  255 255 255 255  name` */
+    private static formatLine(s: PropSnapshot, status: string): string {
+        const n = (v: number) => (Math.round(v * 10) / 10).toString();
+        const model = s.model.replace(/^.*\//, "").replace(/\.vmdl$/, "");
+        const origin = `${n(s.origin.x)} ${n(s.origin.y)} ${n(s.origin.z)}`;
+        const angles = `${n(s.angles.pitch)} ${n(s.angles.yaw)} ${n(s.angles.roll)}`;
+        const rgba = s.color ? `${s.color.r} ${s.color.g} ${s.color.b} ${s.color.a}` : "-";
+        // M#12 = master of door #12 (its copy links #12 via slavename), S#12 = slave of door #12, P#12 = paired, unlinked
+        const pair = s.partner ? `${s.isMaster ? "M" : s.partner.isMaster ? "S" : "P"}#${s.partner.index}` : "-";
+        return `  ${String(s.index).padStart(4)} ${status.padEnd(7)} ${s.className.padEnd(24)} ${model.padEnd(36)} ` +
+            `${origin.padEnd(26)} ${angles.padEnd(20)} ${n(s.scale).padEnd(5)} ${rgba.padEnd(15)} ${pair.padEnd(6)} ${s.name || "-"}`;
+    }
+
+    private static plural(n: number): string { return `${n} prop${n === 1 ? "" : "s"}`; }
+
+    private static modelOf(ent: Entity): string {
+        const m = ent as ModelEntity;
+        return typeof m.GetModelName === "function" ? (m.GetModelName() || "") : "";
+    }
+}
+
 /** Registers the game event callbacks (activation, grenades, gunfire, player lifecycle, damage). */
 class GameEvents {
     static registerAll() {
@@ -9192,6 +9681,9 @@ class GameEvents {
 
     private static onActivate() {
         const mapName = Instance.GetMapName();
+
+        // First thing: the map's own props, before the script spawns any prop_dynamic of its own.
+        propRestorer.captureSnapshot();
 
         GameEvents.precacheResources();
 
@@ -9421,5 +9913,6 @@ const spectator = new ObserverSpectator();
 const grenadeVisuals = new GrenadeVisualsMenu();
 const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
+const propRestorer = new PropRestorer();
 
 Bootstrap.start();
