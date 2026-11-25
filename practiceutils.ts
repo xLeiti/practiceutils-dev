@@ -1,4 +1,4 @@
-import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase, CSObserverMode } from 'cs_script/point_script';
+import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase, CSObserverMode, CustomCameraMode } from 'cs_script/point_script';
 
 // ============================================================================
 // TYPES
@@ -17,7 +17,8 @@ type HudLayout = Entity & {
     SetDialogVariableStringForPlayer(slot: number, panelId: string, varName: string, value?: string): void,
     SetInputCaptureEnabled(slot: number, enabled: boolean): void,
 };
-type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number] };
+/** `fuseTicks`: only for grenades a fuse can end in mid-air (see `GrenadeCatalog.spawnProjectile`). */
+type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number], fuseTicks?: number };
 type NadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
 type RecordedGrenade = NadeData & { time: number };
 type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean };
@@ -26,6 +27,8 @@ type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: numb
 type MapSave = { positions?: string, grenades?: string };
 type Spawn = { label: string, id?: number, pos: Vec3, ang: { pitch: number, yaw: number, roll?: number }, color: Color4, idAng?: Ang3, idColor?: Color4, ducking?: boolean };
 type SpawnSquare = { spawn: Spawn, center: Vec3, hintName: string, beamNames: string[], rot: number };
+/** The marker of a saved position: a beam triangle. `key` identifies the position by content, so the triangle outlives shifts of its number `label`. */
+type PosTriangle = { tag: string, key: string, entry: TeleportEntry, center: Vec3, label: number, beamNames: string[] };
 type Zone = { points: Vec3[], min: Vec3 | null, max: Vec3 | null };
 type Lineup = { pitch: number, yaw: number, path: Vec3[], duration: number, zoneIndex: number };
 type ScanNode = { pitch: number, yaw: number, vx: number, vy: number, vz: number, spawn: Vec3 };
@@ -136,6 +139,9 @@ type SettingDef = BoolSetting | NumberSetting;
 const KEYPRESS_OFF = 0;
 const KEYPRESS_SPEC_ONLY = 1;
 const KEYPRESS_ON = 2;
+/** Where the keypress overlay is for everybody but the host (the host's own position is the `keypresses_x` / `keypresses_y` setting). */
+const KEYPRESS_DEFAULT_X = 5;
+const KEYPRESS_DEFAULT_Y = 690;
 const boolSetting = (value: boolean, desc: string): BoolSetting => ({ value, type: "bool", desc });
 const numberSetting = (type: "int" | "float", value: number, min: number, max: number, desc: string): NumberSetting =>
     ({ value, type, min, max, desc });
@@ -149,23 +155,22 @@ const SETTINGS = {
     xray:                   boolSetting(true, "See all players through walls via glow outline."),
     godmode:                boolSetting(true, "Godmode — players/bots are healed to 100 after taking damage."),
     autoregen:              boolSetting(false, "Auto-regeneration via sv_regeneration_force_on."),
-    keypresses:             numberSetting("int", KEYPRESS_SPEC_ONLY, KEYPRESS_OFF, KEYPRESS_ON, "Keypress overlay (WASD, SPACE, SHIFT, CTRL, M1, M2): 0 = off, 1 = spec-only (a spectating player sees the keys of the player or bot it watches), 2 = on (the host sees its own keys as well). Move it via 'Change Position' in the settings menu."),
-    keypresses_x:           numberSetting("int", 5, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
-    keypresses_y:           numberSetting("int", 690, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
-    keypresses_screen_w:    numberSetting("int", 1920, 640, 7680, "Keypress overlay positioning: width of the HUD area in pixels. 1920 is right for 16:9 when the HUD scales to 1080p; use e.g. 3840 on 4K if the overlay cannot reach the right edge."),
-    keypresses_screen_h:    numberSetting("int", 1080, 360, 4320, "Keypress overlay positioning: height of the HUD area in pixels (see keypresses_screen_w)."),
+    keypresses:             numberSetting("int", KEYPRESS_SPEC_ONLY, KEYPRESS_OFF, KEYPRESS_ON, "Keypress/Speed/Pos Overlay: 0 = off, 1 = spec-only, 2 = on"),
+    keypresses_x:           numberSetting("int", KEYPRESS_DEFAULT_X, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
+    keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
     keypresses_drag_speed:  numberSetting("int", 100, 10, 400, "Keypress overlay positioning: how fast the overlay follows the mouse, in percent."),
     mending:                boolSetting(true, "Mending — armor is restored to 100 as soon as it drops (players and bots)."),
     pip_preview:            boolSetting(true, "Show grenade throw prediction arc (sv_grenade_trajectory_prac_pipreview)."),
     grenade_trails:         boolSetting(true, "Show grenade flight trails (sv_grenade_trajectory_prac_trailtime 0/8)."),
+    follow_nades:           boolSetting(false, "Follow nades — the view of a player who throws a grenade by hand follows it until it has detonated."),
     print_damage:           boolSetting(true, "Print damage taken by players to team radio chat."),
     print_flash:            boolSetting(true, "Print flashbang exposure duration to team radio chat."),
     print_nade:             boolSetting(true, "Print grenade flight time to team radio chat."),
     print_spotted:          boolSetting(false, "Print a chat message when a player spots an enemy (FOV + body-point traces)."),
-    posballoons:            boolSetting(false, "Show teleportation balloon markers at saved positions."),
-    posballoons_keepangle:  boolSetting(false, "When teleporting via position balloon, keep player's current view angle."),
-    spawnsquares:           boolSetting(false, "Show teleportation squares at spawn points."),
-    spawnsquares_keepangle: boolSetting(false, "When teleporting via spawn square, keep player's current view angle."),
+    postriangles:           boolSetting(false, "Show teleportation triangle markers at saved positions."),
+    postriangles_keepangle: boolSetting(false, "When teleporting via position triangle, keep player's current view angle."),
+    spawnsquares:           boolSetting(true, "Show teleportation squares at spawn points."),
+    spawnsquares_keepangle: boolSetting(true, "When teleporting via spawn square, keep player's current view angle."),
     play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.)."),
     floating_damage_text:   boolSetting(true, "Show floating damage numbers in the world when dealing damage."),
     noblind:                boolSetting(true, "Prevent flashbangs from blinding players."),
@@ -193,13 +198,16 @@ const KEYPRESS_MODE_WORDS: Record<string, number> = {
     spec: KEYPRESS_SPEC_ONLY, "spec-only": KEYPRESS_SPEC_ONLY, specs: KEYPRESS_SPEC_ONLY,
     on: KEYPRESS_ON, true: KEYPRESS_ON, yes: KEYPRESS_ON,
 };
+// fuseTicks: how many script ticks a hand-thrown grenade exists for (the throw tick included) until its fuse ends it.
+// Measured: flash 105, molotov 130 (every throw, whatever the speed or bounces). The incendiary shares the molotov's
+// fuse. The HE projectile lingers 425 ticks = 105 + 320 (5 s) after its blast, so its fuse is taken to equal the flash's.
 const GRENADE_DEFS: GrenadeDef[] = [
     { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke", trail: [205, 210, 215] },
-    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he", trail: [150, 188, 115] },
+    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he", trail: [150, 188, 115], fuseTicks: 105 },
     { cls: "decoy_projectile",        match: "decoy",      typeName: "DECOY",      key: "decoy",   voice: "vo_decoy", trail: [225, 210, 130] },
-    { cls: "flashbang_projectile",    match: "flash",      typeName: "FLASHBANG",  key: "flash",   voice: "vo_flash", trail: [125, 165, 215] },
-    { cls: "molotov_projectile",      match: "molotov",    typeName: "MOLOTOV",    key: "molotov", voice: "vo_molotov", trail: [226, 128, 96] },
-    { cls: "incgrenade_projectile",   match: "incgrenade", typeName: "INCENDIARY", key: "molotov", voice: "vo_incendiary", trail: [226, 128, 96] },
+    { cls: "flashbang_projectile",    match: "flash",      typeName: "FLASHBANG",  key: "flash",   voice: "vo_flash", trail: [125, 165, 215], fuseTicks: 105 },
+    { cls: "molotov_projectile",      match: "molotov",    typeName: "MOLOTOV",    key: "molotov", voice: "vo_molotov", trail: [226, 128, 96], fuseTicks: 130 },
+    { cls: "incgrenade_projectile",   match: "incgrenade", typeName: "INCENDIARY", key: "molotov", voice: "vo_incendiary", trail: [226, 128, 96], fuseTicks: 130 },
 ];
 const GRENADE_CLASSES = GRENADE_DEFS.map(d => d.cls);
 const GRENADE_KEYS = Array.from(new Set(GRENADE_DEFS.map(d => d.key)));   // smoke, he, decoy, flash, molotov
@@ -442,6 +450,15 @@ const SQUARE_CORNER_SIGNS: [number, number][] = [[-1, -1], [-1, 1], [1, 1], [1, 
  *  (anchor - helper), so helper i sits at minus that side vector. The beam is created at 0 0 0 and then teleported
  *  onto corner i. Rotating a square means rotating these offsets (see getSpawnSquareHelpers). */
 const SQUARE_BEAM_OFFSETS: [number, number][] = [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]];
+/** Position triangles are equilateral with the side of a spawn square; their first corner points the way the position was saved looking. */
+const POS_TRIANGLE_RADIUS = SQUARE_SIZE / Math.sqrt(3);       // center to corner
+const POS_TRIANGLE_HEIGHT_OFFSET = SQUARE_HEIGHT_OFFSET;
+const POS_TRIANGLE_COLOR = { r: 255, g: 0, b: 0 };
+/** A position triangle can be aimed at from this far away. */
+const POS_TRIANGLE_MAX_DISTANCE = 300;
+/** The position number lies flat in the triangle. Text lying flat reads along its yaw (top of the digits to the left of it), so -90 puts the top of the digits toward the first corner. */
+const POS_TRIANGLE_LABEL_YAW_OFFSET = -90;
+const POS_TRIANGLE_LABEL_FONT_SIZE = 128;
 const SPOTTED_FOV_DEG = 110;
 const SPOTTED_HALF_FOV_COS = Math.cos((SPOTTED_FOV_DEG / 2) * DEG2RAD);
 const SPOTTED_HALF_FOV_COS_SQ = SPOTTED_HALF_FOV_COS * SPOTTED_HALF_FOV_COS;
@@ -476,6 +493,10 @@ const SPOTTED_POINTS_STAND: [number, number, number, boolean][] = [
     [-11,   10.9,   3,    false],
 ];
 const BALLOON_MODEL = "models/props/de_overpass/balloon.vmdl";
+/** The noblind balloon stands this far below what it protects, which then sits inside it. */
+const NOBLIND_BALLOON_DROP = 210;
+/** How visible the balloons are in debug mode (0-255). */
+const NOBLIND_BALLOON_DEBUG_ALPHA = 90;
 const POSVIS_MODEL = "models/props/de_nuke/hr_nuke/metal_pipe_001/metal_pipe_001c_valve_handle_low.vmdl";
 const HUD_LAYOUT_NAME = "practiceutils_layout";
 const HUD_LAYOUT_PATH = "cfg/practiceutils/practiceutils.vxml_c";
@@ -501,7 +522,7 @@ const PU_TOOLBAR_CATEGORIES = [
         ]},
     { id: "cat_misc", group: "pu_group_misc", buttons: [
             "pu_btn_noclip", "pu_btn_clear_nades", "pu_toggle_godmode_tb", "pu_toggle_autoregen_tb",
-            "pu_toggle_mending_tb", "pu_btn_zoom",
+            "pu_toggle_mending_tb",
         ]},
     { id: "cat_rethrow", group: "pu_group_rethrow", buttons: [
             "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
@@ -518,9 +539,8 @@ const PU_TOOLBAR_CATEGORIES = [
             "pu_btn_lineup_dump", "pu_btn_lineup_clear",
         ]},
     { id: "cat_visuals", group: "pu_group_visuals", buttons: [
-            "pu_toggle_xray_tb", "pu_toggle_spawnsquares_tb", "pu_toggle_posballoons_tb",
-            "pu_toggle_noblind_tb", "pu_toggle_pip_preview_tb",
-            "pu_toggle_grenade_trails_tb", "pu_btn_c4_dmg_tb",
+            "pu_btn_zoom", "pu_toggle_xray_tb", "pu_toggle_spawnsquares_tb", "pu_toggle_postriangles_tb",
+            "pu_toggle_noblind_tb", "pu_btn_grenades", "pu_btn_impact_tb", "pu_btn_c4_dmg_tb",
         ]},
     { id: "cat_logging", group: "pu_group_logging", buttons: [
             "pu_toggle_print_damage_tb", "pu_toggle_print_flash_tb", "pu_toggle_print_nade_tb",
@@ -532,7 +552,7 @@ const PU_TOOLBAR_CATEGORIES = [
 /** Settings shown as on/off buttons in the settings window (button id `pu_toggle_<name>`). */
 const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
     "xray", "godmode", "autoregen",
-    "posballoons", "posballoons_keepangle",
+    "postriangles", "postriangles_keepangle",
     "spawnsquares", "spawnsquares_keepangle",
     "noblind", "play_sounds",
     "print_damage", "print_flash", "print_nade", "print_spotted",
@@ -541,8 +561,8 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
 /** Numeric settings shown with -/+ steppers (button ids `pu_dec_<name>` / `pu_inc_<name>`). */
 const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"];
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
-    "xray", "posballoons", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
-    "print_spotted", "godmode", "autoregen", "mending", "pip_preview", "grenade_trails", "bot_mimic", "exec_countdown",
+    "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
+    "print_spotted", "godmode", "autoregen", "mending", "pip_preview", "grenade_trails", "follow_nades", "bot_mimic", "exec_countdown",
 ];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
@@ -590,6 +610,8 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
         Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 40)" : "OFF (fov 0)"}.`);
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
+    ["pu_btn_impact_tb", () => cvars.toggleImpact()],
+    ["pu_btn_grenades", () => grenadeVisuals.openMenu()],
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
     ["pu_btn_exec_record",     () => recorder.handleRecordAction()],
     ["pu_btn_exec_replay",     () => recorder.handleReplayAction()],
@@ -618,7 +640,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["rethrow_history", "Open/close the grenade rethrow history menu."],
     ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
     ["spawnsquares [on/off] [keepangle]", "Toggle spawn squares (optional keepAngle)."],
-    ["posballoons [on/off] [keepangle]", "Toggle position balloons (optional keepAngle)."],
+    ["postriangles [on/off] [keepangle]", "Toggle position triangles (optional keepAngle)."],
     ["listspawns", "List spawn points for current map."],
     ["swap [player]", "Swap positions with target (crosshair or name)."],
     ["xray [on/off]", "Toggle global X-Ray glow."],
@@ -700,6 +722,21 @@ class GrenadeCatalog {
     static getGrenadeIconType(className: string | null | undefined) { return GrenadeCatalog.grenadeDefByClass(className)?.key ?? "message"; }
 
     static getGrenadeTypeString(type: GrenadeType) { return GrenadeCatalog.grenadeDefByType(type)?.key ?? "last"; }
+
+    /**
+     * Every script-spawned grenade goes through here. A grenade spawned by the script lives one tick longer than
+     * a hand-thrown one, so a fused one (flash, HE, molotov, incendiary) would detonate a tick too late, one
+     * step further along its flight. It is detonated on the tick a hand-thrown one would be.
+     * `detonateOnFuse` is off for the lineup scan, which ends its grenades itself on that tick.
+     */
+    static spawnProjectile(config: Parameters<typeof Instance.SpawnGrenadeProjectile>[0], detonateOnFuse: boolean = true) {
+        const projectile = Instance.SpawnGrenadeProjectile(config);
+        const fuseTicks = GrenadeCatalog.grenadeDefByType(config.type)?.fuseTicks;
+        if (detonateOnFuse && projectile && fuseTicks) {
+            scheduler.waitForTicks(fuseTicks - 1).then(() => { if (projectile.IsValid()) projectile.Detonate(); });
+        }
+        return projectile;
+    }
 
     static getIconSizeClass(iconClass: string) {
         if (LONG_WEAPONS.has(iconClass)) return "Long";
@@ -1176,10 +1213,10 @@ class CommandRegistry {
 type MenuId =
     | "toolbar" | "settings" | "weaponMenu" | "teleport"
     | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory"
-    | "replayExport" | "replayImport";
+    | "grenadeVisuals" | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
-type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "keypositioning" | "spectating";
+type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "keypositioning" | "spectating" | "followingNade";
 
 type StateId = MenuId | ActivityId;
 
@@ -1187,7 +1224,7 @@ type StateId = MenuId | ActivityId;
 type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "replay" | "all";
 
 /** Things a player can do in the world that menus can suppress. */
-type InteractionId = "botWeaponEquip" | "spawnSquareTeleport" | "posBalloonTeleport" | "toolbarInput" | "spectateEnter";
+type InteractionId = "botWeaponEquip" | "markerTeleport" | "toolbarInput" | "spectateEnter";
 
 /** Menus that another menu may close automatically when it opens. */
 type AutoClosableMenu = "settings" | "weaponMenu";
@@ -1202,6 +1239,7 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     lineupScanSetup: () => lineupMenus.LU_UI.scanSetupOpen,
     lineupResult:    () => lineupMenus.LU_UI.resultOpen,
     grenadeHistory:  () => grenadeHistoryService.GH_UI.open,
+    grenadeVisuals:  () => grenadeVisuals.open,
     replayExport:    () => replayTransfer.exportOpen,
     replayImport:    () => replayTransfer.importOpen,
     countdown:       () => countdown.COUNTDOWN_STATE.active,
@@ -1211,17 +1249,19 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     scanning:        () => scanner.isScanning,
     keypositioning:  () => keypresses.isPositioning,
     spectating:      () => spectator.isSpectating(HOST_SLOT),
+    followingNade:   () => nadeFollow.isFollowing(HOST_SLOT),
 };
 
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
     lineup:           ["lineupTarget", "lineupScanSetup", "lineupResult"],
-    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
+    /** The menus that replace the toolbar and are navigated like it (the grenade visuals submenu counts as one). */
+    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals"],
     /** Menus that take over the player's controls (toolbar and lineup/history menus are handled separately). */
     modal:            ["teleport", "settings", "weaponMenu"],
     /** Replace the toolbar while open. Not part of "all": they have no menu navigation (the chat must stay usable). */
     replay:           ["replayExport", "replayImport"],
     all:              ["toolbar", "settings", "weaponMenu", "teleport",
-                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory"],
+                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals"],
 };
 
 /** How an autoclosable menu is closed. */
@@ -1247,29 +1287,30 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
     settings:        { closes: ["weaponMenu"], blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     weaponMenu:      { closes: ["settings"],   blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     teleport:        { blockedBy: ["keypositioning", "teleport", ...MENU_GROUPS.lineupAndHistory] },
-    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory"] },
-    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory"] },
+    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals"] },
+    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals"] },
     lineupResult:    { blockedBy: ["keypositioning"] },
-    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup] },
+    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals"] },
+    grenadeVisuals:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory"] },
     replayExport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
     replayImport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
 
 /**
  * What suppresses each in-world interaction.
- * NOTE: also intentionally uneven (kept from the original), e.g. clicking a spawn square is not
+ * NOTE: also intentionally uneven (kept from the original), e.g. clicking a spawn square or position triangle is not
  * suppressed by the scan-setup, settings or weapon menus.
  */
 const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot copies its weapon (not blocked by the weapon menu). */
     botWeaponEquip:      ["countdown", "keypositioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
-    spawnSquareTeleport: ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory"],
-    posBalloonTeleport:  ["teleport", "keypositioning"],
+    /** USE / ATTACK at a spawn square or position triangle. */
+    markerTeleport:      ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals"],
     /** Selecting / activating toolbar buttons. */
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
     /** SHOW_SCORES at a pawn. The toolbar is not listed: it is closed by the spectate itself and comes back after. */
     /** The countdown in front of a replay does not block it (watch the replay from a bot), the one in front of a recording does: the recording needs the player's own body. */
-    spectateEnter:       ["recordCountdown", "keypositioning", "recording", "scanning", "spectating",
+    spectateEnter:       ["recordCountdown", "keypositioning", "recording", "scanning", "spectating", "followingNade",
                           ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay],
 };
 
@@ -1278,12 +1319,14 @@ const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
     ["keypositioning"  , "[USE] Confirm Position   ·   [RELOAD] Abort   ·   Click the Box to Pick It Up, Move the Mouse, Click Again to Drop"],
     ["countdown"       , "Get ready..."],
     ["recording"       , "[RELOAD] Finish Recording"],
+    ["followingNade"   , "[RELOAD] Stop Following"],
     ["scanning"        , "[RELOAD] Abort   ·   [INSPECT] Toggle Visibility"],
     ["teleport"        , "[USE] Select/Confirm   ·   [RELOAD] Return/Close"],
     ["lineupTarget"    , "[USE] Select/Add Point   ·   [RELOAD] Return/Close/Abort"],
     ["lineupScanSetup" , "[USE] Next Row   ·   [RELOAD] Return/Close"],
     ["lineupResult"    , "[USE] Teleport to Lineup   ·   [RELOAD] Close"],
     ["grenadeHistory"  , "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close"],
+    ["grenadeVisuals"  , "[USE] Toggle   ·   [RELOAD] Return"],
     ["replayExport"    , "[RELOAD] Close"],
     ["replayImport"    , "[RELOAD] Abort"],
     ["toolbar"         , "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close"],
@@ -1346,13 +1389,13 @@ class Menus {
 /** Side effects of changing a boolean setting. Keys are checked against the settings table by the compiler. */
 const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>> = {
     xray:                  () => glow.updateAllGlows(),
-    posballoons:           () => markers.renderPosBalloons(),
-    posballoons_keepangle: () => markers.renderPosBalloons(),
+    postriangles:          () => markers.applyPosTriangleVisibility(),
     spawnsquares:          () => markers.applySpawnSquareVisibility(),
     noblind:               () => throws.updateNoblindState(),
     autoregen:             (on) => cvars.applyAutoregen(on),
     pip_preview:           (on) => cvars.applyPipPreview(on),
     grenade_trails:        (on) => cvars.applyGrenadeTrails(on),
+    follow_nades:          (on) => { if (!on) nadeFollow.stopAll(); },
     floating_damage_text:  (on) => { if (!on) floatingTexts.clearFloatingTexts(); },
     bot_mimic:             (on) => cvars.applyBotMimic(on),
     print_damage:          (on) => { if (on) cvars.applyRadioRelaxation(); },
@@ -1561,6 +1604,22 @@ class CvarService {
         Console.SetConvar("sv_radio_throttle_window", 0);
     }
 
+    /** Only sv_showimpacts_penetration is switched (0/1); sv_showimpacts itself is left as it is. */
+    impactOn = false;
+
+    impactEnabled(): boolean {
+        const value = Console.GetConvarNumber("sv_showimpacts_penetration");
+        return value !== undefined ? value > 0 : this.impactOn;
+    }
+
+    toggleImpact() {
+        this.impactOn = !this.impactEnabled();
+        Console.SetConvar("sv_showimpacts_penetration", this.impactOn ? 1 : 0);
+        TextUtil.printToConsole(`> Impact penetration: ${this.impactOn ? "ON" : "OFF"}`);
+        toolbar.updateDynamicToolbarStates();
+        Sounds.playSound("click");
+    }
+
     toggleC4Dmg() {
         this.c4DmgMode = (this.c4DmgMode + 1) % 3;
         Console.ServerCommand(`alias pu_c4_dmg_debug cl_bake_bomb_damage_debug ${this.c4DmgMode}; pu_c4_dmg_debug`);
@@ -1720,8 +1779,7 @@ class BotService {
             const pawn = viewer.GetPlayerPawn();
             if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) continue;
             if (!pawn.WasInputJustPressed(CSInputs.USE)) continue;
-            if (markers.findAimedSpawnSquare(pawn)) continue;
-            if (markers.findAimedPosBalloon(pawn))  continue;
+            if (markers.isAimedAtMarker(pawn)) continue;
             const controller = this.findAimedBot(pawn, ObserverSpectator.MAX_DISTANCE);
             if (!controller) continue;
             const myWeapon = pawn.GetActiveWeapon();
@@ -2704,7 +2762,7 @@ class LineupScanner {
         placeBots(TEAM_CT, ctBotSnaps);
 
         glow.updateAllGlows(true);
-        markers.renderPosBalloons();
+        markers.syncPosTriangles();
     }
 
     // LINEUP: SCAN ENGINE
@@ -2802,6 +2860,7 @@ class LineupScanner {
         lineupMenus.updateScanProgressPanel();
 
         const nadeType    = GrenadeCatalog.grenadeClassToType(this.scannedGrenadeClass);
+        const fuseTicks   = GrenadeCatalog.grenadeDefByType(nadeType)?.fuseTicks;
         const maxInFlight = SETTINGS.lineup_max_projectiles.value;
 
         const spawnThisTick = (this.scanTicksElapsed % 2) === 0;
@@ -2810,11 +2869,11 @@ class LineupScanner {
             const id   = `sim_nade_${this.scanTicksElapsed}_${this.activeProjectiles.length}_${this.scanQueue.length}`;
             let spawned = null;
             try {
-                spawned = Instance.SpawnGrenadeProjectile({
+                spawned = GrenadeCatalog.spawnProjectile({
                     type: nadeType,
                     position: node.spawn,
                     velocity: { x: node.vx, y: node.vy, z: node.vz },
-                });
+                }, false);
             } catch (e) {
                 Console.Log(`> Scan grenade spawn failed: ${e}`);
             }
@@ -2843,7 +2902,10 @@ class LineupScanner {
                 if (item.age < 5) continue;
                 const stopped  = MathUtil.vecMag(ent.GetAbsVelocity()) < 0.1;
                 const timedOut = item.spawnGameTime !== null && (now - item.spawnGameTime) >= GRENADE_MAX_LIFETIME_G;
-                if (stopped || timedOut) {
+                // The tick a hand-thrown fused grenade is last seen on: where it would detonate. It is removed here
+                // instead of detonating, so the scan creates no blast, flash or fire effects.
+                const fused    = fuseTicks !== undefined && item.age >= fuseTicks;
+                if (stopped || timedOut || fused) {
                     this.checkAndAddLineup(item, ent.GetAbsOrigin(), now);
                     EntityUtil.fireOn(ent, "kill");
                     this.activeProjectiles.splice(i, 1);
@@ -3105,7 +3167,7 @@ class ThrowTracker {
 
     spawnRecordedGrenade(pawn: CSPlayerPawn, g: NadeData) {
         this.scriptGrenadeSuppressUntil = Instance.GetGameTime() + 0.2;
-        Instance.SpawnGrenadeProjectile({
+        GrenadeCatalog.spawnProjectile({
             type: g.type,
             thrower: pawn,
             position: g.position,
@@ -4852,6 +4914,11 @@ class GrenadeHistory {
         Sounds.playSound("click");
     }
 
+    /** Where the thrower of an entry is put back: the position its throw was made from (a few ticks before the throw, so not in mid-air after a jump-throw) and view. */
+    throwerSpot(entry: GrenadeHistoryEntry): TeleportEntry {
+        return { x: entry.throwerPos.x, y: entry.throwerPos.y, z: entry.throwerPos.z, pitch: entry.pitch, yaw: entry.yaw, ducking: false };
+    }
+
     grenadeHistoryInput(pawn: CSPlayerPawn) {
 
         if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
@@ -4863,11 +4930,7 @@ class GrenadeHistory {
         if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
             const entry = this.grenadeHistory[this.GH_UI.index];
             if (entry && entry.throwerPos) {
-                positions.doTeleport(pawn, {
-                    x: entry.throwerPos.x, y: entry.throwerPos.y, z: entry.throwerPos.z,
-                    pitch: entry.pitch, yaw: entry.yaw,
-                    ducking: false,
-                }, false);
+                positions.doTeleport(pawn, this.throwerSpot(entry), false);
                 Sounds.playSound("teleported");
             }
             playersService.closeBuyMenuForPawn(pawn);
@@ -5016,7 +5079,7 @@ class PositionStore {
         this.setHistory(history);
         const coords = `X: ${newEntry.x} Y: ${newEntry.y} Z: ${newEntry.z} Pitch: ${newEntry.pitch} Yaw: ${newEntry.yaw}`;
         TextUtil.printToConsole(`> Saved position [${playersService.teamLabel(team)}]: ${coords}${TextUtil.positionTags(newEntry)}; (Total Slots: ${history.length})`);
-        markers.renderPosBalloons();
+        markers.syncPosTriangles();
     }
 
     // PRACTICE: TELEPORT HELPER
@@ -5119,71 +5182,92 @@ class PositionStore {
     }
 }
 
-/** World markers for saved positions (balloons) and spawn squares. */
-class PositionMarkers {
-    // PRACTICE: POSITION BALLOONS
-    private balloonData = new Map();
+/**
+ * Spreads the creation of marker entities over ticks: first the create commands, then (once those entities exist) the
+ * moves that put the beams onto their corners, then `onDone` (which shows or hides what was built).
+ * Entries carry a tag so those of a marker that is removed in the meantime can be dropped (`cancel`).
+ */
+class MarkerBuildQueue {
+    private commands: { command: string, tag: string }[] = [];
 
-    renderPosBalloons() {
-        const prefix = '#pos_balloon_';
-        EntityUtil.killByName(`${prefix}*`);
-        for (const [ent, data] of this.balloonData) if (data.type === 'pos') this.balloonData.delete(ent);
-        if (!SETTINGS.posballoons.value) return;
-        const history = positions.getHistory();
-        if (history.length === 0) return;
-        history.forEach((entry, idx) => {
-            const id = idx + 1;
-            const tpName = `${prefix}${id}`;
-            const pos = { x: entry.x, y: entry.y, z: entry.z };
-            const label = `Position ${id}`;
-            const color = { r: 255, g: 0, b: 0, a: 255 };
-            Console.ServerCommand(
-                `ent_create prop_door_rotating { targetname "${tpName}" ` +
-                `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z}" ` +
-                `solid 4 health 1 rendercolor "${color.r} ${color.g} ${color.b}" renderamt ${color.a} ` +
-                `distance "0" collisiongroup 2 damagefilter bullet_and_knife}`
-            );
-            Console.ServerCommand(`ent_create env_hudhint { "message" "${label}" "targetname" "${tpName}_hint" }`);
-            scheduler.waitForTicks(10).then(() => {
-                const balloon = EntityUtil.findByName(tpName);
-                if (!balloon) return;
-                const keepAngle = SETTINGS.posballoons_keepangle.value;
-                this.balloonData.set(balloon, { type: 'pos', entry, keepAngle });
-                const triggerTeleport = (activator: CSPlayerPawn | undefined) => {
-                    if (!playersService.isValidEnt(activator)) return;
-                    if (Menus.isBlocked("posBalloonTeleport")) return;
-                    const stored = this.balloonData.get(balloon);
-                    if (!stored || stored.type !== 'pos') return;
-                    positions.doTeleport(activator, stored.entry, stored.keepAngle);
-                    const slot = playersService.getPawnSlot(activator);
-                    if (slot === 0) Sounds.playSound("teleported");
-                    const hint = EntityUtil.findByName(`${tpName}_hint`);
-                    if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator });
-                    EntityUtil.fireOn(balloon, "Close");
-                };
-                EntityUtil.onOutput(balloon, "OnTakeDamage", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
-                EntityUtil.onOutput(balloon, "OnOpen", (data) => triggerTeleport(data.activator as CSPlayerPawn | undefined));
-            });
-        });
+    private moves: { name: string, position: Vec3, tag: string }[] = [];
+
+    private waitingForCreate = false;
+
+    private createDelay = 0;
+
+    private moveDelay = 0;
+
+    private donePending = false;
+
+    constructor(private readonly onDone: () => void) {}
+
+    addCommand(command: string, tag: string = "") {
+        this.commands.push({ command, tag });
+        this.donePending = true;
     }
 
-    // PRACTICE: SPAWN SQUARES
-    private spawnSquareCommandQueue: string[] = [];
+    addMove(name: string, position: Vec3, tag: string = "") {
+        this.moves.push({ name, position, tag });
+        this.donePending = true;
+    }
 
+    /** Runs `onDone` once the queue is idle (also when nothing was queued). */
+    requestDone() { this.donePending = true; }
+
+    cancel(...tags: string[]) {
+        this.commands = this.commands.filter(c => !tags.includes(c.tag));
+        this.moves = this.moves.filter(m => !tags.includes(m.tag));
+    }
+
+    reset() {
+        this.commands = [];
+        this.moves = [];
+        this.waitingForCreate = false;
+        this.createDelay = 0;
+        this.moveDelay = 0;
+        this.donePending = false;
+    }
+
+    process() {
+        if (this.commands.length > 0) {
+            for (const { command } of this.commands.splice(0, MAX_SPAWN_COMMANDS_PER_TICK)) Console.ServerCommand(command);
+            if (this.commands.length === 0 && this.moves.length > 0) {
+                this.waitingForCreate = true;
+                this.createDelay = 5;
+            }
+            return;
+        }
+        if (this.waitingForCreate) {
+            if (this.createDelay > 0) { this.createDelay--; return; }
+            this.waitingForCreate = false;
+        }
+        if (this.moves.length > 0) {
+            for (const { name, position: p } of this.moves.splice(0, MAX_TELEPORT_COMMANDS_PER_TICK)) {
+                Console.ServerCommand(`ent_fire ${name} setabsorigin "${p.x} ${p.y} ${p.z}"`);
+            }
+            if (this.moves.length === 0) this.moveDelay = 1;
+            return;
+        }
+        if (this.moveDelay > 0) { this.moveDelay--; return; }
+        if (this.donePending) {
+            this.donePending = false;
+            this.onDone();
+        }
+    }
+}
+
+/** World markers for saved positions (triangles) and spawn squares. */
+class PositionMarkers {
+    private squareQueue = new MarkerBuildQueue(() => this.applySpawnSquareVisibility());
+
+    private triangleQueue = new MarkerBuildQueue(() => this.applyPosTriangleVisibility());
+
+    // PRACTICE: SPAWN SQUARES
     private spawnSquareData: (SpawnSquare | null)[] = [];
 
     /** Beam helper points of rotated squares, keyed by rotation (see getSpawnSquareHelpers). */
     private spawnSquareHelperSets = new Map<string, string[]>();
-
-    private spawnSquareTeleportQueue: { name: string, position: Vec3 }[] = [];
-
-    private spawnSquareNeedsPostCreate = false;
-
-    private spawnSquarePostCreateDelay = 0;
-
-    private spawnSquareTeleportDoneDelay = 0;
-
-    private spawnSquareVisibilityPending = false;
 
     applySpawnSquareVisibility() {
         const enabled = SETTINGS.spawnsquares.value;
@@ -5197,6 +5281,23 @@ class PositionMarkers {
 
     /** Rounded for console commands (avoids exponent notation like 6.1e-15 and "-0"). */
     private static fmtCoord(n: number): string { return String(Math.round(n * 1000) / 1000); }
+
+    /** A beam is a fixed segment from its helper point to the shared anchor at 0 0 0; it is created there and then moved onto its corner. */
+    private static beamCommand(name: string, helper: string, color: { r: number, g: number, b: number }): string {
+        return `ent_create env_beam { ` +
+            `targetname "${name}" origin "0 0 0" parentname ${BEAM_ANCHOR_NAME} ` +
+            `LightningStart ${helper} LightningEnd ${BEAM_ANCHOR_NAME} ` +
+            `rendercolor "${color.r} ${color.g} ${color.b}" renderamt 0 ` +
+            `BoltWidth 1 life 0 texture "materials/effects/yellowflare.vmat" spawnflags 1 }`;
+    }
+
+    private static beamHelperCommand(name: string, x: number, y: number): string {
+        return `ent_create info_target {targetname "${name}" origin "${PositionMarkers.fmtCoord(x)} ${PositionMarkers.fmtCoord(y)} 0" };`;
+    }
+
+    private static hintCommand(name: string, message: string): string {
+        return `ent_create env_hudhint { "message" "${message}" "targetname" "${name}" }`;
+    }
 
     /**
      * Names of the 4 beam helper points for a square rotated by `rot` radians (see SQUARE_BEAM_OFFSETS).
@@ -5212,9 +5313,7 @@ class PositionMarkers {
         const names = SQUARE_BEAM_OFFSETS.map(([x, y], i) => {
             const name = `${BEAM_HELPER_NAME}_sq${key}_${i}`;
             const rx = x * cos - y * sin, ry = x * sin + y * cos;
-            this.spawnSquareCommandQueue.push(
-                `ent_create info_target {targetname "${name}" origin "${PositionMarkers.fmtCoord(rx)} ${PositionMarkers.fmtCoord(ry)} 0" };`
-            );
+            this.squareQueue.addCommand(PositionMarkers.beamHelperCommand(name, rx, ry));
             return name;
         });
         this.spawnSquareHelperSets.set(key, names);
@@ -5242,27 +5341,21 @@ class PositionMarkers {
         const hintName = `#spawn_square_${idx}_hint`;
         const beamNames = [];
 
-        this.spawnSquareCommandQueue.push(`ent_create env_hudhint { "message" "${label}" "targetname" "${hintName}" }`);
+        this.squareQueue.addCommand(PositionMarkers.hintCommand(hintName, label));
 
         for (let i = 0; i < 4; i++) {
             const beamName = `#spawn_square_beam_${idx}_${i}`;
             beamNames.push(beamName);
             const helper = helpers[i];
-            this.spawnSquareCommandQueue.push(
-                `ent_create env_beam { ` +
-                `targetname "${beamName}" origin "0 0 0" parentname ${BEAM_ANCHOR_NAME} ` +
-                `LightningStart ${helper} LightningEnd ${BEAM_ANCHOR_NAME} ` +
-                `rendercolor "${color.r} ${color.g} ${color.b}" renderamt 0 ` +
-                `BoltWidth 1 life 0 texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
-            );
-            this.spawnSquareTeleportQueue.push({ name: beamName, position: corners[i] });
+            this.squareQueue.addCommand(PositionMarkers.beamCommand(beamName, helper, color));
+            this.squareQueue.addMove(beamName, corners[i]);
         }
 
         if (id != null) {
             const idAng = spawn.idAng || { pitch: 0, yaw: 0, roll: 0 };
             const idColor = spawn.idColor || { r: 255, g: 255, b: 255, a: Math.trunc(color.a * 0.5) };
             const worldtextName = `#spawn_square_number_${idx+1}`;
-            this.spawnSquareCommandQueue.push(
+            this.squareQueue.addCommand(
                 `ent_create point_worldtext { targetname "${worldtextName}" ` +
                 `message "${NBSP}${NBSP}${id}${NBSP}" origin "${center.x} ${center.y} ${center.z}" ` +
                 `enabled 0 fullbright 1 font_size 256 ` +
@@ -5271,7 +5364,7 @@ class PositionMarkers {
                 `texture "materials/effects/yellowflare.vmat" spawnflags 1 ` +
                 `angles "${idAng.pitch} ${idAng.yaw} ${idAng.roll}" }`
             );
-            this.spawnSquareTeleportQueue.push({ name: worldtextName, position: center });
+            this.squareQueue.addMove(worldtextName, center);
         }
 
         return { hintName, beamNames, center, rot };
@@ -5280,12 +5373,15 @@ class PositionMarkers {
     resetSpawnSquareState() {
         this.spawnSquareData = [];
         this.spawnSquareHelperSets.clear();
-        this.spawnSquareCommandQueue = [];
-        this.spawnSquareTeleportQueue = [];
-        this.spawnSquareNeedsPostCreate = false;
-        this.spawnSquarePostCreateDelay = 0;
-        this.spawnSquareTeleportDoneDelay = 0;
-        this.spawnSquareVisibilityPending = false;
+        this.squareQueue.reset();
+    }
+
+    /** Forgets every marker (their entities are destroyed elsewhere). */
+    resetMarkerState() {
+        this.resetSpawnSquareState();
+        this.posTriangles = [];
+        this.placedLabels = [];
+        this.triangleQueue.reset();
     }
 
     private buildSpawnSquare(spawn: Spawn, idx: number): SpawnSquare {
@@ -5302,7 +5398,6 @@ class PositionMarkers {
         spawns.forEach((spawn, idx) => {
             this.spawnSquareData[idx] = this.buildSpawnSquare(spawn, idx);
         });
-        this.spawnSquareVisibilityPending = true;
     }
 
     updateSpawnSquare(spawn: Spawn, idx: number) {
@@ -5313,38 +5408,11 @@ class PositionMarkers {
             this.spawnSquareData[idx] = null;
         }
         this.spawnSquareData[idx] = this.buildSpawnSquare(spawn, idx);
-        this.spawnSquareVisibilityPending = true;
     }
 
-    processSpawnSquareQueue() {
-        if (this.spawnSquareCommandQueue.length > 0) {
-            const batch = this.spawnSquareCommandQueue.splice(0, MAX_SPAWN_COMMANDS_PER_TICK);
-            for (const cmd of batch) Console.ServerCommand(cmd);
-            if (this.spawnSquareCommandQueue.length === 0 && this.spawnSquareTeleportQueue.length > 0) {
-                this.spawnSquareNeedsPostCreate = true;
-                this.spawnSquarePostCreateDelay = 5;
-            }
-            return;
-        }
-        if (this.spawnSquareNeedsPostCreate) {
-            if (this.spawnSquarePostCreateDelay > 0) { this.spawnSquarePostCreateDelay--; return; }
-            this.spawnSquareNeedsPostCreate = false;
-        }
-        if (this.spawnSquareTeleportQueue.length > 0) {
-            const batch = this.spawnSquareTeleportQueue.splice(0, MAX_TELEPORT_COMMANDS_PER_TICK);
-            for (const a of batch) {
-                const p = a.position;
-                Console.ServerCommand(`ent_fire ${a.name} setabsorigin "${p.x} ${p.y} ${p.z}"`);
-            }
-            if (this.spawnSquareTeleportQueue.length > 0) return;
-            this.spawnSquareTeleportDoneDelay = 1;
-            return;
-        }
-        if (this.spawnSquareTeleportDoneDelay > 0) { this.spawnSquareTeleportDoneDelay--; return; }
-        if (this.spawnSquareVisibilityPending) {
-            this.spawnSquareVisibilityPending = false;
-            this.applySpawnSquareVisibility();
-        }
+    processMarkerQueues() {
+        this.squareQueue.process();
+        this.triangleQueue.process();
     }
 
     findAimedSpawnSquare(pawn: CSPlayerPawn): SpawnSquare | null {
@@ -5372,40 +5440,169 @@ class PositionMarkers {
         return null;
     }
 
-    findAimedPosBalloon(pawn: CSPlayerPawn): Entity | null {
-        if (!SETTINGS.posballoons.value) return null;
-        if (this.balloonData.size === 0) return null;
-        const eyePos  = pawn.GetEyePosition();
-        const forward = playersService.getEyeForward(pawn);
-        const end = MathUtil.pointAhead(eyePos, forward, 300);
-        const tr = Instance.TraceLine({ start: eyePos, end, ignorePlayers: true, ignoreEntity: pawn });
-        if (!tr.didHit || !tr.hitEntity || !tr.hitEntity.IsValid()) return null;
-        return this.balloonData.has(tr.hitEntity) ? tr.hitEntity : null;
+    // PRACTICE: POSITION TRIANGLES
+    private posTriangles: PosTriangle[] = [];
+
+    private posTriangleCount = 0;
+
+    /** For each number label, the key of the triangle it was last moved to. */
+    private placedLabels: string[] = [];
+
+    private static posTriangleKey(entry: TeleportEntry): string { return `${entry.x}_${entry.y}_${entry.z}_${entry.yaw}`; }
+
+    private static posLabelName(n: number): string { return `#pos_triangle_label_${n}`; }
+
+    private static posHintName(n: number): string { return `${PositionMarkers.posLabelName(n)}_hint`; }
+
+    /** The number labels 1..MAX_SAVED_POSITIONS (a world text and a hud hint each) exist once and are moved to the triangle that has their number. Call once at the start. */
+    createPosLabels() {
+        for (let n = 1; n <= MAX_SAVED_POSITIONS; n++) {
+            this.triangleQueue.addCommand(
+                `ent_create point_worldtext { targetname "${PositionMarkers.posLabelName(n)}" ` +
+                `message "${NBSP}${NBSP}${n}${NBSP}" origin "0 0 0" ` +
+                `enabled 0 fullbright 1 font_size ${POS_TRIANGLE_LABEL_FONT_SIZE} ` +
+                `color "255 255 255 255" ` +
+                `world_units_per_pixel 0.125 justify_horizontal 1 justify_vertical 1 ` +
+                `texture "materials/effects/yellowflare.vmat" spawnflags 1 }`
+            );
+            this.triangleQueue.addCommand(PositionMarkers.hintCommand(PositionMarkers.posHintName(n), `Position ${n}`));
+        }
     }
 
-    processSpawnSquareInteractions() {
-        if (!SETTINGS.spawnsquares.value) return;
-        if (Menus.isBlocked("spawnSquareTeleport")) return;
+    /** Shows or hides the beams and number labels, and moves each label (flat, turned like its triangle) onto its triangle. */
+    applyPosTriangleVisibility() {
+        const enabled = SETTINGS.postriangles.value;
+        for (const tri of this.posTriangles) {
+            for (const bn of tri.beamNames) Console.ServerCommand(`ent_fire ${bn} Alpha ${enabled ? 255 : 0}`);
+        }
+        for (let n = 1; n <= MAX_SAVED_POSITIONS; n++) {
+            const tri = this.posTriangles[n - 1];
+            const name = PositionMarkers.posLabelName(n);
+            const text = tri ? EntityUtil.findByName(name) : undefined;
+            if (tri && text && this.placedLabels[n - 1] !== tri.key) {
+                text.Teleport({ position: tri.center, angles: { pitch: 0, yaw: tri.entry.yaw + POS_TRIANGLE_LABEL_YAW_OFFSET, roll: 0 } });
+                this.placedLabels[n - 1] = tri.key;
+            }
+            Console.ServerCommand(`ent_fire ${name} ${enabled && tri ? "Enable" : "Disable"}`);
+        }
+    }
+
+    /**
+     * Brings the triangles in line with the saved positions. A triangle is kept as long as its position (coordinates and
+     * yaw) is still saved, wherever it moved in the list; the number labels are then moved to the triangles they belong
+     * to. Triangles exist even while the setting is off, they are just hidden.
+     */
+    syncPosTriangles() {
+        const old = new Map(this.posTriangles.map(tri => [tri.key, tri]));
+        const seen = new Map<string, number>();
+        const next: PosTriangle[] = [];
+        positions.getHistory().forEach((entry, idx) => {
+            const base = PositionMarkers.posTriangleKey(entry);
+            const copy = seen.get(base) ?? 0;                   // the same position may be saved twice
+            seen.set(base, copy + 1);
+            const key = `${base}#${copy}`;
+            const known = old.get(key);
+            if (!known) { next.push(this.buildPosTriangle(entry, key, idx + 1)); return; }
+            old.delete(key);
+            known.entry = entry;
+            known.label = idx + 1;
+            next.push(known);
+        });
+        for (const gone of old.values()) this.destroyPosTriangle(gone);
+        this.posTriangles = next;
+        this.triangleQueue.requestDone();
+    }
+
+    private buildPosTriangle(entry: TeleportEntry, key: string, label: number): PosTriangle {
+        this.posTriangleCount++;
+        const tag = `pos_triangle_${this.posTriangleCount}`;
+        const center = { x: entry.x, y: entry.y, z: entry.z + POS_TRIANGLE_HEIGHT_OFFSET };
+        const corners = [0, 1, 2].map(k => {
+            const angle = (entry.yaw + k * 120) * DEG2RAD;      // corner 0 points the way the position was saved looking
+            return { x: center.x + Math.cos(angle) * POS_TRIANGLE_RADIUS, y: center.y + Math.sin(angle) * POS_TRIANGLE_RADIUS, z: center.z };
+        });
+        const beamNames = corners.map((corner, k) => {
+            const next = corners[(k + 1) % corners.length];
+            const beamName = `#${tag}_beam_${k}`;
+            const helperName = `${BEAM_HELPER_NAME}_${tag}_${k}`;
+            // The beam spans (anchor - helper) from its corner to the next one, so its helper sits at minus that side vector.
+            this.triangleQueue.addCommand(PositionMarkers.beamHelperCommand(helperName, corner.x - next.x, corner.y - next.y), tag);
+            this.triangleQueue.addCommand(PositionMarkers.beamCommand(beamName, helperName, POS_TRIANGLE_COLOR), tag);
+            this.triangleQueue.addMove(beamName, corner, tag);
+            return beamName;
+        });
+        return { tag, key, entry, center, label, beamNames };
+    }
+
+    private destroyPosTriangle(tri: PosTriangle) {
+        this.triangleQueue.cancel(tri.tag);
+        EntityUtil.killByName(`#${tri.tag}_*`);                              // beams
+        EntityUtil.killByName(`${BEAM_HELPER_NAME}_${tri.tag}_*`);
+    }
+
+    /** Whether the player aims at a spawn square or position triangle (what USE / ATTACK would teleport to). */
+    isAimedAtMarker(pawn: CSPlayerPawn): boolean {
+        return !!(this.findAimedSpawnSquare(pawn) || this.findAimedPosTriangle(pawn));
+    }
+
+    /** The nearest triangle the view ray crosses (in its plane, like findAimedSpawnSquare) with nothing solid in between. */
+    findAimedPosTriangle(pawn: CSPlayerPawn): PosTriangle | null {
+        if (!SETTINGS.postriangles.value) return null;
+        const eyePos  = pawn.GetEyePosition();
+        const forward = playersService.getEyeForward(pawn);
+        if (Math.abs(forward.z) < 0.0001) return null;
+        const inradius = POS_TRIANGLE_RADIUS / 2;
+        let best: PosTriangle | null = null;
+        let bestDistance = POS_TRIANGLE_MAX_DISTANCE;
+        for (const tri of this.posTriangles) {
+            const t = (tri.center.z - eyePos.z) / forward.z;
+            if (t < 0 || t > bestDistance) continue;
+            const dx = eyePos.x + forward.x * t - tri.center.x;
+            const dy = eyePos.y + forward.y * t - tri.center.y;
+            // inside when not beyond any side: their outward normals point 60, 180 and 300 degrees from the first corner
+            const inside = [60, 180, 300].every(deg => {
+                const a = (tri.entry.yaw + deg) * DEG2RAD;
+                return dx * Math.cos(a) + dy * Math.sin(a) <= inradius;
+            });
+            if (!inside) continue;
+            const tr = Instance.TraceLine({ start: eyePos, end: MathUtil.pointAhead(eyePos, forward, t), ignorePlayers: true, ignoreEntity: pawn });
+            if (tr.didHit && tr.fraction < 0.98) continue;
+            best = tri;
+            bestDistance = t;
+        }
+        return best;
+    }
+
+    // PRACTICE: MARKER INTERACTION
+    /** USE or ATTACK at a spawn square or position triangle teleports the player there. */
+    processMarkerInteractions() {
+        if (Menus.isBlocked("markerTeleport")) return;
         playersService.getValidPlayers().forEach(validPlayer => {
             const pawn = validPlayer.GetPlayerPawn();
             if (!pawn || validPlayer.IsBot()) return;
-            const usePressed    = pawn.WasInputJustPressed(CSInputs.USE);
-            const attackPressed = pawn.WasInputJustPressed(CSInputs.ATTACK);
-            if (!usePressed && !attackPressed) return;
+            if (!pawn.WasInputJustPressed(CSInputs.USE) && !pawn.WasInputJustPressed(CSInputs.ATTACK)) return;
             const sq = this.findAimedSpawnSquare(pawn);
-            if (!sq) return;
-            const entry = {
-                x: sq.spawn.pos.x, y: sq.spawn.pos.y, z: sq.spawn.pos.z,
-                pitch: sq.spawn.ang?.pitch ?? 0,
-                yaw:   sq.spawn.ang?.yaw   ?? 0,
-                ducking: !!sq.spawn.ducking,
-            };
-            playersService.closeBuyMenu(validPlayer.GetPlayerSlot());
-            const hint = EntityUtil.findByName(sq.hintName);
-            if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator: pawn });
-            positions.doTeleport(pawn, entry, SETTINGS.spawnsquares_keepangle.value);
-            if (validPlayer.GetPlayerSlot() === 0) Sounds.playSound("teleported");
+            if (sq) {
+                const entry = {
+                    x: sq.spawn.pos.x, y: sq.spawn.pos.y, z: sq.spawn.pos.z,
+                    pitch: sq.spawn.ang?.pitch ?? 0,
+                    yaw:   sq.spawn.ang?.yaw   ?? 0,
+                    ducking: !!sq.spawn.ducking,
+                };
+                this.teleportToMarker(validPlayer, pawn, entry, sq.hintName, SETTINGS.spawnsquares_keepangle.value);
+                return;
+            }
+            const tri = this.findAimedPosTriangle(pawn);
+            if (tri) this.teleportToMarker(validPlayer, pawn, tri.entry, PositionMarkers.posHintName(tri.label), SETTINGS.postriangles_keepangle.value);
         });
+    }
+
+    private teleportToMarker(controller: CSPlayerController, pawn: CSPlayerPawn, entry: TeleportEntry, hintName: string, keepAngle: boolean) {
+        playersService.closeBuyMenu(controller.GetPlayerSlot());
+        const hint = EntityUtil.findByName(hintName);
+        if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator: pawn });
+        positions.doTeleport(pawn, entry, keepAngle);
+        if (controller.GetPlayerSlot() === 0) Sounds.playSound("teleported");
     }
 }
 
@@ -5471,6 +5668,22 @@ class FlashbangTracker {
     private activeFlashes: ActiveFlash[] = [];
 
     noblindBalloons = new Map();
+
+    /** A solid balloon around `pos` (invisible, semitransparent in debug mode): a flash inside it cannot be seen through it, so it blinds nobody outside. Returns its name. */
+    spawnNoblindBalloon(pos: Vec3): string {
+        throws.noblindBalloonId++;
+        const name = `noblind_balloon_${throws.noblindBalloonId}`;
+        Console.ServerCommand(
+            `ent_create prop_door_rotating { targetname "${name}" ` +
+            `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z - NOBLIND_BALLOON_DROP}" ` +
+            `solid 6 rendercolor "255 255 255" disableshadows 1 modelscale 2 renderamt ${SETTINGS.debugmode.value ? NOBLIND_BALLOON_DEBUG_ALPHA : 0} }`
+        );
+        return name;
+    }
+
+    moveNoblindBalloon(name: string, pos: Vec3) {
+        EntityUtil.findByName(name)?.Teleport({ position: { x: pos.x, y: pos.y, z: pos.z - NOBLIND_BALLOON_DROP } });
+    }
 
     private checkFlashLineOfSight(startPos: Vec3, endPos: Vec3): boolean {
         const ignoredEntities: Entity[] = [];
@@ -5547,23 +5760,9 @@ class FlashbangTracker {
             for (const flashData of this.activeFlashes) {
                 const flash = flashData.ent;
                 if (!playersService.isValidEnt(flash)) continue;
-                let balloonName = this.noblindBalloons.get(flash);
-                if (!balloonName) {
-                    throws.noblindBalloonId++;
-                    const pos = flash.GetAbsOrigin();
-                    balloonName = `noblind_balloon_${throws.noblindBalloonId}`;
-                    Console.ServerCommand(
-                        `ent_create prop_door_rotating { targetname "${balloonName}" ` +
-                        `model "${BALLOON_MODEL}" origin "${pos.x} ${pos.y} ${pos.z-210}" ` +
-                        `solid 6 rendercolor "255 255 255" disableshadows 1 modelscale 2 renderamt 0 }`
-                    );
-                    this.noblindBalloons.set(flash, balloonName);
-                } else {
-                    let balloon = EntityUtil.findByName(balloonName);
-                    if (!balloon) continue;
-                    const pos = flash.GetAbsOrigin();
-                    balloon.Teleport({ position: { x: pos.x, y: pos.y, z: pos.z - 210 } });
-                }
+                const balloonName = this.noblindBalloons.get(flash);
+                if (!balloonName) this.noblindBalloons.set(flash, this.spawnNoblindBalloon(flash.GetAbsOrigin()));
+                else this.moveNoblindBalloon(balloonName, flash.GetAbsOrigin());
             }
         } else {
             for (const [, balloonName] of this.noblindBalloons) EntityUtil.killByName(balloonName);
@@ -6930,6 +7129,7 @@ class Toolbar {
         const pawn = playersService.getHostPawn();
         hudLayouts.setCachedText(layout, "pu_btn_noclip", "noclip_value_tb", TextUtil.boolText(!!(pawn && pawn.IsNoclipping())));
         hudLayouts.setCachedText(layout, "pu_btn_c4_dmg_tb", "c4_dmg_value_tb", ["OFF", "A", "B"][cvars.c4DmgMode]);
+        hudLayouts.setCachedText(layout, "pu_btn_impact_tb", "impact_value_tb", TextUtil.boolText(cvars.impactEnabled()));
     }
 
     updateToolbarSelection() {
@@ -6953,6 +7153,7 @@ class Toolbar {
             grenadeHistoryService.grenadeHistoryNavigate(dir);
             return true;
         }
+        if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.navigate(dir); return true; }
         return false;
     }
 
@@ -7035,14 +7236,8 @@ class Toolbar {
         if (Menus.isOpen("teleport")) { teleportMenu.closeTeleportMenu(teleportMenu.TP_STATE.reopenToolbar); return; }
         if (Menus.isAnyOpen("lineup")) return;
         if (Menus.isOpen("grenadeHistory")) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
+        if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.closeMenu(); return; }
         if (Menus.isOpen("toolbar")) this.closeToolbar(); else this.openToolbar();
-    }
-
-    isToolbarInputBlocked(pawn: CSPlayerPawn): boolean {
-        if (Menus.isBlocked("toolbarInput")) return true;
-        if (markers.findAimedSpawnSquare(pawn)) return true;
-        if (markers.findAimedPosBalloon(pawn))  return true;
-        return false;
     }
 
     private handleToolbarAction(buttonId: string) {
@@ -7052,6 +7247,176 @@ class Toolbar {
         if (action) { action(playersService.getHostPawn()); return; }
         const m = /^pu_toggle_(.+)_tb$/.exec(buttonId);
         if (m && (PU_TOOLBAR_TOGGLES as readonly string[]).includes(m[1])) settings.handleToggleSetting(m[1]);
+    }
+}
+
+/** The GRENADE VISUALS submenu: replaces the toolbar with one row of three toggles (opened by the GRENADES button of the VISUALS tab). */
+class GrenadeVisualsMenu {
+    private static readonly BUTTONS = [
+        { id: "pu_toggle_pip_preview_tb",   setting: "pip_preview" },
+        { id: "pu_toggle_grenade_trails_tb", setting: "grenade_trails" },
+        { id: "pu_toggle_follow_nades_tb",  setting: "follow_nades" },
+    ] as const;
+
+    open = false;
+    private index = 0;
+    private reopenToolbar = false;
+
+    openMenu() {
+        if (!Menus.requestOpen("grenadeVisuals")) return;
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        this.open = true;
+        this.index = 0;
+        hudLayouts.setHostHudClass("pu_grenade_visuals", "Active", true);
+        settings.updateSettingsLayout();
+        this.updateSelection();
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
+    }
+
+    closeMenu() {
+        if (!this.open) return;
+        this.open = false;
+        hudLayouts.setHostHudClass("pu_grenade_visuals", "Active", false);
+        if (this.reopenToolbar) {
+            const catIdx = PU_TOOLBAR_CATEGORIES.findIndex(c => c.id === "cat_visuals");
+            const subIdx = PU_TOOLBAR_CATEGORIES[catIdx]?.buttons.indexOf("pu_btn_grenades") ?? 0;
+            toolbar.reopenToolbarAtCategory(Math.max(0, catIdx), Math.max(0, subIdx));
+        }
+        hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click");
+    }
+
+    navigate(dir: number) {
+        this.index = MathUtil.cycleIndex(this.index, dir, GrenadeVisualsMenu.BUTTONS.length);
+        this.updateSelection();
+        Sounds.playSound("click");
+    }
+
+    input(pawn: CSPlayerPawn) {
+        if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
+            this.closeMenu();
+            playersService.closeBuyMenuForPawn(pawn);
+            return;
+        }
+        if (pawn.WasInputJustPressed(CSInputs.USE)) {
+            const button = GrenadeVisualsMenu.BUTTONS[this.index];
+            hudLayouts.flashHudElement(button.id, BUTTON_FLASH_TICKS);
+            settings.handleToggleSetting(button.setting);
+            playersService.closeBuyMenuForPawn(pawn);
+        }
+    }
+
+    private updateSelection() {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        GrenadeVisualsMenu.BUTTONS.forEach((button, i) => layout.SetHasClass(button.id, "Selected", i === this.index));
+    }
+}
+
+type NadeFollowSession = {
+    pawn: CSPlayerPawn,
+    camera: ReturnType<CSPlayerPawn["GetCustomCamera"]>,
+    projectile: GrenadeProjectile,
+    /** Game time the current grenade was thrown. */
+    since: number,
+    /** Where the thrower is put back at the end: the spot the grenade history teleports to. */
+    saved: TeleportEntry,
+};
+
+/**
+ * FOLLOW NADES: the view of a player who throws a grenade by hand is attached to that grenade until it has landed (the grenade
+ * history tracking says so: the projectile is gone, or it came to rest), then goes straight back to the player. The thrower's
+ * body is frozen meanwhile (the countdown's freeze); [RELOAD] cancels. A grenade thrown while another is still being followed takes the view over.
+ * Grenades the script itself throws (rethrow, replays, the lineup scan) and grenades of bots are not followed.
+ * Sessions are per player slot.
+ */
+class NadeFollow {
+    /** Safety net: a grenade that never lands does not keep the view for ever. */
+    private static readonly MAX_SECONDS = 30;
+    private static readonly CAMERA_BACK = 100;
+    private static readonly CAMERA_UP = 8;
+
+    private sessions = new Map<number, NadeFollowSession>();
+    /** Slots whose [RELOAD] ended a session this tick: the menu input must not read that press again. */
+    private cancelled = new Set<number>();
+
+    /** True while the slot's controls belong to the follow (a session runs, or its [RELOAD] was just used). */
+    ownsInput(slot: number): boolean { return this.sessions.has(slot) || this.cancelled.has(slot); }
+
+    isFollowing(slot: number): boolean { return this.sessions.has(slot); }
+
+    start(pawn: CSPlayerPawn, projectile: GrenadeProjectile) {
+        if (!pawn.IsValid() || !pawn.IsAlive() || !projectile.IsValid()) return;
+        const controller = pawn.GetPlayerController();
+        if (!playersService.isValidEnt(controller) || controller.IsBot()) return;
+        const slot = controller.GetPlayerSlot();
+        // A body in noclip cannot be frozen (togglePlayerFreeze skips it), and it would fly on while the view follows the grenade.
+        if (spectator.isSpectating(slot) || pawn.IsNoclipping()) return;
+
+        // A throw while another grenade is followed switches to the new one (the frozen body and the saved view stay as they were).
+        const running = this.sessions.get(slot);
+        if (running) { this.attach(running, projectile); return; }
+
+        // The view goes back to where the history puts the thrower of this grenade (the entry is made by the throw hook before this runs).
+        const entry: GrenadeHistoryEntry | undefined = grenadeHistoryService.grenadeHistoryTracking.get(projectile);
+        if (!entry) return;
+
+        const camera = pawn.GetCustomCamera();
+        const session: NadeFollowSession = {
+            pawn, camera, projectile,
+            since: 0,
+            saved: grenadeHistoryService.throwerSpot(entry),
+        };
+        this.attach(session, projectile);
+        camera.SetMode(CustomCameraMode.FOLLOW_POSITION);
+        playersService.togglePlayerFreeze(true, [pawn]);
+        this.sessions.set(slot, session);
+        if (slot === HOST_SLOT) hudLayouts.updatePersistentOverlay();
+    }
+
+    update(now: number) {
+        this.cancelled.clear();
+        if (this.sessions.size === 0) return;
+        for (const [slot, s] of [...this.sessions]) {
+            if (!s.pawn.IsValid() || !s.pawn.IsAlive() || !s.camera.IsValid()) { this.stop(slot, s); continue; }
+            if (s.pawn.WasInputJustPressed(CSInputs.RELOAD)) {
+                this.cancelled.add(slot);
+                this.stop(slot, s);
+                continue;
+            }
+            const tracked = grenadeHistoryService.grenadeHistoryTracking.get(s.projectile);
+            const landed = !s.projectile.IsValid() || !tracked || tracked.airTime !== null;
+            if (landed || now - s.since > NadeFollow.MAX_SECONDS) this.stop(slot, s);
+        }
+    }
+
+    stopAll() {
+        for (const [slot, s] of [...this.sessions]) this.stop(slot, s);
+    }
+
+    /** Points the session's camera at a grenade (the first one, or the one thrown after it). */
+    private attach(s: NadeFollowSession, projectile: GrenadeProjectile) {
+        s.projectile = projectile;
+        s.since = Instance.GetGameTime();
+        s.camera.SetFollowConfig({
+            followEntity: projectile,
+            followOffset: { x: 0, y: 0, z: NadeFollow.CAMERA_UP },
+            cameraOffset: { x: -NadeFollow.CAMERA_BACK, y: 0, z: NadeFollow.CAMERA_UP },
+            // With noblind on, a flash carries a solid balloon that would pull a clipped camera in, so its view is not clipped.
+            clipCameraOffset: !(SETTINGS.noblind.value && projectile.GetGrenadeType() === CSGrenadeType.FLASHBANG),
+            cameraOffsetReturnStrength: 0.2,
+        });
+    }
+
+    private stop(slot: number, s: NadeFollowSession) {
+        this.sessions.delete(slot);
+        if (s.camera.IsValid()) s.camera.SetMode(CustomCameraMode.DISABLED);
+        if (s.pawn.IsValid()) {
+            playersService.togglePlayerFreeze(false, [s.pawn]);
+            if (s.pawn.IsAlive()) positions.doTeleport(s.pawn, s.saved, false);
+        }
+        if (slot === HOST_SLOT) hudLayouts.updatePersistentOverlay();
     }
 }
 
@@ -7077,6 +7442,8 @@ class MenuInput {
 
         const playerSlot = playersService.getPawnSlot(pawn);
         if (playerSlot === -1) return;
+
+        if (nadeFollow.ownsInput(playerSlot)) return;
 
         if (Menus.isActive("scanning")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) scanner.finalizeScan(true);
@@ -7129,14 +7496,16 @@ class MenuInput {
         if (Menus.isOpen("lineupScanSetup")) { lineupMenus.scanSetupMenuInput(pawn); return; }
         if (Menus.isOpen("lineupResult"))    { lineupMenus.resultMenuInput(pawn);    return; }
         if (Menus.isOpen("grenadeHistory"))  { grenadeHistoryService.grenadeHistoryInput(pawn); return; }
+        if (Menus.isOpen("grenadeVisuals"))  { grenadeVisuals.input(pawn); return; }
 
         if (!Menus.isOpen("toolbar")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) toolbar.openToolbar();
             return;
         }
-        if (toolbar.isToolbarInputBlocked(pawn)) return;
+        if (Menus.isBlocked("toolbarInput")) return;
 
-        if (pawn.WasInputJustPressed(CSInputs.USE)) {
+        // At a spawn square or position triangle USE teleports there, so it must not also press the toolbar button.
+        if (pawn.WasInputJustPressed(CSInputs.USE) && !markers.isAimedAtMarker(pawn)) {
             playersService.closeBuyMenu(playerSlot);
             toolbar.activateToolbarSelection();
         }
@@ -7232,7 +7601,7 @@ class ConsoleCommands {
 
     private static registerMarkerCommands() {
         commands.registerMarkerToggleCommand("spawnsquares", "spawnsquares", "spawnsquares_keepangle", "Spawn squares",     markers.applySpawnSquareVisibility.bind(markers));
-        commands.registerMarkerToggleCommand("posballoons",  "posballoons",  "posballoons_keepangle",  "Position balloons", markers.renderPosBalloons.bind(markers));
+        commands.registerMarkerToggleCommand("postriangles", "postriangles", "postriangles_keepangle", "Position triangles", markers.applyPosTriangleVisibility.bind(markers));
     }
 
     private static registerBotCommands() {
@@ -7460,7 +7829,7 @@ class ConsoleCommands {
                 return;
             }
         }
-        markers.renderPosBalloons();
+        markers.syncPosTriangles();
     }
 
     private static listSpawns() {
@@ -7713,7 +8082,7 @@ class ConsoleCommands {
         for (const a of bots.ALL_BOT_ANCHORS) a.anchors.clear();
         floatingTexts.clearFloatingTexts();
         Console.ServerCommand("ent_fire practiceutils kill");
-        markers.resetSpawnSquareState();
+        markers.resetMarkerState();
 
         menuInput.updateMenuNav();
     }
@@ -7772,8 +8141,8 @@ class ConsoleCommands {
     }
 
     private static destroyScriptEntities() {
-        for (const name of ["#pos_balloon_*", "#spawn_square_*", MASTER_POSVIS_NAME, "LineupScanUI", "LineupEmptyUI"]) EntityUtil.fireByName(name, "kill");
-        for (const name of ["#bridge_*", "#glowproxy_*", "#bullet_and_knife*", "#noblind_balloon_*", BEAM_ANCHOR_NAME, BEAM_HELPER_NAME + "*"]) {
+        for (const name of ["#pos_triangle_*", "#spawn_square_*", MASTER_POSVIS_NAME, "LineupScanUI", "LineupEmptyUI"]) EntityUtil.fireByName(name, "kill");
+        for (const name of ["#bridge_*", "#glowproxy_*", "#noblind_balloon_*", BEAM_ANCHOR_NAME, BEAM_HELPER_NAME + "*"]) {
             EntityUtil.fireByName(name, "kill");
         }
         for (const a of bots.ALL_BOT_ANCHORS) EntityUtil.fireByName(`${a.prefix}_*`, "kill");
@@ -7802,7 +8171,7 @@ class ConsoleCommands {
  * input is released (pressing it again within that time keeps it lit and restarts the wait), and a press that
  * starts and ends inside a single tick (`+attack;-attack`) still lights it.
  *
- * Position: `keypresses_x` / `keypresses_y` (HUD px from the top-left) are shown as binary numbers:
+ * Position: `keypresses_x` / `keypresses_y` (HUD px from the top-left; the host's own, everybody else's overlay is at KEYPRESS_DEFAULT_X / _Y) are shown as binary numbers:
  * `pu_keys_xb0..12` / `pu_keys_yb0..12` are spacer panels 1, 2, 4 ... 4096 px wide/high that are visible while
  * their bit is set, so every pixel position needs only 26 panels and no per-pixel CSS classes.
  *
@@ -7825,12 +8194,11 @@ class KeypressDisplay {
     private static readonly RESYNC_TICKS = 64;
     private static readonly POSITION_BITS = 13;
 
+    /** The largest x / y the position bits can hold. The screen size is not known to the script, so the overlay is not kept inside it. */
+    private static readonly MAX_POSITION = (1 << KeypressDisplay.POSITION_BITS) - 1;
+
     /** Ticks a key stays lit after its input was released (a press inside that time restarts the count). */
     private static readonly RELEASE_HOLD_TICKS = 4;
-
-    /** Size of the overlay's content in HUD px (the red box adds a few px around it). */
-    private static readonly OVERLAY_W = 360;
-    private static readonly OVERLAY_H = 156;
 
     /** Overlay pixels per unit received from pu_mouse_x / pu_mouse_y (times keypresses_drag_speed). Negate a value to invert that axis. */
     private static readonly DRAG_SCALE_X = 1;
@@ -7838,6 +8206,9 @@ class KeypressDisplay {
 
     /** The host's own overlay (the all-player state; only the host's screen shows the overlay's panel). */
     private readonly ownView = new KeyOverlayView(null);
+
+    /** The host's position bits: its own override of the default position every other player gets. */
+    private readonly hostPositionView = new KeyOverlayView(HOST_SLOT);
 
     /** The overlay of every player that spectates right now, by player slot. */
     private readonly viewerViews = new Map<number, KeyOverlayView>();
@@ -7884,8 +8255,8 @@ class KeypressDisplay {
             Feedback.error("> Cannot change the keypress overlay position right now.");
             return;
         }
-        this.startX = this.clampX(SETTINGS.keypresses_x.value);
-        this.startY = this.clampY(SETTINGS.keypresses_y.value);
+        this.startX = this.clamp(SETTINGS.keypresses_x.value);
+        this.startY = this.clamp(SETTINGS.keypresses_y.value);
         this.dragX = this.startX;
         this.dragY = this.startY;
         this.carrying = false;
@@ -7927,8 +8298,8 @@ class KeypressDisplay {
         this.stopCarrying();
         this.positioning = false;
         hudLayouts.getHudLayout()?.SetInputCaptureEnabled(0, false);
-        const x = this.clampX(confirm ? this.dragX : this.startX);
-        const y = this.clampY(confirm ? this.dragY : this.startY);
+        const x = this.clamp(confirm ? this.dragX : this.startX);
+        const y = this.clamp(confirm ? this.dragY : this.startY);
         SETTINGS.keypresses_x.value = x;
         SETTINGS.keypresses_y.value = y;
         if (confirm) TextUtil.printToConsole(`> ✓ Keypress overlay position saved. To keep it: settings --keypresses_x ${x} --keypresses_y ${y}`);
@@ -7951,14 +8322,7 @@ class KeypressDisplay {
         else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) this.finishPositioning(false, true);
     }
 
-    /** The overlay must stay fully inside the HUD area (keypresses_screen_w / _h). */
-    private maxX(): number { return Math.max(0, SETTINGS.keypresses_screen_w.value - KeypressDisplay.OVERLAY_W); }
-
-    private maxY(): number { return Math.max(0, SETTINGS.keypresses_screen_h.value - KeypressDisplay.OVERLAY_H); }
-
-    private clampX(v: number): number { return Math.round(Math.min(Math.max(v, 0), this.maxX())); }
-
-    private clampY(v: number): number { return Math.round(Math.min(Math.max(v, 0), this.maxY())); }
+    private clamp(v: number): number { return Math.round(Math.min(Math.max(v, 0), KeypressDisplay.MAX_POSITION)); }
 
     /** Sets a class on a panel for one view (and remembers it: only changes are sent). */
     private setClass(layout: HudLayout, view: KeyOverlayView, panelId: string, cls: string, on: boolean) {
@@ -7980,8 +8344,8 @@ class KeypressDisplay {
     private applyDrag() {
         if (this.carrying) {
             const speed = SETTINGS.keypresses_drag_speed.value / 100;
-            this.dragX = Math.min(Math.max(this.dragX + this.mouseDx * KeypressDisplay.DRAG_SCALE_X * speed, 0), this.maxX());
-            this.dragY = Math.min(Math.max(this.dragY + this.mouseDy * KeypressDisplay.DRAG_SCALE_Y * speed, 0), this.maxY());
+            this.dragX = Math.min(Math.max(this.dragX + this.mouseDx * KeypressDisplay.DRAG_SCALE_X * speed, 0), KeypressDisplay.MAX_POSITION);
+            this.dragY = Math.min(Math.max(this.dragY + this.mouseDy * KeypressDisplay.DRAG_SCALE_Y * speed, 0), KeypressDisplay.MAX_POSITION);
         }
         this.mouseDx = 0;
         this.mouseDy = 0;
@@ -8023,14 +8387,16 @@ class KeypressDisplay {
         this.setText(layout, view, KeypressDisplay.ROOT_PANEL, "keys_z", z);
     }
 
-    /** The overlay's position and the positioning box: one state for everybody (it is only ever moved by the host). */
+    /** The overlay's position (the host's own, everybody else's is the default one) and the positioning box (only ever used by the host). */
     private syncPosition(layout: HudLayout) {
         const view = this.ownView;
-        const x = this.positioning ? this.clampX(this.dragX) : this.clampX(SETTINGS.keypresses_x.value);
-        const y = this.positioning ? this.clampY(this.dragY) : this.clampY(SETTINGS.keypresses_y.value);
+        const x = this.positioning ? this.clamp(this.dragX) : this.clamp(SETTINGS.keypresses_x.value);
+        const y = this.positioning ? this.clamp(this.dragY) : this.clamp(SETTINGS.keypresses_y.value);
         for (let bit = 0; bit < KeypressDisplay.POSITION_BITS; bit++) {
-            this.setClass(layout, view, `pu_keys_xb${bit}`, "On", ((x >> bit) & 1) === 1);
-            this.setClass(layout, view, `pu_keys_yb${bit}`, "On", ((y >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_xb${bit}`, "On", ((KEYPRESS_DEFAULT_X >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_yb${bit}`, "On", ((KEYPRESS_DEFAULT_Y >> bit) & 1) === 1);
+            this.setClass(layout, this.hostPositionView, `pu_keys_xb${bit}`, "On", ((x >> bit) & 1) === 1);
+            this.setClass(layout, this.hostPositionView, `pu_keys_yb${bit}`, "On", ((y >> bit) & 1) === 1);
         }
         this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "On", this.positioning);
         this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "Selected", this.positioning && this.carrying);
@@ -8092,6 +8458,7 @@ class KeypressDisplay {
         if (++this.ticksSinceSync >= KeypressDisplay.RESYNC_TICKS) {
             this.ticksSinceSync = 0;
             this.ownView.resend();
+            this.hostPositionView.resend();
             for (const view of this.viewerViews.values()) view.resend();
             this.shownVisible = null;
             this.shownBoxText = "";
@@ -8134,125 +8501,6 @@ class KeyOverlayView {
     resend() {
         this.sent.clear();
         this.texts.clear();
-    }
-}
-
-/** Fields of a game event as the listener reports them, plus the JSON text they arrived as. */
-type GameEventHandler = (fields: Record<string, unknown>, raw: string) => void;
-
-/**
- * Game events the script API has no callback for (`hegrenade_detonate`, `decoy_started`, ...).
- * A `logic_eventlistener` entity fires `OnEventFired` with the event's fields as a JSON string, and the script
- * connects to that output. One listener per subscribed event, created on demand (`ent_create` needs sv_cheats).
- * Listeners can vanish on a round restart, so they are re-checked about once a second.
- */
-class EventBridge {
-    private static readonly NAME_PREFIX = "pu_event_";
-    private static readonly SYNC_INTERVAL = 1;
-    /** Syncs after which a requested listener that still does not exist is reported once. */
-    private static readonly MISSING_WARN_SYNCS = 3;
-
-    private handlers = new Map<string, GameEventHandler[]>();
-    private connections = new Map<string, { listener: Entity, id: number }>();
-    /** Events whose listener was requested, with the number of syncs since. */
-    private requested = new Map<string, number>();
-    private nextSync = 0;
-
-    /** Subscribes to a game event; its listener is created by the next sync. */
-    on(event: string, handler: GameEventHandler) {
-        // The name goes into a console command.
-        if (!/^[a-z0-9_]+$/.test(event)) throw new Error(`Not a game event name: ${event}`);
-        const list = this.handlers.get(event) ?? [];
-        list.push(handler);
-        this.handlers.set(event, list);
-        this.nextSync = 0;
-    }
-
-    /** The player slot behind an event's `userid` (CS2 keeps the slot in the low byte), or null. */
-    static playerSlot(userid: unknown): number | null {
-        return typeof userid === "number" && Number.isInteger(userid) && userid >= 0 ? userid & 0xff : null;
-    }
-
-    /** Once per tick; does its work at most once a second. */
-    update(now: number) {
-        if (this.handlers.size === 0 || now < this.nextSync) return;
-        this.nextSync = now + EventBridge.SYNC_INTERVAL;
-        this.sync();
-    }
-
-    /** A round restart can remove entities made with `ent_create`: forget the requests and look again. */
-    reset() {
-        this.requested.clear();
-        this.nextSync = 0;
-    }
-
-    private sync() {
-        const listeners = EntityUtil.findByClass("logic_eventlistener");
-        for (const event of this.handlers.keys()) {
-            const name = `${EventBridge.NAME_PREFIX}${event}`;
-            const listener = listeners.find(e => e.IsValid() && e.GetEntityName() === name);
-            const known = this.connections.get(event);
-            if (!listener) {
-                if (known) {                       // it was there once: gone now, so ask for a new one
-                    this.connections.delete(event);
-                    this.requested.delete(event);
-                }
-                this.requestListener(event, name);
-                continue;
-            }
-            this.requested.delete(event);
-            if (known && known.listener.IsValid()) continue;
-            const id = EntityUtil.onOutput(listener, "OnEventFired", (data) => this.dispatch(event, data.value));
-            if (id === undefined) continue;
-            this.connections.set(event, { listener, id });
-            TextUtil.printToConsoleDebug(`[events] listening to ${event}`);
-        }
-    }
-
-    private requestListener(event: string, name: string) {
-        const waited = this.requested.get(event);
-        if (waited === undefined) {
-            Console.ServerCommand(`ent_create logic_eventlistener {"targetname" "${name}" "eventname" "${event}" "IsEnabled" "1" "TeamNum" "-1"}`);
-            this.requested.set(event, 0);
-            return;
-        }
-        this.requested.set(event, waited + 1);
-        if (waited + 1 === EventBridge.MISSING_WARN_SYNCS) {
-            TextUtil.printToConsole(`> Event listener for ${event} was not created (sv_cheats must be on).`);
-        }
-    }
-
-    /** The output's value is a JSON string; an object is accepted in case a later build passes one. */
-    private dispatch(event: string, value: unknown) {
-        let fields: unknown = value;
-        if (typeof value === "string") {
-            try { fields = JSON.parse(value); } catch { fields = null; }
-        }
-        const raw = typeof value === "string" ? value : JSON.stringify(value ?? null);
-        const parsed = (typeof fields === "object" && fields !== null && !Array.isArray(fields)) ? fields as Record<string, unknown> : {};
-        for (const handler of this.handlers.get(event) ?? []) {
-            try { handler(parsed, raw); } catch (e) { TextUtil.printToConsole(`> Event handler error (${event}): ${e}`); }
-        }
-    }
-}
-
-/**
- * Prints every grenade detonation event exactly as the game sends it (debug mode only), to see what the events carry:
- * which `userid` form they use, whether `entityid` is there, how `decoy_started` / `decoy_detonate` and the molotov differ.
- */
-class DetonateLogger {
-    private static readonly EVENTS = [
-        "hegrenade_detonate", "flashbang_detonate", "smokegrenade_detonate",
-        "molotov_detonate", "decoy_detonate", "decoy_started",
-    ];
-
-    static register() {
-        for (const event of DetonateLogger.EVENTS) {
-            eventBridge.on(event, (fields, raw) => {
-                const slot = EventBridge.playerSlot(fields.userid);
-                TextUtil.printToConsoleDebug(`[event] t=${Instance.GetGameTime().toFixed(2)} ${event} slot=${slot ?? "?"} ${raw}`);
-            });
-        }
     }
 }
 
@@ -8312,7 +8560,7 @@ class ObserverSpectator {
     /** Blurred, dotted background behind the hint text (a separate panel, like the game's own blurred panels). */
     private static readonly HINT_BG_PANEL = "pu_hint_bg";
     /** Replaces the game's own spectator hint line at the bottom of the screen. */
-    private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next Player    ·    [MOUSE2] Last Player    ·    [CTRL] Draw-Map    ·    [H] Loadout";
+    private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next Player    ·    [MOUSE2] Last Player    ·    [X] Names     ·    [CTRL] Map    ·    [H] Loadout";
     private static readonly GRENADES = ["weapon_flashbang", "weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_decoy"];
 
     private sessions = new Map<number, SpectateSession>();
@@ -8856,8 +9104,8 @@ class GameLoop {
 
         countdown.updateCountdown(now);
         replayTransfer.update(now);
-        eventBridge.update(now);
         spectator.update(now);
+        nadeFollow.update(now);
         targetHints.update();
 
         if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
@@ -8901,8 +9149,8 @@ class GameLoop {
         grenadeHistoryService.drawGrenadeHistoryTrail();
         scanner.processScanPhysics(now);
 
-        markers.processSpawnSquareInteractions();
-        markers.processSpawnSquareQueue();
+        markers.processMarkerInteractions();
+        markers.processMarkerQueues();
         bots.processBotWeaponEquip();
 
         cvars.syncCvarsFromEngine();
@@ -8930,12 +9178,6 @@ class GameEvents {
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
         GameEvents.registerChat();
-        GameEvents.registerEventBridge();
-    }
-
-    // ---- listener entities can vanish on a round restart ----------------------------------
-    private static registerEventBridge() {
-        Instance.OnRoundStart(() => eventBridge.reset());
     }
 
     // ---- chat: the replay import takes its file name from here ------------------
@@ -8973,6 +9215,8 @@ class GameEvents {
         grenadeHistoryService.ensureLoaded();
         Console.ServerCommand(`OnActivateCallback; execifexists practiceutils/maps/${mapName}.cfg; execifexists practiceutils/settings.cfg`);
         markers.renderSpawnSquares();
+        markers.createPosLabels();
+        markers.syncPosTriangles();
     }
 
     private static precacheResources() {
@@ -8986,9 +9230,8 @@ class GameEvents {
         }
     }
 
-    /** Hidden helper entities the script relies on (damage filter, position preview, beam anchors, duck hint). */
+    /** Hidden helper entities the script relies on (position preview, beam anchors, duck hint). */
     private static createHelperEntities() {
-        Console.ServerCommand(`ent_create filter_damage_type { targetname "bullet_and_knife" damagetype 6 }`);
         Console.ServerCommand(
             `ent_create prop_dynamic { targetname "${MASTER_POSVIS_NAME}" ` +
             `model "${POSVIS_MODEL}" ` +
@@ -9040,6 +9283,9 @@ class GameEvents {
             }
 
             grenadeHistoryService.addGrenadeToHistory(projectile, thrower);
+
+            // A recording needs the player's own body, so a recorded throw is not followed.
+            if (SETTINGS.follow_nades.value && !recordSession) nadeFollow.start(thrower, projectile);
         });
     }
 
@@ -9133,7 +9379,6 @@ class GameEvents {
 class Bootstrap {
     static start(): void {
         HudClickRouter.register();
-        DetonateLogger.register();
         ConsoleCommands.registerAll();
         GameLoop.register();
         GameEvents.registerAll();
@@ -9172,8 +9417,9 @@ const lineupMenus = new LineupMenus();
 const toolbar = new Toolbar();
 const menuInput = new MenuInput();
 const replayTransfer = new ReplayTransfer();
-const eventBridge = new EventBridge();
 const spectator = new ObserverSpectator();
+const grenadeVisuals = new GrenadeVisualsMenu();
+const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 
 Bootstrap.start();

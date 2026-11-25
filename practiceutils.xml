@@ -43,15 +43,15 @@
                         </Button>
                     </Panel>
                     <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Position Balloons" />
-                        <Button id="pu_toggle_posballoons" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:posballoons_value}" />
+                        <Label class="PuRowLabel" text="Position Triangles" />
+                        <Button id="pu_toggle_postriangles" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:postriangles_value}" />
                         </Button>
                     </Panel>
                     <Panel class="PuRow">
                         <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
-                        <Button id="pu_toggle_posballoons_keepangle" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:posballoons_keepangle_value}" />
+                        <Button id="pu_toggle_postriangles_keepangle" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:postriangles_keepangle_value}" />
                         </Button>
                     </Panel>
                     <Panel class="PuRow PuRow--alt">
@@ -752,11 +752,6 @@
                                     <Label class="PuToolButtonLabel" text="Mending · {s:mending_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_btn_zoom" class="PuToolbar__Button PuToolbar__Button--toggle">
-                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Zoom · OFF" />
-                                    <Label class="PuToolButtonLabel" text="Zoom · {s:zoom_value_tb}" />
-                                </Button>
-                                <Panel class="PuToolbar__Spacer" />
                             </Panel>
 
                             <Panel id="pu_group_rethrow" class="PuToolbar__Group Hidden">
@@ -861,6 +856,11 @@
 
                             <Panel id="pu_group_visuals" class="PuToolbar__Group Hidden">
                                 <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_zoom" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Zoom · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Zoom · {s:zoom_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_toggle_xray_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="X-Ray · OFF" />
                                     <Label class="PuToolButtonLabel" text="X-Ray · {s:xray_value_tb}" />
@@ -871,9 +871,9 @@
                                     <Label class="PuToolButtonLabel" text="Spawns · {s:spawnsquares_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_toggle_posballoons_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Button id="pu_toggle_postriangles_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Pos · OFF" />
-                                    <Label class="PuToolButtonLabel" text="Pos · {s:posballoons_value_tb}" />
+                                    <Label class="PuToolButtonLabel" text="Pos · {s:postriangles_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_toggle_noblind_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
@@ -881,14 +881,13 @@
                                     <Label class="PuToolButtonLabel" text="NoBlind · {s:noblind_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_toggle_pip_preview_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
-                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade CAM · OFF" />
-                                    <Label class="PuToolButtonLabel" text="Nade CAM · {s:pip_preview_value_tb}" />
+                                <Button id="pu_btn_grenades" class="PuToolbar__Button">
+                                    <Label class="PuToolButtonLabel" text="Grenades" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_toggle_grenade_trails_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
-                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade TRAILS · OFF" />
-                                    <Label class="PuToolButtonLabel" text="Nade TRAILS · {s:grenade_trails_value_tb}" />
+                                <Button id="pu_btn_impact_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Impact · OFF" />
+                                    <Label class="PuToolButtonLabel" text="Impact · {s:impact_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_c4_dmg_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
@@ -1207,6 +1206,38 @@
                         <Label class="PuLineup__ColValue PuLineup__Col--thrower" text="{s:rh_thrower}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_yaw}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_pitch}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
+
+        <!-- ============================ VISUALS: GRENADE VISUALS SUBMENU ============================ -->
+        <Panel id="pu_grenade_visuals" class="PuLineup PuLineup--tall PuLineup--nadevis">
+            <Label class="PuLineup__TopInfo" text="GRENADE VISUALS" />
+            <Panel class="PuLineup__Stack">
+                <Panel class="PuLineup__Body">
+                    <Panel class="PuLineup__BgRow" />
+                </Panel>
+                <Panel class="PuLineup__Content">
+                    <Panel class="PuLineup__Row Focused">
+                        <Panel class="PuToolbar__Row">
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="pu_toggle_pip_preview_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade PIP-CAM · OFF" />
+                                <Label class="PuToolButtonLabel" text="Nade PIP-CAM · {s:pip_preview_value_tb}" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="pu_toggle_grenade_trails_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Nade TRAILS · OFF" />
+                                <Label class="PuToolButtonLabel" text="Nade TRAILS · {s:grenade_trails_value_tb}" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                            <Button id="pu_toggle_follow_nades_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Follow NADES · OFF" />
+                                <Label class="PuToolButtonLabel" text="Follow NADES · {s:follow_nades_value_tb}" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
+                        </Panel>
                     </Panel>
                 </Panel>
             </Panel>

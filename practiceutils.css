@@ -1895,6 +1895,22 @@
 .PuLineup--rethrow .PuLineup__Col--nade    { width: 60px; }
 .PuLineup--rethrow .PuLineup__Col--thrower { width: 62px; }
 
+/* GRENADE VISUALS: the toolbar's toggle buttons in one row; wide enough for three buttons, so the edge fade starts further out. */
+.PuLineup--nadevis { width: 520px; }
+.PuLineup--nadevis .PuLineup__Body
+{
+    opacity-brush: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #ffffff00 ),
+        color-stop( 0.03, #ffffff00 ),
+        color-stop( 0.10, #ffffffff ),
+        color-stop( 0.90, #ffffffff ),
+        color-stop( 0.97, #ffffff00 ),
+        to( #ffffff00 )
+    );
+}
+
 .PuLineup .PuLineup__Row--vals:not(.Focused) { saturation: 1.0; brightness: 1.0; }
 .PuLineup .PuLineup__Row--vals .PuLineup__ColValue { color: #8c8c8cdd; }
 .PuLineup .PuLineup__Row--zones:not(.Focused) { saturation: 1.0; }
@@ -2453,7 +2469,10 @@
     text-shadow: 1px 1px 1px 1 pu-shadow;
     overflow: noclip;
 }
-.PuKeysSpeedUnit { width: 35px; margin-right: 7px; text-align: left; }
+/* The unit is as wide as its text and never wraps: with a fixed 35px box "u/s" broke into "u/" and "s" on higher resolutions
+   (the text is a few pixels wider there). It is anchored to the right edge, so it does not move; it grows to the left, where
+   the number has ~10px of room. */
+.PuKeysSpeedUnit { width: fit-children; margin-right: 7px; white-space: nowrap; }
 .PuKeysSpeedNum  { margin-right: 50px; }
 
 /* X / Y / Z position of the pawn, right of W ("-9999.99" is the widest text), same look as the speed readout: Stratum2
