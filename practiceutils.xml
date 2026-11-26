@@ -752,13 +752,13 @@
                                     <Label class="PuToolButtonLabel" text="Mending · {s:mending_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_btn_fix_props" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                <Button id="pu_btn_repair_props" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Repair Props" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_toggle_autofix_props_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Button id="pu_toggle_autorepair_props_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Autorepair Props · OFF" />
-                                    <Label class="PuToolButtonLabel" text="Autorepair Props · {s:autofix_props_value_tb}" />
+                                    <Label class="PuToolButtonLabel" text="Autorepair Props · {s:autorepair_props_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
                             </Panel>
