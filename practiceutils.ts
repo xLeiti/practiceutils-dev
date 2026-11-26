@@ -1634,6 +1634,81 @@ class CvarService {
     }
 }
 
+/**
+ * The one place that adds and kicks bots, and the owner of `bot_quota`.
+ *
+ * With `bot_quota_mode normal` the game keeps the number of bots at `bot_quota`: as long as there are fewer bots than that and
+ * a team has a free spot (a player goes to the spectators, a team changes size...), it adds a bot on its own. `bot_add_*` raises
+ * the quota by one and `bot_kick` lowers it, so every add that never turns into a bot on the expected team leaves the quota too
+ * high, and the game later fills the gap with a bot nobody asked for.
+ *
+ * So the quota never drifts: bots are only added through `add`, and the quota is set to the number of bots there are when an
+ * add is done and whenever somebody connects or disconnects (the only times the bot count changes). The game then never has a
+ * missing bot to fill in.
+ */
+class BotManager {
+    /** How long an add waits for its bots (ticks). */
+    private static readonly ADD_TIMEOUT_TICKS = 90;
+
+    /** Adds in progress: the quota is above the bot count on purpose until they are done. */
+    private addsRunning = 0;
+    private syncQueued = false;
+
+    /**
+     * Adds one bot per entry of `teams` (T, CT, or null = the team the game picks).
+     * Resolves true once that many new bots are on a team, false after a timeout. The quota is put right either way.
+     */
+    async add(teams: (PlayableTeam | null)[]): Promise<boolean> {
+        if (teams.length === 0) return true;
+        const before = new Set(playersService.getBots().map(b => b.GetPlayerSlot()));
+        const arrived = () => playersService.getBots()
+            .filter(b => !before.has(b.GetPlayerSlot()) && playersService.isPlayableTeam(b.GetTeamNumber())).length;
+
+        this.addsRunning++;
+        try {
+            for (const team of teams) Console.ServerCommand(playersService.botAddCommand(team));
+            return await scheduler.waitUntil(() => arrived() >= teams.length, BotManager.ADD_TIMEOUT_TICKS, 2);
+        } finally {
+            this.addsRunning--;
+            this.syncQuota();
+        }
+    }
+
+    /** Kicks one bot (the game lowers the quota with it). */
+    kick(bot: CSPlayerController) {
+        if (!playersService.isValidEnt(bot) || !bot.IsBot()) return;
+        Console.ServerCommand(`bot_kick "${bot.GetPlayerName()}"`);
+    }
+
+    /** Kicks every bot (quota 0). */
+    kickAll() {
+        Console.ServerCommand("bot_kick");
+    }
+
+    /**
+     * Somebody connected or disconnected (also called once at start). The quota is put right on the next tick, when the player
+     * list shows the change; several events in the same tick lead to one check.
+     */
+    requestSync() {
+        if (this.syncQueued) return;
+        this.syncQueued = true;
+        scheduler.waitForTicks(1).then(() => {
+            this.syncQueued = false;
+            this.syncQuota();
+        });
+    }
+
+    /** Sets the quota to the number of bots. Skipped while an add runs: its `finally` does it once the bots are in. */
+    private syncQuota() {
+        if (this.addsRunning > 0) return;
+        const bots = playersService.getBots().length;
+        const quota = Console.GetConvarNumber("bot_quota");
+        if (quota === bots) return;
+        Console.SetConvar("bot_quota", bots);
+        TextUtil.printToConsoleDebug(`[bots] bot_quota ${quota} -> ${bots}`);
+    }
+}
+
 /** Bot lookup, per-bot flag state (duck/attack2/...) and bot placement helpers. */
 class BotService {
     private duckHintToken = 0;
@@ -2774,8 +2849,7 @@ class LineupScanner {
         const tBotSnaps  = preState.pawns.filter(p => p.isBot && p.team === TEAM_T);
         const ctBotSnaps = preState.pawns.filter(p => p.isBot && p.team === TEAM_CT);
 
-        for (let i = 0; i < tBotSnaps.length; i++)  Console.ServerCommand(playersService.botAddCommand(TEAM_T));
-        for (let i = 0; i < ctBotSnaps.length; i++) Console.ServerCommand(playersService.botAddCommand(TEAM_CT));
+        botManager.add([...tBotSnaps.map((): PlayableTeam => TEAM_T), ...ctBotSnaps.map((): PlayableTeam => TEAM_CT)]);
 
         const expectedBots = tBotSnaps.length + ctBotSnaps.length;
         for (let i = 0; i < 60; i++) {
@@ -2834,7 +2908,7 @@ class LineupScanner {
         this.scanPreState = this.captureScanPreState();
 
         Console.SetConvar("sv_grenade_trajectory_time_spectator", 0);
-        Console.ServerCommand("bot_kick");
+        botManager.kickAll();
 
         const yR = params.yawRange;
         const pR = params.pitchRange;
@@ -3993,7 +4067,7 @@ class BotPlayback {
     }
 
     private ensureBotsForPlayback(recordings: Recording[]): Promise<boolean> {
-        const neededByTeam = new Map();
+        const neededByTeam = new Map<PlayableTeam, number>();
         for (const rec of recordings) {
             const team = playersService.normalizeTeam(rec.team);
             neededByTeam.set(team, (neededByTeam.get(team) || 0) + 1);
@@ -4009,12 +4083,12 @@ class BotPlayback {
 
         if (countMissing() === 0) return Promise.resolve(true);
 
+        const teams: PlayableTeam[] = [];
         for (const [team, needed] of neededByTeam) {
-            const toSpawn = missingFor(team, needed);
-            for (let i = 0; i < toSpawn; i++) Console.ServerCommand(playersService.botAddCommand(team));
+            for (let i = missingFor(team, needed); i > 0; i--) teams.push(team);
         }
-        TextUtil.printToConsole(`> Spawning ${countMissing()} bot(s) for playback...`);
-        return scheduler.waitUntil(() => countMissing() === 0, 90, 2);
+        TextUtil.printToConsole(`> Spawning ${teams.length} bot(s) for playback...`);
+        return botManager.add(teams).then(() => countMissing() === 0);
     }
 
     private startBotPlayback(recordings: Recording[], loopMode: boolean) {
@@ -8018,15 +8092,13 @@ class ConsoleCommands {
         };
 
         if (countMissing() === 0) { bots.placeBotsOnHistory(entries); return; }
-        const toAdd = countMissing();
+        const teams: (PlayableTeam | null)[] = [];
         for (const team of neededByTeam.keys()) {
-            const n = missingForTeam(team);
-            for (let i = 0; i < n; i++) Console.ServerCommand(playersService.botAddCommand(team as PlayableTeam));
+            for (let i = missingForTeam(team); i > 0; i--) teams.push(team as PlayableTeam);
         }
-        const nTeamless = missingTeamless();
-        for (let i = 0; i < nTeamless; i++) Console.ServerCommand(playersService.botAddCommand(null));
-        TextUtil.printToConsole(`> Adding ${toAdd} bot(s), waiting for spawn...`);
-        scheduler.waitUntil(() => countMissing() === 0, 60).then(() => bots.placeBotsOnHistory(entries));
+        for (let i = missingTeamless(); i > 0; i--) teams.push(null);
+        TextUtil.printToConsole(`> Adding ${teams.length} bot(s), waiting for spawn...`);
+        botManager.add(teams).then(() => bots.placeBotsOnHistory(entries));
     }
 
     private static botAttack2(argStr: string) {
@@ -8044,13 +8116,8 @@ class ConsoleCommands {
     }
 
     private static botPlace() {
-        const beforeSlots = new Set(playersService.getBots().map(b => b.GetPlayerSlot()));
-        Console.ServerCommand("bot_add");
         TextUtil.printToConsole("> Adding bot for placement...");
-        scheduler.waitUntil(
-            () => playersService.getBots().some(b => !beforeSlots.has(b.GetPlayerSlot())),
-            90, 2
-        ).then((ok) => {
+        botManager.add([null]).then((ok) => {
             if (ok) {
                 Console.ServerCommand("bot_place");
                 Sounds.playSound("click");
@@ -8115,7 +8182,7 @@ class ConsoleCommands {
         if (!found) { Feedback.error("Banish failed: No player in crosshair."); return; }
         const name = found.GetPlayerName();
         if (found.IsBot()) {
-            Console.ServerCommand(`bot_kick "${name}"`);
+            botManager.kick(found);
             TextUtil.printToConsole(`> Banished bot: ${name}`);
         }
         Sounds.playSound("success");
@@ -8128,7 +8195,7 @@ class ConsoleCommands {
 
     private static kickBots() {
         bots.clearAllBotStates();
-        Console.ServerCommand("bot_kick");
+        botManager.kickAll();
         Feedback.click("> Kicked all bots.");
     }
 
@@ -8179,7 +8246,7 @@ class ConsoleCommands {
         ConsoleCommands.destroyScriptEntities();
         for (const a of bots.ALL_BOT_ANCHORS) a.anchors.clear();
         floatingTexts.clearFloatingTexts();
-        Console.ServerCommand("ent_fire practiceutils kill");
+        Console.ServerCommand("ent_fire practiceutils* kill");
         markers.resetMarkerState();
 
         menuInput.updateMenuNav();
@@ -9840,6 +9907,9 @@ class GameEvents {
 
     // ---- player lifecycle --------------------------------------------------------------
     private static registerPlayerLifecycle() {
+        // The bot count only changes when somebody connects or disconnects: that is when bot_quota is checked.
+        botManager.requestSync();
+        Instance.OnPlayerConnect(() => botManager.requestSync());
         Instance.OnPlayerActivate((event) => {
             if (event && event.player) hudLayouts.showWelcomeText(event.player.GetPlayerSlot());
         });
@@ -9854,6 +9924,7 @@ class GameEvents {
             });
         });
         Instance.OnPlayerDisconnect((event) => {
+            botManager.requestSync();
             const slot = event?.playerSlot;
             if (slot !== undefined) {
                 spectator.onDisconnect(slot);
@@ -9928,6 +9999,7 @@ const commands = new CommandRegistry();
 const settings = new SettingsService();
 const cvars = new CvarService();
 const weapons = new WeaponService();
+const botManager = new BotManager();
 const bots = new BotService();
 const hudLayouts = new HudLayouts();
 const keypresses = new KeypressDisplay();
