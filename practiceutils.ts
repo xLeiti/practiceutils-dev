@@ -514,7 +514,7 @@ const PU_TOOLBAR_CATEGORIES = [
             "pu_btn_placebots", "pu_btn_kickbots",
         ]},
     { id: "cat_bots", group: "pu_group_bots", buttons: [
-            "pu_btn_attack", "pu_btn_attack2", "pu_btn_duck", "pu_toggle_bot_mimic_tb",
+            "pu_btn_attack", "pu_btn_attack2", "pu_btn_duck", "pu_toggle_bot_mimic_tb", "pu_btn_mimic_yaw_tb",
             "pu_btn_place",
             "pu_btn_banish_b", "pu_btn_placebots_b", "pu_btn_kickbots_b",
         ]},
@@ -616,6 +616,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
     ["pu_btn_impact_tb", () => cvars.toggleImpact()],
+    ["pu_btn_mimic_yaw_tb", () => cvars.toggleMimicYaw()],
     ["pu_btn_grenades", () => grenadeVisuals.openMenu()],
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
     ["pu_btn_exec_record",     () => recorder.handleRecordAction()],
@@ -1479,8 +1480,16 @@ class SettingsService {
         for (const p of PU_SETTINGS_PAGES) layout.SetHasClass(`pu_page_${p}`, "Active", p === pageId);
     }
 
-    openSettingsMenu() {
-        if (!Menus.requestOpen("settings")) return;
+    /** The toolbar was open when the settings menu opened: it is hidden meanwhile (the window covers it) and comes back on close. */
+    private toolbarHidden = false;
+
+    /** `toolbarWasOpen`: the toolbar was hidden for this menu before (keypress positioning hands it back), so it comes back on close. */
+    openSettingsMenu(toolbarWasOpen = false) {
+        if (!Menus.requestOpen("settings")) {
+            if (toolbarWasOpen) toolbar.restoreToolbar();
+            return;
+        }
+        this.toolbarHidden = toolbar.hideToolbarForMenu() || toolbarWasOpen;
         hudLayouts.setOverlayPanel("settingsOpen", "pu_settings", true, {
             before() {
                 settings.updateSettingsLayout();
@@ -1489,7 +1498,18 @@ class SettingsService {
         });
     }
 
-    closeSettingsMenu() { hudLayouts.setOverlayPanel("settingsOpen", "pu_settings", false); }
+    /**
+     * Closes the settings menu and shows the toolbar again if the menu had hidden it. With `reopenToolbar` false it stays
+     * hidden (closing everything; keypress positioning takes it over). Returns whether the toolbar was hidden and still is.
+     */
+    closeSettingsMenu(reopenToolbar = true): boolean {
+        const toolbarHidden = this.toolbarHidden;
+        this.toolbarHidden = false;
+        hudLayouts.setOverlayPanel("settingsOpen", "pu_settings", false);
+        if (!toolbarHidden || !reopenToolbar) return toolbarHidden;
+        toolbar.restoreToolbar();
+        return false;
+    }
 
     toggleSettingsMenu() { if (Menus.isOpen("settings")) this.closeSettingsMenu(); else this.openSettingsMenu(); }
 
@@ -1629,6 +1649,23 @@ class CvarService {
     impactEnabled(): boolean {
         const value = Console.GetConvarNumber("sv_showimpacts_penetration");
         return value !== undefined ? value > 0 : this.impactOn;
+    }
+
+    /** bot_mimic_yaw_offset, kept within 0..180: a value outside is clamped into it (and written back). */
+    mimicYawOffset(): number {
+        const raw = Console.GetConvarNumber("bot_mimic_yaw_offset") ?? 0;
+        const value = MathUtil.clamp(Number.isFinite(raw) ? raw : 0, 0, 180);
+        if (value !== raw) Console.SetConvar("bot_mimic_yaw_offset", value);
+        return value;
+    }
+
+    /** Toolbar "Mimic Yaw": 0 <-> 180 (any other value goes to the farther of the two). */
+    toggleMimicYaw() {
+        const value = this.mimicYawOffset() < 90 ? 180 : 0;
+        Console.SetConvar("bot_mimic_yaw_offset", value);
+        TextUtil.printToConsole(`> bot_mimic_yaw_offset ${value}`);
+        toolbar.updateDynamicToolbarStates();
+        Sounds.playSound("click");
     }
 
     toggleImpact() {
@@ -3417,7 +3454,7 @@ class ExecuteRecorder {
 
     /** The error for a recording that cannot start (`planRecording` returned null). */
     private static getRecordError(playerCount: number): string {
-        return playerCount === 0 ? "No player available to record." : "All execute slots are full.";
+        return playerCount === 0 ? "No player available to record. (noclip)" : "All execute slots are full.";
     }
 
     /** The recording could not start after all (the countdown may have closed the toolbar: it comes back). */
@@ -7110,6 +7147,13 @@ class Toolbar {
 
     reopenToolbarAtExecute(subIdx: number) { this.reopenToolbarAtCategory(Toolbar.categoryIndex("cat_execute"), subIdx); }
 
+    /** Shows the toolbar again exactly as it was left (category, button and focus row), after a menu that hid it closes. */
+    restoreToolbar() {
+        this.PU_STATE.toolbarOpen = true;
+        this.showToolbar();
+        hudLayouts.updatePersistentOverlay();
+    }
+
     /** Brings every toolbar label up to date and shows the toolbar panel. */
     private showToolbar() {
         const layout = hudLayouts.getHudLayout();
@@ -7136,6 +7180,7 @@ class Toolbar {
         hudLayouts.setCachedText(layout, "pu_btn_noclip", "noclip_value_tb", TextUtil.boolText(!!(pawn && pawn.IsNoclipping())));
         hudLayouts.setCachedText(layout, "pu_btn_c4_dmg_tb", "c4_dmg_value_tb", ["OFF", "A", "B"][cvars.c4DmgMode]);
         hudLayouts.setCachedText(layout, "pu_btn_impact_tb", "impact_value_tb", TextUtil.boolText(cvars.impactEnabled()));
+        hudLayouts.setCachedText(layout, "pu_btn_mimic_yaw_tb", "mimic_yaw_value_tb", String(Math.round(cvars.mimicYawOffset() * 100) / 100));
     }
 
     updateToolbarSelection() {
@@ -8028,8 +8073,8 @@ class ConsoleCommands {
         replayTransfer.closeMenu(false, false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         lineupMenus.closeLineupAndHistoryMenus();
+        settings.closeSettingsMenu(false);
         toolbar.closeToolbar();
-        settings.closeSettingsMenu();
         weapons.closeWeaponMenu();
     }
 
@@ -8188,6 +8233,7 @@ class KeypressDisplay {
     /** The overlay is picked up and follows the mouse (box shown in red). */
     private carrying = false;
 
+    /** The settings menu had hidden the toolbar: it comes back with the settings menu (confirm / abort). */
     private reopenToolbar = false;
 
     /** Working position while positioning (fractional so slow mouse movement is not lost). */
@@ -8226,8 +8272,7 @@ class KeypressDisplay {
         this.carrying = false;
         this.mouseDx = 0;
         this.mouseDy = 0;
-        this.reopenToolbar = toolbar.hideToolbarForMenu();
-        settings.closeSettingsMenu();
+        this.reopenToolbar = settings.closeSettingsMenu(false);
         this.positioning = true;
         hudLayouts.getHudLayout()?.SetInputCaptureEnabled(HOST_SLOT, true);
         hudLayouts.updatePersistentOverlay();
@@ -8271,10 +8316,7 @@ class KeypressDisplay {
         const restoreToolbar = this.reopenToolbar;
         this.reopenToolbar = false;
         hudLayouts.updatePersistentOverlay();
-        if (reopenSettings) {
-            if (restoreToolbar) toolbar.reopenToolbarAtCategory(toolbar.PU_STATE.selectedCategoryIndex, toolbar.PU_STATE.selectedSubIndex);
-            settings.openSettingsMenu();
-        }
+        if (reopenSettings) settings.openSettingsMenu(restoreToolbar);
     }
 
     /** For script shutdown / closing every menu: leaves positioning mode without reopening the settings menu. */

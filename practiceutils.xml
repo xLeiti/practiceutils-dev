@@ -765,6 +765,11 @@
                                     <Label class="PuToolButtonLabel" text="Mimic · {s:bot_mimic_value_tb}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_mimic_yaw_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Mimic Yaw: 180" />
+                                    <Label class="PuToolButtonLabel" text="Mimic Yaw: {s:mimic_yaw_value_tb}" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_place" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Place" />
                                 </Button>
