@@ -159,7 +159,6 @@ const SETTINGS = {
     keypresses:             numberSetting("int", KEYPRESS_SPEC_ONLY, KEYPRESS_OFF, KEYPRESS_ON, "Keypress/Speed/Pos Overlay: 0 = off, 1 = spec-only, 2 = on"),
     keypresses_x:           numberSetting("int", KEYPRESS_DEFAULT_X, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
     keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
-    keypresses_drag_speed:  numberSetting("int", 100, 10, 400, "Keypress overlay positioning: how fast the overlay follows the mouse, in percent."),
     mending:                boolSetting(true, "Mending — armor is restored to 100 as soon as it drops (players and bots)."),
     autorepair_props:       boolSetting(false, "Autorepair Props — a recorded map prop (e.g. a window or door) is respawned as soon as it breaks."),
     autorepair_delay:       numberSetting("int", 1, 0, 640, "Autorepair Props: ticks between a prop breaking and its copy being spawned (0 = right away, 64 = 1 second)."),
@@ -500,6 +499,7 @@ const HUD_LAYOUT_NAME = "practiceutils_layout";
 const HUD_LAYOUT_PATH = "cfg/practiceutils/practiceutils.vxml_c";
 const PU_SETTINGS_TABS = [
     { id: "game", label: "Game", page: "visuals" },
+    { id: "nades", label: "Nades & Replay", page: "nades" },
     { id: "lineup", label: "Lineup", page: "lineup" },
     { id: "lineups", label: "Lineups", page: "lineups" },
     { id: "print", label: "Chat & Print", page: "print" },
@@ -555,9 +555,14 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
     "noblind", "play_sounds",
     "print_damage", "print_flash", "print_nade", "print_spotted",
     "debug_logs", "debugmode", "floating_damage_text",
+    "mending", "autorepair_props",
+    "pip_preview", "grenade_trails", "follow_nades", "exec_countdown", "bot_mimic",
 ];
-/** Numeric settings shown with -/+ steppers (button ids `pu_dec_<name>` / `pu_inc_<name>`). */
-const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = ["lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding"];
+/** Numeric settings shown with -/+ steppers (panel `pu_step_<name>` holding the buttons `pu_dec_<name>` / `pu_inc_<name>`). */
+const SETTINGS_WINDOW_STEPPERS: NumberSettingKey[] = [
+    "lineup_max_projectiles", "lineup_scan_speed", "lineup_zone_padding",
+    "autorepair_delay",
+];
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
     "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
     "print_spotted", "godmode", "autoregen", "mending", "autorepair_props", "pip_preview", "grenade_trails", "follow_nades", "bot_mimic", "exec_countdown",
@@ -1040,7 +1045,8 @@ class Scheduler {
 class PlayerService {
     worldEntity: Entity | null | undefined = null;
 
-    playerStateHistory: PlayerState[] = [];
+    /** Per human player slot: its state over the last MAX_PLAYER_STATE_HISTORY ticks, oldest first. */
+    private stateHistories = new Map<number, PlayerState[]>();
 
     private _cachedHostPawn: CSPlayerPawn | null | undefined = null;
 
@@ -1146,15 +1152,24 @@ class PlayerService {
         this.frozenPawns = pawns ? this.frozenPawns.filter(p => !pawns.includes(p)) : [];
     }
 
-    updatePlayerStateHistory(pawn: CSPlayerPawn) {
-        this.playerStateHistory.push({
-            eyePos: pawn.GetEyePosition(),
-            origin: pawn.GetAbsOrigin(),
-            angles: pawn.GetEyeAngles(),
-            ducking: this.isPawnDucking(pawn),
-        });
-        if (this.playerStateHistory.length > MAX_PLAYER_STATE_HISTORY) this.playerStateHistory.shift();
+    /** The slot's recent states, oldest first (empty for bots and players without a living pawn so far). */
+    stateHistoryOf(slot: number): readonly PlayerState[] { return this.stateHistories.get(slot) ?? []; }
+
+    /** Once per tick: the eye position, origin, view angles and duck state of every living human player. */
+    updateStateHistories() {
+        for (const controller of this.getValidPlayers()) {
+            if (controller.IsBot()) continue;
+            const pawn = controller.GetPlayerPawn();
+            if (!this.isValidEnt(pawn) || !pawn.IsAlive()) continue;
+            const slot = controller.GetPlayerSlot();
+            let history = this.stateHistories.get(slot);
+            if (!history) this.stateHistories.set(slot, history = []);
+            history.push({ eyePos: pawn.GetEyePosition(), origin: pawn.GetAbsOrigin(), angles: pawn.GetEyeAngles(), ducking: this.isPawnDucking(pawn) });
+            if (history.length > MAX_PLAYER_STATE_HISTORY) history.shift();
+        }
     }
+
+    clearStateHistory(slot: number) { this.stateHistories.delete(slot); }
 
     getEyeForward(pawn: CSPlayerPawn): Vec3 { return MathUtil.qAngleToForward(pawn.GetEyeAngles()); }
 }
@@ -1449,8 +1464,9 @@ class SettingsService {
         for (const name of PU_TOOLBAR_TOGGLES) {
             layout.SetDialogVariableString(`pu_toggle_${name}_tb`, `${name}_value_tb`, TextUtil.boolText(SETTINGS[name].value));
         }
+        // The value label sits beside the buttons, not inside one: the variable goes on the stepper panel holding all three.
         for (const name of SETTINGS_WINDOW_STEPPERS) {
-            layout.SetDialogVariableString(`pu_dec_${name}`, `${name}_value`, this.formatNum(name));
+            layout.SetDialogVariableString(`pu_step_${name}`, `${name}_value`, this.formatNum(name));
         }
     }
 
@@ -3186,7 +3202,7 @@ class ThrowTracker {
         scanner.throwClick = thrown.clickStr;
         scanner.throwType  = thrown.typeStr;
 
-        const anchor = playersService.playerStateHistory[0] || {
+        const anchor = playersService.stateHistoryOf(HOST_SLOT)[0] || {
             eyePos: pawn.GetEyePosition(),
             origin: pawn.GetAbsOrigin(),
             angles: pawn.GetEyeAngles(),
@@ -3355,7 +3371,11 @@ class ExecuteRecorder {
         // The toolbar is closed (and cannot be opened) while recording, so its record button only matters otherwise.
         if (this.activeRecordSlot === -1) {
             const plan = this.planRecording(this.getRecordablePlayers().length);
-            hudLayouts.setCachedText(layout, "pu_group_execute", "exec_record_text", plan ? `Record ${this.slotRangeText(plan.start, plan.count)}` : "Record");
+            // "RECORD P3" for one player, "REC P3-P5" for several (shorter, so the button stays narrow), "RECORD" for nobody.
+            const label = !plan ? "RECORD"
+                : plan.count <= 1 ? `RECORD ${this.slotRangeText(plan.start, plan.count)}`
+                : `REC ${this.slotRangeText(plan.start, plan.count)}`;
+            hudLayouts.setCachedText(layout, "pu_group_execute", "exec_record_text", label);
             hudLayouts.setCachedClass(layout, "pu_btn_exec_record", "Unavailable", !plan);
         }
         hudLayouts.setCachedText(layout, "pu_group_execute", "exec_mode_text", this.executeMode === "bot" ? "MODE: BOT" : "MODE: UTIL");
@@ -4761,10 +4781,11 @@ class GrenadeHistory {
         const throwerName = playersService.isValidEnt(controller) ? controller.GetPlayerName() : "Unknown";
         const slot        = playersService.isValidEnt(controller) ? controller.GetPlayerSlot() : -1;
 
-        const hostPawn = playersService.getHostPawn();
+        // Where the thrower was a moment before the throw (a jump throw is saved from the ground); bots have no history.
+        const history = slot !== -1 ? playersService.stateHistoryOf(slot) : [];
         let anchor;
-        if (thrower === hostPawn && playersService.playerStateHistory.length > 0) {
-            anchor = playersService.playerStateHistory[0];
+        if (history.length > 0) {
+            anchor = history[0];
         } else {
             anchor = {
                 origin: thrower.GetAbsOrigin(),
@@ -7945,6 +7966,10 @@ class ConsoleCommands {
         }
     }
 
+    /**
+     * The player or bot in the crosshair: a bot is kicked, a player is moved to the spectators watching the host (a spectate
+     * session like [TAB]: the player can switch whom it watches, and SPACE brings it back to its spot).
+     */
     private static banish() {
         const hostPawn = playersService.getHostPawn();
         if (!hostPawn) return;
@@ -7954,6 +7979,10 @@ class ConsoleCommands {
         if (found.IsBot()) {
             botManager.kick(found);
             TextUtil.printToConsole(`> Banished bot: ${name}`);
+        } else {
+            const host = hostPawn.GetPlayerController();
+            if (!host || !spectator.banish(found, host)) return;
+            TextUtil.printToConsole(`> Banished ${name} to the spectators.`);
         }
         Sounds.playSound("success");
     }
@@ -8135,7 +8164,7 @@ class KeypressDisplay {
     /** Ticks a key stays lit after its input was released (a press inside that time restarts the count). */
     private static readonly RELEASE_HOLD_TICKS = 4;
 
-    /** Overlay pixels per unit received from pu_mouse_x / pu_mouse_y (times keypresses_drag_speed). Negate a value to invert that axis. */
+    /** Overlay pixels per unit received from pu_mouse_x / pu_mouse_y. Negate a value to invert that axis. */
     private static readonly DRAG_SCALE_X = 1;
     private static readonly DRAG_SCALE_Y = 1;
 
@@ -8278,9 +8307,8 @@ class KeypressDisplay {
 
     private applyDrag() {
         if (this.carrying) {
-            const speed = SETTINGS.keypresses_drag_speed.value / 100;
-            this.dragX = MathUtil.clamp(this.dragX + this.mouseDx * KeypressDisplay.DRAG_SCALE_X * speed, 0, KeypressDisplay.MAX_POSITION);
-            this.dragY = MathUtil.clamp(this.dragY + this.mouseDy * KeypressDisplay.DRAG_SCALE_Y * speed, 0, KeypressDisplay.MAX_POSITION);
+            this.dragX = MathUtil.clamp(this.dragX + this.mouseDx * KeypressDisplay.DRAG_SCALE_X, 0, KeypressDisplay.MAX_POSITION);
+            this.dragY = MathUtil.clamp(this.dragY + this.mouseDy * KeypressDisplay.DRAG_SCALE_Y, 0, KeypressDisplay.MAX_POSITION);
         }
         this.mouseDx = 0;
         this.mouseDy = 0;
@@ -8443,7 +8471,14 @@ type SpectateKit = { weapons: string[], active: CSGearSlot | undefined };
 type SpectatePhase = "joining" | "watching" | "returning";
 type SpectateSession = {
     viewer: CSPlayerController,
-    target: CSPlayerController,
+    /** Who the view starts on: the [TAB] target, the host for a banished player; null = whoever the observer already watches. */
+    target: CSPlayerController | null,
+    /**
+     * Team menu and banish: the player was put into the spectators rather than asking to watch someone, so when the target
+     * can't be watched the view falls back to any living player, and with nobody to watch it stays a spectator (a [TAB]
+     * session goes back to play instead).
+     */
+    staysSpectator: boolean,
     /** The pawn the player had: joining the spectators leaves it behind in the level. */
     body: CSPlayerPawn,
     bodyHidden: boolean,
@@ -8465,7 +8500,8 @@ type SpectateSession = {
     team: PlayableTeam,
     /** Where the viewer stood and what it carried: joining the spectators removes the pawn, the respawn starts from scratch. */
     saved: TeleportEntry,
-    kit: SpectateKit,
+    /** null: unknown (the player switched itself and its pawn had nothing left), so the respawn loadout is kept. */
+    kit: SpectateKit | null,
     reopenToolbar: { category: number, sub: number } | null,
     hintTicks: number,
 };
@@ -8546,44 +8582,35 @@ class ObserverSpectator {
             const pawn = controller.GetPlayerPawn();
             if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) continue;
             if (!pawn.WasInputJustPressed(CSInputs.SHOW_SCORES)) continue;
-            this.tryStart(controller, pawn, now);
+            // SHOW_SCORES is also the scoreboard key: without a target in reach it is not a request, so nothing is reported.
+            const target = bots.findAimedPlayer(pawn, ObserverSpectator.MAX_DISTANCE);
+            if (target && target !== controller) this.tryStart(controller, pawn, target, false, now);
         }
     }
 
-    private tryStart(viewer: CSPlayerController, pawn: CSPlayerPawn, now: number) {
-        // SHOW_SCORES is also the scoreboard key: without a target in reach it is not a request, so nothing is reported.
-        const target = bots.findAimedPlayer(pawn, ObserverSpectator.MAX_DISTANCE);
-        if (!target || target === viewer) return;
+    /** Banish: the player goes to the spectators watching `watch` (the host), and stays there even if nobody can be watched. */
+    banish(viewer: CSPlayerController, watch: CSPlayerController): boolean {
+        const pawn = viewer.GetPlayerPawn();
+        if (!playersService.isValidEnt(pawn) || !pawn.IsAlive() || this.sessions.has(viewer.GetPlayerSlot())) return false;
+        return this.tryStart(viewer, pawn, watch, true, Instance.GetGameTime());
+    }
 
+    /** Moves a living player to the spectators, watching `target`. `staysSpectator`: see SpectateSession. Returns whether it began. */
+    private tryStart(viewer: CSPlayerController, pawn: CSPlayerPawn, target: CSPlayerController, staysSpectator: boolean, now: number): boolean {
         const slot = viewer.GetPlayerSlot();
         const team = viewer.GetTeamNumber();
         const targetPawn = target.GetPlayerPawn();
-        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) { Feedback.error("Can't spectate: target is dead."); return; }
-        if (!playersService.isPlayableTeam(team)) { Feedback.error("Can't spectate: join a team first."); return; }
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) { Feedback.error("Can't spectate: target is dead."); return false; }
+        if (!playersService.isPlayableTeam(team)) { Feedback.error("Can't spectate: join a team first."); return false; }
         // Everybody who is about to be recorded is frozen in place, so nobody may leave their body now.
-        if (Menus.isActive("recordCountdown")) { Feedback.error("Can't spectate during the record countdown."); return; }
+        if (Menus.isActive("recordCountdown")) { Feedback.error("Can't spectate during the record countdown."); return false; }
         // Only the host has menus; they must be closed (the toolbar is closed by the spectate itself).
-        if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) { Feedback.error("Can't spectate: close the menu first."); return; }
+        if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) { Feedback.error("Can't spectate: close the menu first."); return false; }
 
         // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
         if (slot === HOST_SLOT && Menus.isActive("countdown")) playersService.togglePlayerFreeze(false, [pawn]);
-        const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideToolbarForMenu();
-        const session: SpectateSession = {
-            viewer, target,
-            body: pawn, bodyHidden: false,
-            phase: "joining", since: now, pawnSeen: false, graceTicks: 1, lastTarget: undefined, direction: 1, bodyJumps: 0, hintTeam: -1,
-            team,
-            saved: positions.pawnToTeleportEntry(pawn),
-            kit: ObserverSpectator.kitOf(pawn),
-            reopenToolbar: toolbarWasOpen
-                ? { category: toolbar.PU_STATE.selectedCategoryIndex, sub: toolbar.PU_STATE.selectedSubIndex }
-                : null,
-            hintTicks: 0,
-        };
         // Registered before the team change, so every way out below goes through finish().
-        this.sessions.set(slot, session);
-        hudLayouts.updatePersistentOverlay();
-        glow.updatePawnGlow(viewer);
+        const session = this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), ObserverSpectator.kitOf(pawn), now);
         TextUtil.printToConsoleDebug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
         // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
         // earshot and sight first. (The position to come back to was saved above.)
@@ -8594,7 +8621,54 @@ class ObserverSpectator {
             this.report("JoinTeam", error);
             this.unpark(session);
             this.finish(slot, session, "join-error");
+            return false;
         }
+        return true;
+    }
+
+    /**
+     * OnPlayerTeamChanged: a player who joins the spectators itself (team menu) gets a session too, with the same view,
+     * bar and way back (SPACE, spectate_stop, picking a team) as one started with [TAB]. The switch has already killed its pawn,
+     * so its spot comes from its state history; its loadout is read from the pawn if that still carries one.
+     */
+    onTeamChanged(body: CSPlayerPawn | undefined, oldTeam: number) {
+        const viewer = body?.GetPlayerController();
+        if (!body || !playersService.isValidEnt(viewer) || viewer.IsBot() || !playersService.isPlayableTeam(oldTeam)) return;
+        const slot = viewer.GetPlayerSlot();
+        // The script's own team changes ([TAB], and the way back) already belong to a session.
+        if (this.sessions.has(slot)) return;
+        const last = playersService.stateHistoryOf(slot).at(-1);
+        const saved: TeleportEntry = last
+            ? { x: last.origin.x, y: last.origin.y, z: last.origin.z, pitch: last.angles.pitch, yaw: last.angles.yaw, ducking: last.ducking }
+            : positions.pawnToTeleportEntry(body);
+        const kit = ObserverSpectator.kitOf(body);
+        // Checked on the next tick, when the controller reports its new team.
+        scheduler.waitForTicks(1).then(() => {
+            if (!viewer.IsValid() || this.sessions.has(slot) || viewer.GetTeamNumber() !== TEAM_SPECTATOR) return;
+            TextUtil.printToConsoleDebug(`[spectate] ${viewer.GetPlayerName()}: joined the spectators itself (team ${oldTeam})`);
+            this.beginSession(viewer, body, null, true, oldTeam, saved, kit.weapons.length > 0 ? kit : null, Instance.GetGameTime());
+        });
+    }
+
+    /** Registers a session for a viewer that is joining (or has just joined) the spectators. */
+    private beginSession(viewer: CSPlayerController, body: CSPlayerPawn, target: CSPlayerController | null, staysSpectator: boolean,
+                         team: PlayableTeam, saved: TeleportEntry, kit: SpectateKit | null, now: number): SpectateSession {
+        const slot = viewer.GetPlayerSlot();
+        const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideToolbarForMenu();
+        const session: SpectateSession = {
+            viewer, target, staysSpectator,
+            body, bodyHidden: false,
+            phase: "joining", since: now, pawnSeen: false, graceTicks: 1, lastTarget: undefined, direction: 1, bodyJumps: 0, hintTeam: -1,
+            team, saved, kit,
+            reopenToolbar: toolbarWasOpen
+                ? { category: toolbar.PU_STATE.selectedCategoryIndex, sub: toolbar.PU_STATE.selectedSubIndex }
+                : null,
+            hintTicks: 0,
+        };
+        this.sessions.set(slot, session);
+        hudLayouts.updatePersistentOverlay();
+        glow.updatePawnGlow(viewer);
+        return session;
     }
 
     /** The team change did not happen, so the pawn is still alive: back to where it was taken from. */
@@ -8619,11 +8693,12 @@ class ObserverSpectator {
         const observer = s.viewer.GetObserverPawn();
         if (s.viewer.GetTeamNumber() === TEAM_SPECTATOR) {
             this.hideBody(s);
-            if (playersService.isValidEnt(observer) && this.aim(s, observer)) {
+            const watched = playersService.isValidEnt(observer) ? this.aim(s, observer) : null;
+            if (watched) {
                 s.phase = "watching";
                 s.since = now;
                 this.showHint(slot, s);
-                TextUtil.printToConsole(`> Spectating ${s.target.GetPlayerName()}. Switch the observer mode (SPACE) to leave, or run spectate_stop.`);
+                TextUtil.printToConsole(`> Spectating ${watched.GetPlayerController()?.GetPlayerName() ?? "a player"}. Switch the observer mode (SPACE) to leave, or run spectate_stop.`);
                 return;
             }
         }
@@ -8636,6 +8711,8 @@ class ObserverSpectator {
             this.finish(slot, s, "join-refused");
             return;
         }
+        // A player who joined the spectators itself stays there when nobody can be watched (only the session ends).
+        if (s.staysSpectator) { this.finish(slot, s, "nobody-to-watch"); return; }
         Feedback.error("Can't spectate this target.");
         this.leave(slot, "observe-failed");
     }
@@ -8760,15 +8837,22 @@ class ObserverSpectator {
             .filter((pawn): pawn is CSPlayerPawn => playersService.isValidEnt(pawn) && pawn.IsAlive() && pawn !== s.body);
     }
 
-    /** Points the observer view at the target, first person (the start only). Returns whether the target was accepted. */
-    private aim(s: SpectateSession, observer: NonNullable<ReturnType<CSPlayerController["GetObserverPawn"]>>): boolean {
-        const targetPawn = s.target.GetPlayerPawn();
-        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) return false;
-        let accepted = observer.GetObserverTarget() === targetPawn;
-        if (!accepted) accepted = observer.SetObserverTarget(targetPawn);
+    /**
+     * Points the observer view at the target in first person (the start only). A player who joined the spectators itself
+     * falls back to whoever its observer already watches, else the first living player. Returns the pawn now watched, or null.
+     */
+    private aim(s: SpectateSession, observer: NonNullable<ReturnType<CSPlayerController["GetObserverPawn"]>>): CSPlayerPawn | null {
+        const current = observer.GetObserverTarget();
+        let targetPawn = s.target?.GetPlayerPawn();
+        if (s.staysSpectator && !(playersService.isValidEnt(targetPawn) && targetPawn.IsAlive())) {
+            const living = this.livingPawns(s);
+            targetPawn = living.find(pawn => pawn === current) ?? living[0];
+        }
+        if (!playersService.isValidEnt(targetPawn) || !targetPawn.IsAlive()) return null;
+        const accepted = current === targetPawn || observer.SetObserverTarget(targetPawn);
         if (accepted) s.lastTarget = targetPawn;
         if (observer.GetObserverMode() !== CSObserverMode.IN_EYE) observer.SetObserverMode(CSObserverMode.IN_EYE);
-        return accepted;
+        return accepted ? targetPawn : null;
     }
 
     /**
@@ -8833,7 +8917,7 @@ class ObserverSpectator {
     private restore(s: SpectateSession, pawn: CSPlayerPawn) {
         try {
             positions.doTeleport(pawn, s.saved, false);
-            ObserverSpectator.giveKit(pawn, s.kit);
+            if (s.kit) ObserverSpectator.giveKit(pawn, s.kit);
         } catch (error) {
             this.report("restore", error);
         }
@@ -8886,7 +8970,7 @@ class ObserverSpectator {
         layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_PANEL, "Spectating", true);
         layout.SetHasClassForPlayer(slot, ObserverSpectator.HINT_BG_PANEL, "Spectating", true);
         s.hintTeam = -1;
-        this.setHintTeam(slot, s, (s.lastTarget ?? s.target.GetPlayerPawn())?.GetTeamNumber() ?? TEAM_CT);
+        this.setHintTeam(slot, s, (s.lastTarget ?? s.target?.GetPlayerPawn())?.GetTeamNumber() ?? TEAM_CT);
     }
 
     private setHintTeam(slot: number, s: SpectateSession, team: number) {
@@ -9065,8 +9149,8 @@ class GameLoop {
     /** While a lineup scan runs only the scan itself, grenade tracking and menu input are serviced. */
     private static tickWhileScanning(pawn: CSPlayerPawn | null | undefined, now: number) {
         hudFeed.activeReplayTime = null;
+        playersService.updateStateHistories();
         if (pawn) {
-            playersService.updatePlayerStateHistory(pawn);
             throws.processGrenades(now);
             menuInput.dispatchMenuInput(pawn);
         }
@@ -9078,7 +9162,7 @@ class GameLoop {
     private static tickNormally(pawn: CSPlayerPawn | null | undefined, now: number) {
         recorder.updateExecuteState(pawn, now);
         recorder.refreshRecordLabel(now);
-        if (pawn) playersService.updatePlayerStateHistory(pawn);
+        playersService.updateStateHistories();
         throws.updateAllPawnThrowInputs();
         floatingTexts.updateFloatingTexts();
         grenadeHistoryService.updateGrenadeHistoryTracking();
@@ -9682,6 +9766,7 @@ class GameEvents {
         // The bot count only changes when somebody connects or disconnects: that is when bot_quota is checked.
         botManager.requestSync();
         Instance.OnPlayerConnect(() => botManager.requestSync());
+        Instance.OnPlayerTeamChanged(({ player, oldTeam }) => spectator.onTeamChanged(player, oldTeam));
         Instance.OnPlayerActivate((event) => {
             if (event && event.player) hudLayouts.showWelcomeText(event.player.GetPlayerSlot());
         });
@@ -9700,6 +9785,7 @@ class GameEvents {
             const slot = event?.playerSlot;
             if (slot !== undefined) {
                 spectator.onDisconnect(slot);
+                playersService.clearStateHistory(slot);
                 bots.clearBotStatesForSlot(slot);
                 spottedService.clearSpottedForSlot(slot);
                 throws.pawnThrowInputTracker.delete(slot);

@@ -14,6 +14,9 @@
                     <Button id="pu_cat_game" class="PuTab Selected">
                         <Label class="PuTabLabel" text="Game" />
                     </Button>
+                    <Button id="pu_cat_nades" class="PuTab">
+                        <Label class="PuTabLabel" text="Nades &amp; Replay" />
+                    </Button>
                     <Button id="pu_cat_lineup" class="PuTab">
                         <Label class="PuTabLabel" text="Lineup" />
                     </Button>
@@ -85,6 +88,26 @@
                         </Button>
                     </Panel>
                     <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Mending (armor back to 100 when it drops)" />
+                        <Button id="pu_toggle_mending" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:mending_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Autorepair Props (respawn broken windows / doors)" />
+                        <Button id="pu_toggle_autorepair_props" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:autorepair_props_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="  ↳ Repair delay (ticks, 64 = 1 second)" />
+                        <Panel id="pu_step_autorepair_delay" class="PuStepper">
+                            <Button id="pu_dec_autorepair_delay" class="PuStepBtn"><Label text="-" /></Button>
+                            <Label class="PuStepValue" text="{s:autorepair_delay_value}" />
+                            <Button id="pu_inc_autorepair_delay" class="PuStepBtn"><Label text="+" /></Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="Keypress Display (WASD, SPACE, SHIFT, CTRL, Mouse)" />
                         <Button id="pu_keys_move" class="PuToggleButton PuKeysMoveBtn">
                             <Label class="PuToggleLabel" text="Change Position" />
@@ -95,11 +118,45 @@
                     </Panel>
                 </Panel>
 
+                <Panel id="pu_page_nades" class="PuPage">
+                    <Label class="PuPageLead" text="Grenades, replays and bots" />
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Throw Preview (sv_grenade_trajectory_prac_pipreview)" />
+                        <Button id="pu_toggle_pip_preview" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:pip_preview_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Grenade Trails" />
+                        <Button id="pu_toggle_grenade_trails" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:grenade_trails_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Follow Nades (the view follows your grenade)" />
+                        <Button id="pu_toggle_follow_nades" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:follow_nades_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Replay Countdown (3 seconds before record / replay)" />
+                        <Button id="pu_toggle_exec_countdown" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:exec_countdown_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Bot Mimic (bots copy your movement and aim)" />
+                        <Button id="pu_toggle_bot_mimic" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:bot_mimic_value}" />
+                        </Button>
+                    </Panel>
+                </Panel>
+
                 <Panel id="pu_page_lineup" class="PuPage">
                     <Label class="PuPageLead" text="Lineup scanner performance" />
                     <Panel class="PuRow">
                         <Label class="PuRowLabel" text="Max Simulated Projectiles" />
-                        <Panel class="PuStepper">
+                        <Panel id="pu_step_lineup_max_projectiles" class="PuStepper">
                             <Button id="pu_dec_lineup_max_projectiles" class="PuStepBtn"><Label text="-" /></Button>
                             <Label class="PuStepValue" text="{s:lineup_max_projectiles_value}" />
                             <Button id="pu_inc_lineup_max_projectiles" class="PuStepBtn"><Label text="+" /></Button>
@@ -107,7 +164,7 @@
                     </Panel>
                     <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="Scan Speed (host_timescale)" />
-                        <Panel class="PuStepper">
+                        <Panel id="pu_step_lineup_scan_speed" class="PuStepper">
                             <Button id="pu_dec_lineup_scan_speed" class="PuStepBtn"><Label text="-" /></Button>
                             <Label class="PuStepValue" text="{s:lineup_scan_speed_value}" />
                             <Button id="pu_inc_lineup_scan_speed" class="PuStepBtn"><Label text="+" /></Button>
@@ -115,7 +172,7 @@
                     </Panel>
                     <Panel class="PuRow">
                         <Label class="PuRowLabel" text="Zone Padding (units)" />
-                        <Panel class="PuStepper">
+                        <Panel id="pu_step_lineup_zone_padding" class="PuStepper">
                             <Button id="pu_dec_lineup_zone_padding" class="PuStepBtn"><Label text="-" /></Button>
                             <Label class="PuStepValue" text="{s:lineup_zone_padding_value}" />
                             <Button id="pu_inc_lineup_zone_padding" class="PuStepBtn"><Label text="+" /></Button>
@@ -798,7 +855,9 @@
                             <Panel id="pu_group_execute" class="PuToolbar__Group Hidden">
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_exec_record" class="PuToolbar__Button PuToolbar__Button--toggle">
-                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Record P1-P10" />
+                                    <!-- Two invisible labels: the button is as wide as the longer of its two longest texts. -->
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="RECORD P10" />
+                                    <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="REC P1-P10" />
                                     <Label class="PuToolButtonLabel" text="{s:exec_record_text}" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
