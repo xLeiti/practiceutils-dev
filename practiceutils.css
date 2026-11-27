@@ -1169,7 +1169,7 @@
 .PuToolbar
 {
     width: fit-children;
-    min-width: 800px;
+    min-width: 810px;
     opacity: 1;
     transform: translateY( 0px );
 }

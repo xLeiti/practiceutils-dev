@@ -122,6 +122,18 @@
                             <Label class="PuToggleLabel" text="{s:keypresses_value}" />
                         </Button>
                     </Panel>
+                    <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="Team Switch T / CT: keep position (spot, view, speed)" />
+                        <Button id="pu_toggle_teamswitch_keepposition" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:teamswitch_keepposition_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
+                        <Label class="PuRowLabel" text="Team Switch T / CT: keep weapons (and armor, kit)" />
+                        <Button id="pu_toggle_teamswitch_keepweapon" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:teamswitch_keepweapon_value}" />
+                        </Button>
+                    </Panel>
                 </Panel>
 
                 <Panel id="pu_page_nades" class="PuPage">
@@ -697,6 +709,10 @@
                                 <Label class="PuToolbar__Label" text="LOGGING" />
                             </Button>
                             <Panel class="PuToolbar__Spacer" />
+                            <Button id="cat_team" class="PuToolbar__Category PuToolbar__Category--icon">
+                                <Label class="PuToolbar__Label" text="{s:team_target}" />
+                            </Button>
+                            <Panel class="PuToolbar__Spacer" />
                             <Button id="cat_weaponmenu" class="PuToolbar__Category PuToolbar__Category--icon">
                                 <Image class="PuToolbar__Icon" src="s2r://panorama/images/icons/ui/shoppingcart.vsvg" />
                             </Button>
@@ -1001,6 +1017,11 @@
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Spotted · OFF" />
                                     <Label class="PuToolButtonLabel" text="Spotted · {s:print_spotted_value_tb}" />
                                 </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                            </Panel>
+                            <Panel id="pu_group_team" class="PuToolbar__Group Hidden">
+                                <Panel class="PuToolbar__Spacer" />
+                                <Label class="PuToolbar__HintLabel" text="{s:team_hint}" />
                                 <Panel class="PuToolbar__Spacer" />
                             </Panel>
                             <Panel id="pu_group_weaponmenu" class="PuToolbar__Group Hidden">

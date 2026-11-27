@@ -21,7 +21,7 @@ type HudLayout = Entity & {
 type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number], fuseTicks?: number };
 type NadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
 type RecordedGrenade = NadeData & { time: number };
-type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean };
+type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean, team: number };
 type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: number, ducking?: boolean, weapon?: string | null, team?: number };
 /** Per-map save data: each field is a packed base64 string (see the save data codecs). */
 type MapSave = { positions?: string, grenades?: string };
@@ -67,7 +67,7 @@ type GrenadeHistoryEntry = {
     path: Vec3[],
 };
 type ActiveFlash = { ent: Entity, lastPos: Vec3 | null };
-type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number, use: number, inspect: number, defuser: number, keys: number };
+type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, defuser: number, inputs: number };
 type WeaponChange = { time: number, weapon: string | null };
 /** `plants`: times the recorded player completed a bomb plant (a replaying bot's plant is held on until it completes too). */
 /**
@@ -189,6 +189,8 @@ const SETTINGS = {
     postriangles:           boolSetting(false, "Show teleportation triangle markers at saved positions."),
     postriangles_keepangle: boolSetting(false, "When teleporting via position triangle, keep player's current view angle."),
     postriangles_keepweapon: boolSetting(false, "When teleporting via position triangle, keep the weapon in hand instead of taking out the position's weapon."),
+    teamswitch_keepposition: boolSetting(true, "Team switch between T and CT: come back on the spot you left (view, duck state, speed) instead of a spawn point."),
+    teamswitch_keepweapon:  boolSetting(false, "Team switch between T and CT: keep your weapons, grenades, health, armor and kit instead of the new team's spawn equipment."),
     spawnsquares:           boolSetting(true, "Show teleportation squares at spawn points."),
     spawnsquares_keepangle: boolSetting(true, "When teleporting via spawn square, keep player's current view angle."),
     play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.)."),
@@ -312,11 +314,26 @@ const MAX_MESSAGES = 20;
 const HUD_SYNC_RATE = 3;
 const MESSAGE_LIFETIME = 8.0;
 const WEAPON_MENU_REFRESH_INTERVAL = 0.5;
-// --- The keys of the keypress overlay ---------------------------------------------------
+// --- Inputs ------------------------------------------------------------------------------
+/** Every input a pawn reports. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
+const ALL_INPUTS: readonly CSInputs[] = [
+    CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.DUCK, CSInputs.JUMP,
+    CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.RELOAD, CSInputs.SHOW_SCORES, CSInputs.LOOK_AT_WEAPON,
+];
+/** Bits a mask of `ALL_INPUTS` can use. */
+const INPUT_MASK_BITS = 13;
+
 /**
- * The keys the keypress overlay shows. A recording frame stores them as one number: bit `i` is `KEYPRESS_KEYS[i]`. The order is part of
- * the replay format (and the seven most used keys come first, so that their bits fit into one byte of a varint): do not reorder.
+ * The inputs a pawn has down this tick, as a `CSInputs` bit mask: held at the end of the tick, or pressed at some point during
+ * it. That is what subtick acts on: a tap that starts and ends within one tick still counts (a click shorter than a tick fires).
  */
+function readInputs(pawn: CSPlayerPawn): number {
+    let inputs = 0;
+    for (const input of ALL_INPUTS) if (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input)) inputs |= input;
+    return inputs;
+}
+
+/** The keys the keypress overlay shows: its panel per input. */
 const KEYPRESS_KEYS: readonly { panelId: string, input: CSInputs }[] = [
     { panelId: "pu_key_w",     input: CSInputs.FORWARD },
     { panelId: "pu_key_a",     input: CSInputs.LEFT },
@@ -328,16 +345,6 @@ const KEYPRESS_KEYS: readonly { panelId: string, input: CSInputs }[] = [
     { panelId: "pu_key_m1",    input: CSInputs.ATTACK },
     { panelId: "pu_key_m2",    input: CSInputs.ATTACK2 },
 ];
-
-/** The keys a pawn holds down right now, as a bit mask over KEYPRESS_KEYS ("just pressed" also catches a press that began and ended within a tick). */
-function readPressedKeys(pawn: CSPlayerPawn): number {
-    let keys = 0;
-    for (let i = 0; i < KEYPRESS_KEYS.length; i++) {
-        const input = KEYPRESS_KEYS[i].input;
-        if (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input)) keys |= 1 << i;
-    }
-    return keys;
-}
 
 // --- Teams (values of `GetTeamNumber()`) -----------------------------------------------
 const HOST_SLOT = 0;
@@ -562,6 +569,7 @@ const PU_TOOLBAR_CATEGORIES = [
             "pu_toggle_print_damage_tb", "pu_toggle_print_flash_tb", "pu_toggle_print_nade_tb",
             "pu_toggle_print_spotted_tb",
         ]},
+    { id: "cat_team", group: "pu_group_team", buttons: [] },
     { id: "cat_weaponmenu", group: "pu_group_weaponmenu", buttons: [] },
     { id: "cat_settings", group: "pu_group_settings", buttons: [] },
 ];
@@ -570,6 +578,7 @@ const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
     "xray", "godmode", "autoregen",
     "postriangles", "postriangles_keepangle", "postriangles_keepweapon",
     "spawnsquares", "spawnsquares_keepangle",
+    "teamswitch_keepposition", "teamswitch_keepweapon",
     "noblind", "play_sounds",
     "print_damage", "print_flash", "print_nade", "print_spotted",
     "debug_logs", "debugmode", "floating_damage_text",
@@ -972,22 +981,32 @@ class Feedback {
     static click(message: string) { Feedback.report(message, "click"); }
 
     static success(message: string) { Feedback.report(message, "success"); }
+
+    /** For any player: the host gets the console message and the sound, another player only the sound (the console is the host's). */
+    static toPlayer(slot: number, message: string, sound: "click" | "success" | "error") {
+        if (slot !== HOST_SLOT) Sounds.playSound(sound, slot);
+        else if (sound === "error") Feedback.error(message);
+        else Feedback.report(message, sound);
+    }
 }
 
 /** Thin wrappers around the debug line / box drawing calls. */
 class DebugDraw {
-    static drawLine(v1: Vec3, v2: Vec3, r: number, g: number, b: number, dur: number = 0.05) {
+    /** How long a line lasts that is drawn again every tick (a little over one tick, 1/64 s). */
+    static readonly TICK_LINE_SECONDS = 0.05;
+
+    static drawLine(v1: Vec3, v2: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS) {
         Instance.DebugLine({ start: v1, end: v2, duration: dur, color: { r, g, b } });
     }
 
-    static drawBoxEdges(mn: Vec3, mx: Vec3, r: number, g: number, b: number) {
+    static drawBoxEdges(mn: Vec3, mx: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS) {
         const c = [
             {x:mn.x,y:mn.y,z:mn.z}, {x:mx.x,y:mn.y,z:mn.z},
             {x:mx.x,y:mx.y,z:mn.z}, {x:mn.x,y:mx.y,z:mn.z},
             {x:mn.x,y:mn.y,z:mx.z}, {x:mx.x,y:mn.y,z:mx.z},
             {x:mx.x,y:mx.y,z:mx.z}, {x:mn.x,y:mx.y,z:mx.z},
         ];
-        for (const [a, b2] of DebugDraw.BOX_EDGES) DebugDraw.drawLine(c[a], c[b2], r, g, b);
+        for (const [a, b2] of DebugDraw.BOX_EDGES) DebugDraw.drawLine(c[a], c[b2], r, g, b, dur);
     }
 
     /** Bottom ring, top ring, verticals (corner indices of `drawBoxEdges`). */
@@ -1187,7 +1206,7 @@ class PlayerService {
             const slot = controller.GetPlayerSlot();
             let history = this.stateHistories.get(slot);
             if (!history) this.stateHistories.set(slot, history = []);
-            history.push({ eyePos: pawn.GetEyePosition(), origin: pawn.GetAbsOrigin(), angles: pawn.GetEyeAngles(), ducking: this.isPawnDucking(pawn) });
+            history.push({ eyePos: pawn.GetEyePosition(), origin: pawn.GetAbsOrigin(), angles: pawn.GetEyeAngles(), ducking: this.isPawnDucking(pawn), team: pawn.GetTeamNumber() });
             if (history.length > MAX_PLAYER_STATE_HISTORY) history.shift();
         }
     }
@@ -2237,6 +2256,76 @@ class WeaponService {
         return true;
     }
 
+    // ---- loadout (kept over a respawn: spectating, team switch) --------------------------------
+    private static readonly LOADOUT_GRENADES = ["weapon_flashbang", "weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_decoy"];
+    /** A new knife is taken out 5 ticks after it is given (switchToKnifeDelayed): the weapon in hand comes after that. */
+    private static readonly KNIFE_SETTLE_TICKS = 6;
+
+    /** What the pawn carries: rifle, pistol, grenades, knife subclass, the slot in hand, health, armor, helmet and kit. */
+    loadoutOf(pawn: CSPlayerPawn): Loadout {
+        const carried = [
+            this.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.RIFLE)),
+            this.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.PISTOL)),
+            ...WeaponService.LOADOUT_GRENADES.filter(name => pawn.FindWeapon(name)),
+        ].filter((name): name is string => !!name);
+        const active = pawn.GetActiveWeapon();
+        return {
+            weapons: carried,
+            knife: this.getWeaponDataName(this.findKnife(pawn)),
+            active: playersService.isValidEnt(active) ? active.GetData()?.GetGearSlot() : undefined,
+            health: pawn.GetHealth(), armor: pawn.GetArmor(), helmet: pawn.HasHelmet(), defuser: pawn.HasDefuser(),
+        };
+    }
+
+    /**
+     * Per human player slot: its loadout in the last normal tick it was alive. A switch through the team menu (to the other
+     * team or to the spectators) kills the pawn, and the game strips it before the death is reported.
+     */
+    private lastLoadouts = new Map<number, Loadout>();
+
+    /** Each tick outside lineup scans: the loadout of every living human player. */
+    updateLastLoadouts() {
+        for (const controller of playersService.getValidPlayers()) {
+            if (controller.IsBot()) continue;
+            const pawn = controller.GetPlayerPawn();
+            if (playersService.isValidEnt(pawn) && pawn.IsAlive()) this.lastLoadouts.set(controller.GetPlayerSlot(), this.loadoutOf(pawn));
+        }
+    }
+
+    /** What the player carried in the last tick it was alive (null: not seen alive yet). */
+    lastLoadoutOf(slot: number): Loadout | null { return this.lastLoadouts.get(slot) ?? null; }
+
+    /** Replaces what the (respawned) pawn carries by the loadout. */
+    giveLoadout(pawn: CSPlayerPawn, kit: Loadout) {
+        for (const slot of [CSGearSlot.RIFLE, CSGearSlot.PISTOL]) {
+            const w = pawn.FindWeaponBySlot(slot);
+            if (playersService.isValidEnt(w)) pawn.DestroyWeapon(w);
+        }
+        for (const name of WeaponService.LOADOUT_GRENADES) {
+            const held = pawn.FindWeapon(name);
+            if (playersService.isValidEnt(held) && !kit.weapons.includes(name)) pawn.DestroyWeapon(held);
+        }
+        // The flashbang goes last: given first, the fifth grenade after it can be refused.
+        const last = (name: string) => name === "weapon_flashbang" ? 1 : 0;
+        for (const name of [...kit.weapons].sort((a, b) => last(a) - last(b))) {
+            if (!WeaponService.LOADOUT_GRENADES.includes(name) || !pawn.FindWeapon(name)) pawn.GiveNamedItem(name, false);
+        }
+        // The respawn brings the default knife: the saved subclass again (only the host gets a custom one).
+        const knifeChanged = !!kit.knife && this.getWeaponDataName(this.findKnife(pawn)) !== kit.knife;
+        if (knifeChanged) this.equipWeaponOnPawn(pawn, kit.knife, { exactKnife: true });
+        // A body that was already dead has no health to give back.
+        if (kit.health > 0) pawn.SetHealth(kit.health);
+        pawn.SetArmor(kit.armor);
+        pawn.SetHasHelmet(kit.helmet);
+        pawn.SetHasDefuser(kit.defuser);
+        // Freshly created weapons only exist on the next tick (a new knife even takes it out later itself).
+        scheduler.waitForTicks(knifeChanged ? WeaponService.KNIFE_SETTLE_TICKS : 1).then(() => {
+            if (!playersService.isValidEnt(pawn) || kit.active === undefined) return;
+            const active = pawn.FindWeaponBySlot(kit.active);
+            if (playersService.isValidEnt(active)) pawn.SwitchToWeapon(active);
+        });
+    }
+
     getArmorState(pawn: CSPlayerPawn): ArmorState {
         if (pawn.GetArmor() <= 0) return "none";
         return pawn.HasHelmet() ? "helmet" : "kevlar";
@@ -2296,12 +2385,9 @@ class WeaponService {
         if (playersService.isValidEnt(player)) this.toggleWeaponMenu(player.GetPlayerSlot());
     }
 
-    onDisconnect(slot: number) { this.weaponMenuSlots.delete(slot); }
-
-    /** Console feedback and sound for the host; the other players get the sound. */
-    private feedbackTo(slot: number, message: string, ok: boolean) {
-        if (slot !== HOST_SLOT) { Sounds.playSound(ok ? "click" : "error", slot); return; }
-        if (ok) Feedback.click(message); else Feedback.error(message);
+    onDisconnect(slot: number) {
+        this.weaponMenuSlots.delete(slot);
+        this.lastLoadouts.delete(slot);
     }
 
     /** One player's weapon menu: owned / in-hand tiles, armor and kit (only what changed is sent). */
@@ -2349,22 +2435,22 @@ class WeaponService {
             // no armor -> kevlar -> kevlar + helmet -> no armor
             const next = ARMOR_STATES[MathUtil.cycleIndex(ARMOR_STATES.indexOf(this.getArmorState(pawn)), 1, ARMOR_STATES.length)];
             this.setArmorState(pawn, next);
-            this.feedbackTo(slot, `> Armor: ${ARMOR_STATE_NAME[next]}.`, true);
+            Feedback.toPlayer(slot, `> Armor: ${ARMOR_STATE_NAME[next]}.`, "click");
         } else if (itemKey === "item_defuser") {
             // The kit is not a weapon but a flag of the player: on / off.
             const has = !pawn.HasDefuser();
             pawn.SetHasDefuser(has);
-            this.feedbackTo(slot, `> Defuse kit: ${has ? "ON" : "OFF"}.`, true);
+            Feedback.toPlayer(slot, `> Defuse kit: ${has ? "ON" : "OFF"}.`, "click");
         } else {
             if (this.isGuestMenu(slot) && KNIFE_KEY_SET.has(itemKey)) return;
             // An item the player already has (this exact subclass) is taken away again; otherwise it is given.
             const owned = this.findMenuItem(pawn, itemKey);
             if (owned) {
                 this.removeWeapon(pawn, owned);
-                this.feedbackTo(slot, `> Removed ${itemKey}.`, true);
+                Feedback.toPlayer(slot, `> Removed ${itemKey}.`, "click");
             } else {
                 const ok = this.equipWeaponOnPawn(pawn, itemKey, { exactKnife: true });
-                this.feedbackTo(slot, ok ? `> Gave ${itemKey}.` : `Failed to give ${itemKey}.`, ok);
+                Feedback.toPlayer(slot, ok ? `> Gave ${itemKey}.` : `Failed to give ${itemKey}.`, ok ? "click" : "error");
             }
         }
         this.refreshWeaponMenuState(slot);
@@ -3105,6 +3191,8 @@ class LineupScanner {
         Console.ServerCommand(`volume 0`);
         TextUtil.printToConsole(`> Scan [${GrenadeCatalog.formatThrowName(this.throwType, this.throwClick)}]: ${this.totalScanAngles} projections.`);
         this.isScanning = true;
+        // Not updated during the scan (see GameLoop.runTick): hidden instead of staying up.
+        targetHints.hideAll();
         hudLayouts.updatePersistentOverlay();
     }
 
@@ -3232,33 +3320,53 @@ class LineupScanner {
     }
 
     // LINEUP: ZONE RENDERING
+    /** Every tick outside a scan: the zone boxes, and the zone being defined following the crosshair. */
     drawTargetZone(pawn: CSPlayerPawn | null | undefined) {
+        this.drawZoneBoxes(DebugDraw.TICK_LINE_SECONDS);
         const focusIdx = (Menus.isOpen("lineupTarget") && lineupMenus.LU_UI.targetRow === 1) ? lineupMenus.LU_UI.targetZoneIdx : lineupMenus.activeZoneIndex;
+        const z = lineupMenus.zones[focusIdx];
+        if (!z || z.points.length === 0 || z.points.length >= 3 || !pawn) return;
+        const [r, g, b] = ZONE_COLORS[focusIdx];
+        const sp = playersService.getAimTraceEnd(pawn);
+        if (z.points.length === 1) {
+            const p1 = z.points[0];
+            DebugDraw.drawLine(p1, {x:sp.x,y:sp.y,z:p1.z}, r, g, b);
+            DebugDraw.drawLine(sp, {x:sp.x,y:sp.y,z:p1.z}, Math.max(0, r-55), Math.max(0, g-55), Math.max(0, b-55));
+            DebugDraw.drawLine({x:p1.x,y:p1.y,z:p1.z},{x:sp.x,y:p1.y,z:p1.z}, r, g, b);
+            DebugDraw.drawLine({x:sp.x,y:p1.y,z:p1.z},{x:sp.x,y:sp.y,z:p1.z}, r, g, b);
+            DebugDraw.drawLine({x:sp.x,y:sp.y,z:p1.z},{x:p1.x,y:sp.y,z:p1.z}, r, g, b);
+            DebugDraw.drawLine({x:p1.x,y:sp.y,z:p1.z},{x:p1.x,y:p1.y,z:p1.z}, r, g, b);
+        } else {
+            const [p1, p2] = z.points;
+            const zLo = Math.min(p1.z, p2.z, sp.z);
+            const zHi = Math.max(p1.z, p2.z, sp.z);
+            DebugDraw.drawBoxEdges(
+                { x: Math.min(p1.x,p2.x), y: Math.min(p1.y,p2.y), z: zLo },
+                { x: Math.max(p1.x,p2.x), y: Math.max(p1.y,p2.y), z: zHi },
+                r, g, b
+            );
+        }
+    }
+
+    private static readonly ZONE_REDRAW_TICKS = 8;
+
+    /**
+     * During a scan the zones cannot change: their boxes are only drawn every ZONE_REDRAW_TICKS ticks, with lines that last
+     * one tick longer than that (so there is no gap between two draws).
+     */
+    drawZonesWhileScanning() {
+        if (this.scanTicksElapsed % LineupScanner.ZONE_REDRAW_TICKS === 0) {
+            // In game time, like the ticks (64 per second), so host_timescale does not matter.
+            this.drawZoneBoxes((LineupScanner.ZONE_REDRAW_TICKS + 1) / 64);
+        }
+    }
+
+    /** The boxes of all finished zones, in their colours; `duration` in game seconds. */
+    private drawZoneBoxes(duration: number) {
         for (let i = 0; i < MAX_ZONES; i++) {
             const z = lineupMenus.zones[i];
             const [r, g, b] = ZONE_COLORS[i];
-            if (z.min && z.max) DebugDraw.drawBoxEdges(z.min, z.max, r, g, b);
-            if (i === focusIdx && z.points.length > 0 && z.points.length < 3 && pawn) {
-                const sp = playersService.getAimTraceEnd(pawn);
-                if (z.points.length === 1) {
-                    const p1 = z.points[0];
-                    DebugDraw.drawLine(p1, {x:sp.x,y:sp.y,z:p1.z}, r, g, b);
-                    DebugDraw.drawLine(sp, {x:sp.x,y:sp.y,z:p1.z}, Math.max(0, r-55), Math.max(0, g-55), Math.max(0, b-55));
-                    DebugDraw.drawLine({x:p1.x,y:p1.y,z:p1.z},{x:sp.x,y:p1.y,z:p1.z}, r, g, b);
-                    DebugDraw.drawLine({x:sp.x,y:p1.y,z:p1.z},{x:sp.x,y:sp.y,z:p1.z}, r, g, b);
-                    DebugDraw.drawLine({x:sp.x,y:sp.y,z:p1.z},{x:p1.x,y:sp.y,z:p1.z}, r, g, b);
-                    DebugDraw.drawLine({x:p1.x,y:sp.y,z:p1.z},{x:p1.x,y:p1.y,z:p1.z}, r, g, b);
-                } else if (z.points.length === 2) {
-                    const [p1, p2] = z.points;
-                    const zLo = Math.min(p1.z, p2.z, sp.z);
-                    const zHi = Math.max(p1.z, p2.z, sp.z);
-                    DebugDraw.drawBoxEdges(
-                        { x: Math.min(p1.x,p2.x), y: Math.min(p1.y,p2.y), z: zLo },
-                        { x: Math.max(p1.x,p2.x), y: Math.max(p1.y,p2.y), z: zHi },
-                        r, g, b
-                    );
-                }
-            }
+            if (z.min && z.max) DebugDraw.drawBoxEdges(z.min, z.max, r, g, b, duration);
         }
     }
 
@@ -3320,15 +3428,18 @@ class ThrowTracker {
         const throwing = pawn.WasInputJustReleased(CSInputs.ATTACK) || pawn.WasInputJustReleased(CSInputs.ATTACK2) ||
             pawn.IsInputPressed(CSInputs.ATTACK)       || pawn.IsInputPressed(CSInputs.ATTACK2);
         if (!throwing) return state;
+        // Only read in full while a throw is going on: this runs for every player and bot each tick.
+        const inputs = readInputs(pawn);
+        const down = (input: CSInputs) => (inputs & input) !== 0;
         const s = state ?? this.newThrowInputState();
-        if (pawn.IsInputPressed(CSInputs.ATTACK))  s.leftclick  = true;
-        if (pawn.IsInputPressed(CSInputs.ATTACK2)) s.rightclick = true;
-        if (pawn.IsInputPressed(CSInputs.FORWARD)) s.forward    = true;
-        if (pawn.IsInputPressed(CSInputs.BACK))    s.backward   = true;
-        if (pawn.IsInputPressed(CSInputs.LEFT))    s.left       = true;
-        if (pawn.IsInputPressed(CSInputs.RIGHT))   s.right      = true;
-        if (pawn.IsInputPressed(CSInputs.DUCK))    s.duck       = true;
-        if (pawn.IsInputPressed(CSInputs.JUMP) || pawn.WasInputJustPressed(CSInputs.JUMP)) s.jump = true;
+        if (down(CSInputs.ATTACK))  s.leftclick  = true;
+        if (down(CSInputs.ATTACK2)) s.rightclick = true;
+        if (down(CSInputs.FORWARD)) s.forward    = true;
+        if (down(CSInputs.BACK))    s.backward   = true;
+        if (down(CSInputs.LEFT))    s.left       = true;
+        if (down(CSInputs.RIGHT))   s.right      = true;
+        if (down(CSInputs.DUCK))    s.duck       = true;
+        if (down(CSInputs.JUMP))    s.jump       = true;
         return s;
     }
 
@@ -3959,7 +4070,7 @@ class ExecuteRecorder {
     }
 
     private static readonly FRAME_FLOATS = ["x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"] as const;
-    private static readonly FRAME_FLAGS = ["duck", "shooting", "attacking2", "use", "inspect", "defuser", "keys"] as const;
+    private static readonly FRAME_FLAGS = ["duck", "defuser", "inputs"] as const;
 
     /** Same body state (floats within 0.0001, flags exactly): such a frame is not stored again. */
     private framesEqual(a: RecordingFrame | undefined, b: RecordingFrame | undefined): boolean {
@@ -3977,13 +4088,10 @@ class ExecuteRecorder {
             x: pos.x, y: pos.y, z: pos.z,
             pitch: ang.pitch, yaw: ang.yaw, roll: ang.roll,
             vx: vel.x, vy: vel.y, vz: vel.z,
-            duck:       playersService.isPawnDucking(pawn) ? 1 : 0,
-            shooting:   pawn.IsInputPressed(CSInputs.ATTACK) ? 1 : 0,
-            attacking2: pawn.IsInputPressed(CSInputs.ATTACK2) || pawn.WasInputJustPressed(CSInputs.ATTACK2) ? 1 : 0,
-            use:        pawn.IsInputPressed(CSInputs.USE) || pawn.WasInputJustPressed(CSInputs.USE) ? 1 : 0,
-            inspect:    pawn.IsInputPressed(CSInputs.LOOK_AT_WEAPON) || pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON) ? 1 : 0,
-            defuser:    pawn.HasDefuser() ? 1 : 0,
-            keys:       readPressedKeys(pawn),
+            // The pawn's duck state, not the duck key: it is still ducked a moment after the key is let go.
+            duck:    playersService.isPawnDucking(pawn) ? 1 : 0,
+            defuser: pawn.HasDefuser() ? 1 : 0,
+            inputs:  readInputs(pawn),
         };
 
         const last = rec.frames[rec.frames.length - 1];
@@ -4308,10 +4416,10 @@ class BotPlayback {
     private static readonly PLANT_HOLD_BEFORE = 0.1;
     private static readonly PLANT_HOLD_AFTER = 0.5;
 
-    /** The keys the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). */
-    getPlaybackKeys(pawn: CSPlayerPawn): number | null {
+    /** The inputs the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). */
+    getPlaybackInputs(pawn: CSPlayerPawn): number | null {
         const session = this.sessionOf(pawn);
-        return session ? session.recording.frames[session.frameIdx]?.keys ?? null : null;
+        return session ? session.recording.frames[session.frameIdx]?.inputs ?? null : null;
     }
 
     updateBotSession(session: BotSession, elapsed: number, playSounds: boolean = false) {
@@ -4394,7 +4502,8 @@ class BotPlayback {
         const frame = frames[frameIdx];
         if (!frame) return;
 
-        this.applyHeld(session, { duck: !!frame.duck, shoot: !!frame.shooting, attack2: !!frame.attacking2, use: !!frame.use }, holdPlant);
+        const down = (input: CSInputs) => (frame.inputs & input) !== 0;
+        this.applyHeld(session, { duck: !!frame.duck, shoot: down(CSInputs.ATTACK), attack2: down(CSInputs.ATTACK2), use: down(CSInputs.USE) }, holdPlant);
 
         // The defuse kit follows the recording's changes (bought, picked up, ...).
         const wantDefuser = !!frame.defuser;
@@ -4405,7 +4514,7 @@ class BotPlayback {
 
         // Inspecting is one press: each new press in the recording is one inspect.
         const ctrl = session.botController;
-        const wantInspect = !!frame.inspect;
+        const wantInspect = down(CSInputs.LOOK_AT_WEAPON);
         if (wantInspect && !session.lastInspectState && playersService.isValidEnt(ctrl)) bots.BotAnchors.inspect.pressOnce(pawn, ctrl);
         session.lastInspectState = wantInspect;
 
@@ -4530,8 +4639,7 @@ const GRENADE_SAVE_VERSION = 2;         // bump whenever the layout or the preci
 const GRENADE_SAVE_MAX_CHARS = 262144;  // soft cap per map; the oldest grenades are dropped first
 const GRENADE_SAVE_MIN_INTERVAL = 1.0;  // seconds between writes
 const GRENADE_SAVE_MAX_PATH = 100000;   // sanity limit while decoding
-const REPLAY_SAVE_VERSION = 3;          // replay export format; bump whenever the layout or the precision changes
-const REPLAY_SAVE_MIN_VERSION = 2;      // oldest format that can still be read (2: no key states, every frame reads as "no key down")
+const REPLAY_SAVE_VERSION = 4;          // replay export format; bump whenever the layout or the precision changes (older ones are not read)
 const REPLAY_TIME_PRECISION = 16777216; // 2^24 per second: lossless for float32 game times (see RecordingCodec)
 const REPLAY_POS_PRECISION = 1000;      // frame positions, step 0.001 units
 const REPLAY_ANG_PRECISION = 1000;      // frame view angles, step 0.001 degrees
@@ -4557,7 +4665,12 @@ class ByteWriter {
     }
 
     /** Signed varint via zigzag: 0, -1, 1, -2, 2 -> 0, 1, 2, 3, 4. */
-    int(n: number) { this.uint(n < 0 ? -2 * n - 1 : 2 * n); }
+    int(n: number) { this.uint(ByteWriter.zigzag(n)); }
+
+    /** A signed varint with a flag in its lowest bit: values from -31 to 31 still take one byte. */
+    intAndFlag(n: number, flag: boolean) { this.uint(ByteWriter.zigzag(n) * 2 + (flag ? 1 : 0)); }
+
+    private static zigzag(n: number): number { return n < 0 ? -2 * n - 1 : 2 * n; }
 
     static toBase64(bytes: number[]): string {
         const A = B64_ALPHABET;
@@ -4617,10 +4730,16 @@ class ByteReader {
         throw new Error("varint too long");
     }
 
-    int(): number {
+    int(): number { return ByteReader.unzigzag(this.uint()); }
+
+    /** Reads what `ByteWriter.intAndFlag` wrote. */
+    intAndFlag(): [value: number, flag: boolean] {
         const u = this.uint();
-        return u % 2 === 1 ? -(u + 1) / 2 : u / 2;
+        const flag = u % 2 === 1;
+        return [ByteReader.unzigzag((u - (flag ? 1 : 0)) / 2), flag];
     }
+
+    private static unzigzag(u: number): number { return u % 2 === 1 ? -(u + 1) / 2 : u / 2; }
 }
 
 /** De-duplicates repeated strings: entries store a small index instead of the text. */
@@ -4827,11 +4946,12 @@ class GrenadeHistoryCodec {
  *   version | string table (weapon names) | team | duration
  *   weapon changes : count | (time delta, weapon)*
  *   grenades       : count | (time delta, type, position, angles, velocity, angular velocity)*
- *   frames         : count | (flags, [keys,] time delta, position residual, angle deltas, velocity deltas)*
+ *   frames         : count | (time step + "state changed" flag, [state,] position residual, angle deltas, velocity deltas)*
+ *   plants         : count | (time delta)*
  *
- * `flags` has the duck / shooting / attacking2 bits, a "keys changed" bit and the use / inspect / defuse kit bits
- * (16 / 32 / 64, still one byte; older exports have them 0, older scripts ignore them, so the version stays): the key states (a bit per KEYPRESS_KEYS entry) are only
- * written in the frames where they differ from the frame before (one byte, two with the mouse buttons), which costs about 1%.
+ * A frame's state is one number: its inputs (the `CSInputs` bit mask, bits 0-12), the pawn's duck state (bit 13) and the
+ * defuse kit (bit 14). It is only written in the frames where it differs from the frame before; whether it does sits in the
+ * lowest bit of the time step (usually 0, so step and flag still take one byte together).
  *
  * Times are stored at 2^-24 s. Game time is a float32, so recorded times are exact multiples of that and survive
  * the round trip bit-for-bit. This matters: playback advances with `frames[i + 1].t <= elapsed`, so a time that is
@@ -4842,6 +4962,14 @@ class GrenadeHistoryCodec {
  * quantised values bit-for-bit. Shot events are not stored (nothing plays them back).
  */
 class RecordingCodec {
+    /** The bits of a frame's state above its inputs. */
+    private static readonly STATE_DUCK = 1 << INPUT_MASK_BITS;
+    private static readonly STATE_KIT  = 1 << (INPUT_MASK_BITS + 1);
+
+    private static frameState(f: RecordingFrame): number {
+        return f.inputs | (f.duck ? RecordingCodec.STATE_DUCK : 0) | (f.defuser ? RecordingCodec.STATE_KIT : 0);
+    }
+
     static encode(rec: Recording): string {
         const T = REPLAY_TIME_PRECISION, POS = REPLAY_POS_PRECISION, ANG = REPLAY_ANG_PRECISION;
         const VEL = REPLAY_VEL_PRECISION, G = GRENADE_SAVE_PRECISION;
@@ -4876,14 +5004,12 @@ class RecordingCodec {
         prevT = 0;
         let prevDt = 0;
         let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
-        let keys = 0;
+        let prevState = 0;
         rec.frames.forEach((f, i) => {
             const t = q(f.t, T);
-            const keysChanged = f.keys !== keys;
-            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0) | (keysChanged ? 8 : 0)
-                | (f.use ? 16 : 0) | (f.inspect ? 32 : 0) | (f.defuser ? 64 : 0));
-            if (keysChanged) { body.uint(f.keys); keys = f.keys; }
-            body.int((t - prevT) - prevDt);       // time step relative to the previous step
+            const state = RecordingCodec.frameState(f);
+            body.intAndFlag((t - prevT) - prevDt, state !== prevState);   // time step relative to the previous step
+            if (state !== prevState) { body.uint(state); prevState = state; }
             prevDt = t - prevT; prevT = t;
 
             const pos = [q(f.x, POS), q(f.y, POS), q(f.z, POS)];
@@ -4900,7 +5026,6 @@ class RecordingCodec {
             vel = v;
         });
 
-        // Appended last: older scripts stop reading before it, and older exports end before it (no plants).
         body.uint(rec.plants.length);
         prevT = 0;
         for (const p of rec.plants) {
@@ -4926,7 +5051,7 @@ class RecordingCodec {
         const VEL = REPLAY_VEL_PRECISION, G = GRENADE_SAVE_PRECISION;
         const r = ByteReader.fromBase64(packed);
         const version = r.uint();
-        if (version < REPLAY_SAVE_MIN_VERSION || version > REPLAY_SAVE_VERSION) throw new Error("unsupported replay version");
+        if (version !== REPLAY_SAVE_VERSION) throw new Error("unsupported replay version");
         const strings = StringTable.read(r);
 
         const team = playersService.normalizeTeam(r.uint());
@@ -4959,14 +5084,14 @@ class RecordingCodec {
         t = 0;
         let prevDt = 0;
         let p1 = [0, 0, 0], p2 = [0, 0, 0], ang = [0, 0, 0], vel = [0, 0, 0];
-        let keys = 0;
+        let state = 0;
         for (let i = 0; i < n; i++) {
-            const flags = r.uint();
-            if (flags & 8) {
-                keys = r.uint();
-                if (keys >= 1 << KEYPRESS_KEYS.length) throw new Error("implausible key state");
+            const [dtStep, stateChanged] = r.intAndFlag();
+            if (stateChanged) {
+                state = r.uint();
+                if (state >= RecordingCodec.STATE_KIT * 2) throw new Error("implausible frame state");
             }
-            prevDt += r.int();
+            prevDt += dtStep;
             t += prevDt;
 
             const pos = [0, 0, 0];
@@ -4987,17 +5112,15 @@ class RecordingCodec {
                 x: pos[0] / POS, y: pos[1] / POS, z: pos[2] / POS,
                 pitch: a[0] / ANG, yaw: a[1] / ANG, roll: a[2] / ANG,
                 vx: v[0] / VEL, vy: v[1] / VEL, vz: v[2] / VEL,
-                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1,
-                use: (flags >> 4) & 1, inspect: (flags >> 5) & 1, defuser: (flags >> 6) & 1, keys,
+                inputs: state & (RecordingCodec.STATE_DUCK - 1),
+                duck: state & RecordingCodec.STATE_DUCK ? 1 : 0, defuser: state & RecordingCodec.STATE_KIT ? 1 : 0,
             });
         }
 
         const plants: number[] = [];
-        if (!r.atEnd()) {
-            n = RecordingCodec.readCount(r);
-            t = 0;
-            for (let i = 0; i < n; i++) { t += r.int(); plants.push(t / T); }
-        }
+        n = RecordingCodec.readCount(r);
+        t = 0;
+        for (let i = 0; i < n; i++) { t += r.int(); plants.push(t / T); }
 
         return { grenades, weaponChanges, frames, plants, team, duration };
     }
@@ -5383,6 +5506,11 @@ class PositionStore {
         return { x: p.x, y: p.y, z: p.z, pitch: a.pitch, yaw: a.yaw, ducking: playersService.isPawnDucking(pawn) };
     }
 
+    /** A state from the state history as a teleport target (where a player stood, how it looked, whether it ducked). */
+    stateToTeleportEntry(state: PlayerState): TeleportEntry {
+        return { x: state.origin.x, y: state.origin.y, z: state.origin.z, pitch: state.angles.pitch, yaw: state.angles.yaw, ducking: state.ducking };
+    }
+
     private reseatFloatingBot(pawn: CSPlayerPawn, entry: TeleportEntry) {
         scheduler.waitForTicks(4).then(() => {
             if (!pawn.IsValid() || pawn.GetGroundEntity() !== undefined) return;
@@ -5398,14 +5526,15 @@ class PositionStore {
     }
 
     /** @param opts.duckHint show "Press [Duck]" for a ducking entry (default true; off when the caller already showed a combined hint). */
-    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean } = {}) {
+    /** `opts.velocity`: the pawn moves on with it after the teleport (the team switch); without it the pawn is stopped. */
+    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean, velocity?: Vec3 } = {}) {
         if (!entry) return;
         // On purpose: the negated angular velocity cancels the pawn's momentum. A zero velocity leaves the player sliding.
         const oldVelocity = targetPawn.GetAbsAngularVelocity();
         const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: 0 };
         const moveConfig: { position: Vec3, velocity: Vec3, angles?: Ang3 } = {
             position: { x: entry.x, y: entry.y, z: entry.z },
-            velocity: { x: -oldVelocity.x, y: -oldVelocity.y, z: -oldVelocity.z },
+            velocity: opts.velocity ?? { x: -oldVelocity.x, y: -oldVelocity.y, z: -oldVelocity.z },
         };
         if (!keepAngle) moveConfig.angles = { pitch: 0, yaw: entry.yaw, roll: 0 };
         targetPawn.Teleport(moveConfig);
@@ -7437,6 +7566,9 @@ class Toolbar {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         hudLayouts.setCachedText(layout, "pu_btn_zoom", "zoom_value_tb", TextUtil.boolText(this.zoomState));
+        const target = TeamSwitcher.otherTeam(playersService.getHostPawn()?.GetTeamNumber());
+        hudLayouts.setCachedText(layout, "cat_team", "team_target", target === TEAM_T ? "T" : "CT");
+        hudLayouts.setCachedText(layout, "pu_group_team", "team_hint", target === TEAM_T ? "Switch to Terrorist" : "Switch to Counter-Terrorist");
         const pawn = playersService.getHostPawn();
         hudLayouts.setCachedText(layout, "pu_btn_noclip", "noclip_value_tb", TextUtil.boolText(!!(pawn && pawn.IsNoclipping())));
         hudLayouts.setCachedText(layout, "pu_btn_c4_dmg_tb", "c4_dmg_value_tb", ["OFF", "A", "B"][cvars.c4DmgMode]);
@@ -7495,6 +7627,11 @@ class Toolbar {
             const cat = PU_TOOLBAR_CATEGORIES[this.PU_STATE.selectedCategoryIndex];
             if (!cat) return;
             hudLayouts.flashHudElement(cat.id, BUTTON_FLASH_TICKS);
+            if (cat.id === "cat_team") {
+                const host = playersService.getHostPawn()?.GetPlayerController();
+                if (playersService.isValidEnt(host)) teamSwitcher.switchTeam(host); else Feedback.error("Can't switch team: join a team first.");
+                return;
+            }
             if (cat.id === "cat_weaponmenu") { weapons.openWeaponMenu(); return; }
             if (cat.id === "cat_settings")    { settings.openSettingsMenu(); return; }
             this.PU_STATE.focus = "sub";
@@ -8334,7 +8471,7 @@ class ConsoleCommands {
     /** `-practiceutils`: closes every menu, stops playback/scans and removes all entities the script created. */
     private static shutdown() {
         spectator.stopAll("shutdown");
-        targetHints.stopAll();
+        targetHints.hideAll();
         ConsoleCommands.closeMenus();
         ConsoleCommands.stopPlaybackAndRecording();
         ConsoleCommands.hideToolbarAndSettings();
@@ -8666,13 +8803,12 @@ class KeypressDisplay {
         }
     }
 
-    /** Shows the speed and position of `pawn` and the keys in `keys` (a bit per KEYPRESS_KEYS entry) in one view. */
-    private renderView(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null, keys: number) {
+    /** Shows the speed and position of `pawn` and the keys of `inputs` (a `CSInputs` bit mask) in one view. */
+    private renderView(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null, inputs: number) {
         this.syncSpeed(layout, view, pawn);
         this.syncCoords(layout, view, pawn);
-        for (let i = 0; i < KEYPRESS_KEYS.length; i++) {
-            const panelId = KEYPRESS_KEYS[i].panelId;
-            const down = (keys & (1 << i)) !== 0;
+        for (const { panelId, input } of KEYPRESS_KEYS) {
+            const down = (inputs & input) !== 0;
             const left = view.holdLeft.get(panelId) ?? 0;
             view.holdLeft.set(panelId, down ? KeypressDisplay.RELEASE_HOLD_TICKS : Math.max(0, left - 1));
             this.setClass(layout, view, panelId, "Pressed", down || left > 0);
@@ -8697,7 +8833,7 @@ class KeypressDisplay {
             }
             // The host's panel is switched with its own settings (below); everybody else's is only open while it watches.
             if (slot !== HOST_SLOT) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", false);
-            this.renderView(layout, view, pawn, botPlayback.getPlaybackKeys(pawn) ?? readPressedKeys(pawn));
+            this.renderView(layout, view, pawn, botPlayback.getPlaybackInputs(pawn) ?? readInputs(pawn));
         }
     }
 
@@ -8738,7 +8874,7 @@ class KeypressDisplay {
         // While the host spectates, its panel shows what it watches (see updateViewers) instead of its own keys.
         if (!showOwn || hostSpectating) return;
         const livePawn = pawn && pawn.IsValid() ? pawn : null;
-        this.renderView(layout, this.ownView, livePawn, livePawn !== null ? readPressedKeys(livePawn) : 0);
+        this.renderView(layout, this.ownView, livePawn, livePawn !== null ? readInputs(livePawn) : 0);
     }
 }
 
@@ -8762,7 +8898,16 @@ class KeyOverlayView {
     }
 }
 
-type SpectateKit = { weapons: string[], active: CSGearSlot | undefined };
+/** What a player carries (see WeaponService.loadoutOf): kept over a respawn by spectating and by the team switch. */
+type Loadout = {
+    /** Rifle, pistol and grenades, by weapon name. */
+    weapons: string[],
+    /** The knife's exact subclass (the host's custom knife), or null. */
+    knife: string | null,
+    /** The gear slot in hand. */
+    active: CSGearSlot | undefined,
+    health: number, armor: number, helmet: boolean, defuser: boolean,
+};
 type SpectatePhase = "joining" | "watching" | "returning";
 type SpectateSession = {
     viewer: CSPlayerController,
@@ -8796,7 +8941,7 @@ type SpectateSession = {
     /** Where the viewer stood and what it carried: joining the spectators removes the pawn, the respawn starts from scratch. */
     saved: TeleportEntry,
     /** null: unknown (the player switched itself and its pawn had nothing left), so the respawn loadout is kept. */
-    kit: SpectateKit | null,
+    kit: Loadout | null,
     reopenToolbar: { category: number, sub: number } | null,
     hintTicks: number,
 };
@@ -8817,9 +8962,11 @@ class ObserverSpectator {
     static readonly MAX_DISTANCE = 2500;
     /** The observer pawn may only appear a tick or more after the team change. */
     /** Where the old pawn waits, far outside the map. */
-    private static readonly PARK_POSITION: Vec3 = { x: 50000, y: 50000, z: -50000 };
+    static readonly PARK_POSITION: Vec3 = { x: 50000, y: 50000, z: -50000 };
     private static readonly ZERO: Vec3 = { x: 0, y: 0, z: 0 };
     private static readonly JOIN_TIMEOUT = 1.5;
+    /** Ticks to wait at most, after a player's death, for the game to move it to the spectators it picked in the team menu. */
+    private static readonly SPECTATOR_WAIT_TICKS = 128;
     private static readonly RETURN_TIMEOUT = 5;
     private static readonly HINT_RESYNC_TICKS = 64;
     private static readonly HINT_PANEL = "pu_hint";
@@ -8827,7 +8974,6 @@ class ObserverSpectator {
     private static readonly HINT_BG_PANEL = "pu_hint_bg";
     /** Replaces the game's own spectator hint line at the bottom of the screen. */
     private static readonly HINT_TEXT = "[SPACE] Return to Play    ·    [MOUSE1] Next    ·    [MOUSE2] Previous    ·    [X] Names     ·    [CTRL] Map    ·    [H] Loadout";
-    private static readonly GRENADES = ["weapon_flashbang", "weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_decoy"];
 
     private sessions = new Map<number, SpectateSession>();
 
@@ -8905,7 +9051,7 @@ class ObserverSpectator {
         // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
         if (slot === HOST_SLOT && Menus.isActive("countdown")) playersService.togglePlayerFreeze(false, [pawn]);
         // Registered before the team change, so every way out below goes through finish().
-        const session = this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), ObserverSpectator.kitOf(pawn), now);
+        const session = this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now);
         TextUtil.printToConsoleDebug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
         // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
         // earshot and sight first. (The position to come back to was saved above.)
@@ -8922,32 +9068,34 @@ class ObserverSpectator {
     }
 
     /**
-     * OnPlayerTeamChanged: a player who joins the spectators itself (team menu) gets a session too, with the same view,
-     * bar and way back (SPACE, spectate_stop, picking a team) as one started with [TAB]. The switch has already killed its pawn,
-     * so its spot comes from its state history; its loadout is read from the pawn if that still carries one.
+     * OnPlayerKill: a player who joins the spectators itself (team menu) gets a session too, with the same view, bar and way
+     * back (SPACE, spectate_stop, picking a team) as one started with [TAB]. The game kills the pawn for it and moves the
+     * player a little later ("is joining the Spectators"); the team change event is not reliable for this, so a human who
+     * dies and is on the spectators shortly after has joined them. Its spot comes from its state history, its loadout from
+     * the last tick it was alive (the game strips the body before the death is reported).
      */
-    onTeamChanged(body: CSPlayerPawn | undefined, oldTeam: number) {
-        const viewer = body?.GetPlayerController();
-        if (!body || !playersService.isValidEnt(viewer) || viewer.IsBot() || !playersService.isPlayableTeam(oldTeam)) return;
+    onPlayerKill(body: CSPlayerPawn) {
+        const viewer = body.GetOriginalPlayerController();
+        const oldTeam = body.GetTeamNumber();
+        if (!playersService.isValidEnt(viewer) || viewer.IsBot() || !playersService.isPlayableTeam(oldTeam)) return;
         const slot = viewer.GetPlayerSlot();
-        // The script's own team changes ([TAB], and the way back) already belong to a session.
+        // The script's own team changes ([TAB], banish) already belong to a session.
         if (this.sessions.has(slot)) return;
         const last = playersService.stateHistoryOf(slot).at(-1);
-        const saved: TeleportEntry = last
-            ? { x: last.origin.x, y: last.origin.y, z: last.origin.z, pitch: last.angles.pitch, yaw: last.angles.yaw, ducking: last.ducking }
-            : positions.pawnToTeleportEntry(body);
-        const kit = ObserverSpectator.kitOf(body);
-        // Checked on the next tick, when the controller reports its new team.
-        scheduler.waitForTicks(1).then(() => {
+        const saved = last ? positions.stateToTeleportEntry(last) : positions.pawnToTeleportEntry(body);
+        const kit = weapons.lastLoadoutOf(slot);
+        // An ordinary death ends with the respawn instead.
+        const moved = () => !viewer.IsValid() || viewer.GetTeamNumber() !== oldTeam || body.IsAlive();
+        scheduler.waitUntil(moved, ObserverSpectator.SPECTATOR_WAIT_TICKS).then(() => {
             if (!viewer.IsValid() || this.sessions.has(slot) || viewer.GetTeamNumber() !== TEAM_SPECTATOR) return;
             TextUtil.printToConsoleDebug(`[spectate] ${viewer.GetPlayerName()}: joined the spectators itself (team ${oldTeam})`);
-            this.beginSession(viewer, body, null, true, oldTeam, saved, kit.weapons.length > 0 ? kit : null, Instance.GetGameTime());
+            this.beginSession(viewer, body, null, true, oldTeam, saved, kit, Instance.GetGameTime());
         });
     }
 
     /** Registers a session for a viewer that is joining (or has just joined) the spectators. */
     private beginSession(viewer: CSPlayerController, body: CSPlayerPawn, target: CSPlayerController | null, staysSpectator: boolean,
-                         team: PlayableTeam, saved: TeleportEntry, kit: SpectateKit | null, now: number): SpectateSession {
+                         team: PlayableTeam, saved: TeleportEntry, kit: Loadout | null, now: number): SpectateSession {
         const slot = viewer.GetPlayerSlot();
         const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideToolbarForMenu();
         const session: SpectateSession = {
@@ -9212,45 +9360,10 @@ class ObserverSpectator {
     private restore(s: SpectateSession, pawn: CSPlayerPawn) {
         try {
             positions.doTeleport(pawn, s.saved, false);
-            if (s.kit) ObserverSpectator.giveKit(pawn, s.kit);
+            if (s.kit) weapons.giveLoadout(pawn, s.kit);
         } catch (error) {
             this.report("restore", error);
         }
-    }
-
-    // ---- loadout --------------------------------------------------------------------------
-    /** The rifle, the pistol and the grenades a pawn carries, and which slot is in hand. */
-    private static kitOf(pawn: CSPlayerPawn): SpectateKit {
-        const carried = [
-            weapons.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.RIFLE)),
-            weapons.getWeaponDataName(pawn.FindWeaponBySlot(CSGearSlot.PISTOL)),
-            ...ObserverSpectator.GRENADES.filter(name => pawn.FindWeapon(name)),
-        ].filter((name): name is string => !!name);
-        const active = pawn.GetActiveWeapon();
-        return { weapons: carried, active: playersService.isValidEnt(active) ? active.GetData()?.GetGearSlot() : undefined };
-    }
-
-    /** Replaces what the respawned pawn carries by the kit. */
-    private static giveKit(pawn: CSPlayerPawn, kit: SpectateKit) {
-        for (const slot of [CSGearSlot.RIFLE, CSGearSlot.PISTOL]) {
-            const w = pawn.FindWeaponBySlot(slot);
-            if (playersService.isValidEnt(w)) pawn.DestroyWeapon(w);
-        }
-        for (const name of ObserverSpectator.GRENADES) {
-            const held = pawn.FindWeapon(name);
-            if (playersService.isValidEnt(held) && !kit.weapons.includes(name)) pawn.DestroyWeapon(held);
-        }
-        // The flashbang goes last: given first, the fifth grenade after it can be refused.
-        const last = (name: string) => name === "weapon_flashbang" ? 1 : 0;
-        for (const name of [...kit.weapons].sort((a, b) => last(a) - last(b))) {
-            if (!ObserverSpectator.GRENADES.includes(name) || !pawn.FindWeapon(name)) pawn.GiveNamedItem(name, false);
-        }
-        // Freshly created weapons only exist on the next tick.
-        scheduler.waitForTicks(1).then(() => {
-            if (!playersService.isValidEnt(pawn) || kit.active === undefined) return;
-            const active = pawn.FindWeaponBySlot(kit.active);
-            if (playersService.isValidEnt(active)) pawn.SwitchToWeapon(active);
-        });
     }
 
     // ---- hint line (per player) -------------------------------------------------------------
@@ -9372,8 +9485,8 @@ class TargetHints {
         }
     }
 
-    /** Script shutdown: back to the all-player state (hidden). */
-    stopAll() {
+    /** Script shutdown and lineup scans: back to the all-player state (hidden). They come back with the next update. */
+    hideAll() {
         const layout = hudLayouts.getHudLayout();
         if (layout) {
             for (const slot of this.shown.keys()) {
@@ -9425,6 +9538,8 @@ class GameLoop {
     }
 
     private static runTick() {
+        // First, before anything reacts to an input (a [TAB] spectate swaps the pawn away in this same tick).
+        if (SETTINGS.debugmode.value) GameLoop.logInputs();
         scheduler.runSchedulerTick();
         const pawn = playersService.getHostPawn();
         const now = Instance.GetGameTime();
@@ -9433,31 +9548,31 @@ class GameLoop {
         replayTransfer.update(now);
         spectator.update(now);
         nadeFollow.update(now);
-        targetHints.update();
 
-        if (scanner.isScanning) GameLoop.tickWhileScanning(pawn, now);
-        else GameLoop.tickNormally(pawn, now);
-
-        keypresses.update(pawn);
+        if (scanner.isScanning) {
+            GameLoop.tickWhileScanning(pawn, now);
+        } else {
+            targetHints.update();
+            GameLoop.tickNormally(pawn, now);
+            // Frozen during a scan: the host does not move, and the overlay shows the last values.
+            keypresses.update(pawn);
+        }
     }
 
-    /** While a lineup scan runs only the scan itself, grenade tracking and menu input are serviced. */
+    /** While a lineup scan runs only the scan itself (with its progress panel), the state history and menu input are serviced. */
     private static tickWhileScanning(pawn: CSPlayerPawn | null | undefined, now: number) {
         hudFeed.activeReplayTime = null;
         playersService.updateStateHistories();
-        if (pawn) {
-            throws.processGrenades(now);
-            menuInput.dispatchMenuInput(pawn);
-        }
-        scanner.drawTargetZone(pawn);
+        if (pawn) menuInput.dispatchMenuInput(pawn);
+        scanner.drawZonesWhileScanning();
         scanner.processScanPhysics(now);
-        lineupMenus.updateScanProgressPanel();
     }
 
     private static tickNormally(pawn: CSPlayerPawn | null | undefined, now: number) {
         recorder.updateExecuteState(pawn, now);
         recorder.refreshRecordLabel(now);
         playersService.updateStateHistories();
+        weapons.updateLastLoadouts();
         throws.updateAllPawnThrowInputs();
         floatingTexts.updateFloatingTexts();
         grenadeHistoryService.updateGrenadeHistoryTracking();
@@ -9484,6 +9599,28 @@ class GameLoop {
 
         settings.tickSettingsSync();
         hudFeed.updateHudMessages();
+    }
+
+    private static readonly LOGGED_INPUTS: [CSInputs, string][] = [
+        [CSInputs.FORWARD, "FORWARD"], [CSInputs.BACK, "BACK"], [CSInputs.LEFT, "LEFT"], [CSInputs.RIGHT, "RIGHT"],
+        [CSInputs.WALK, "WALK"], [CSInputs.DUCK, "DUCK"], [CSInputs.JUMP, "JUMP"], [CSInputs.USE, "USE"],
+        [CSInputs.ATTACK, "ATTACK"], [CSInputs.ATTACK2, "ATTACK2"], [CSInputs.RELOAD, "RELOAD"],
+        [CSInputs.SHOW_SCORES, "SHOW_SCORES"], [CSInputs.LOOK_AT_WEAPON, "LOOK_AT_WEAPON"],
+    ];
+
+    /**
+     * Debug mode: every press (+) and release (-) of every player and bot, in the console (WasInputJustPressed /
+     * WasInputJustReleased of each pawn). A spectator has no player pawn, so its inputs are not seen.
+     */
+    private static logInputs() {
+        for (const controller of playersService.getValidPlayers()) {
+            const pawn = controller.GetPlayerPawn();
+            if (!playersService.isValidEnt(pawn)) continue;
+            for (const [input, name] of GameLoop.LOGGED_INPUTS) {
+                if (pawn.WasInputJustPressed(input))  TextUtil.printToConsoleDebug(`[input] ${controller.GetPlayerName()}: +${name}`);
+                if (pawn.WasInputJustReleased(input)) TextUtil.printToConsoleDebug(`[input] ${controller.GetPlayerName()}: -${name}`);
+            }
+        }
     }
 
     private static refreshWeaponMenusPeriodically(now: number) {
@@ -9929,6 +10066,124 @@ class PropRestorer {
     }
 }
 
+/** What is put back on a player's pawn on its new team (see TeamSwitcher). */
+type TeamSwitchRestore = {
+    spot: TeleportEntry,
+    velocity?: Vec3,
+    loadout: Loadout | null,
+    /** The bots before the switch: one the game adds instead of a removed one is kicked again. */
+    botsBefore: Set<CSPlayerController>,
+};
+/** A switch started by the script (button, `.switch`): waiting for the player's pawn on `team`. */
+type PendingTeamSwitch = TeamSwitchRestore & { controller: CSPlayerController, team: PlayableTeam };
+
+/**
+ * Team switches between T and CT keep a player's spot, view and duck state (teamswitch_keepposition) and its loadout
+ * (teamswitch_keepweapon). Started by the toolbar's team button (the host) or `.switch` in the chat (any player), or made by
+ * the player itself through the game's team menu. Either way the game respawns the pawn on the new team; that respawn is
+ * where everything is put back. A team menu switch is recognised by the team in the state history (the last tick the
+ * player was alive), which also has its spot; its loadout is the one from that tick (WeaponService.lastLoadoutOf), and it
+ * does not keep its speed. Bots stay where they are: a bot the game removes for the team limit is gone, and none joins instead.
+ */
+class TeamSwitcher {
+    /** Ticks to wait at most for the player's pawn on the new team (script switches). */
+    private static readonly RESPAWN_WAIT_TICKS = 192;
+    /** Per player slot: the script's switch in progress. */
+    private pending = new Map<number, PendingTeamSwitch>();
+    /** Per human player slot: the bots at its last death, until it is alive again (the game kills the pawn for a team menu switch). */
+    private botsAtDeath = new Map<number, Set<CSPlayerController>>();
+
+    /** The playable team a player of `team` switches to. */
+    static otherTeam(team: number | undefined): PlayableTeam { return team === TEAM_T ? TEAM_CT : TEAM_T; }
+
+    /** Chat `.switch`: any player switches to the other team. */
+    onChat(player: CSPlayerController | undefined, text: string) {
+        if (text.trim().toLowerCase() === ".switch" && playersService.isValidEnt(player)) this.switchTeam(player);
+    }
+
+    /** The toolbar's team button and `.switch`: the player joins the other team. */
+    switchTeam(controller: CSPlayerController) {
+        const slot = controller.GetPlayerSlot();
+        const pawn = controller.GetPlayerPawn();
+        if (!playersService.isValidEnt(pawn) || !pawn.IsAlive() || !playersService.isPlayableTeam(pawn.GetTeamNumber())) {
+            Feedback.toPlayer(slot, "Can't switch team: join a team first.", "error"); return;
+        }
+        if (Menus.isActive("recording") || Menus.isActive("recordCountdown")) { Feedback.toPlayer(slot, "Can't switch team while recording.", "error"); return; }
+
+        const p: PendingTeamSwitch = {
+            controller, team: TeamSwitcher.otherTeam(pawn.GetTeamNumber()),
+            spot: positions.pawnToTeleportEntry(pawn), velocity: pawn.GetAbsVelocity(), loadout: weapons.loadoutOf(pawn),
+            botsBefore: new Set(playersService.getBots()),
+        };
+        this.pending.set(slot, p);
+        controller.JoinTeam(p.team);
+        // Normally onPlayerReset takes it within a tick; this only catches a respawn that never happens.
+        scheduler.waitUntil(() => this.pending.get(slot) !== p, TeamSwitcher.RESPAWN_WAIT_TICKS).then(done => {
+            if (done) return;
+            this.pending.delete(slot);
+            Feedback.toPlayer(slot, "Team switch failed.", "error");
+        });
+    }
+
+    /** OnPlayerKill: the bots before a human player's death, in case the game killed it for a team switch (see onPlayerReset). */
+    onPlayerKill(body: CSPlayerPawn) {
+        const controller = body.GetOriginalPlayerController();
+        if (!playersService.isValidEnt(controller) || controller.IsBot()) return;
+        TextUtil.printToConsoleDebug(`[teamswitch] ${controller.GetPlayerName()} died (team ${body.GetTeamNumber()})`);
+        this.botsAtDeath.set(controller.GetPlayerSlot(), new Set(playersService.getBots()));
+    }
+
+    onDisconnect(slot: number) {
+        this.pending.delete(slot);
+        this.botsAtDeath.delete(slot);
+    }
+
+    /**
+     * OnPlayerReset: the player's pawn on its new team. It is put back in the same tick, after all thinks (the spawn's own
+     * setup is done by then), so the spawn point is never shown.
+     */
+    onPlayerReset(pawn: CSPlayerPawn) {
+        const controller = pawn.GetPlayerController();
+        if (!playersService.isValidEnt(controller) || controller.IsBot() || !pawn.IsAlive()) return;
+        const slot = controller.GetPlayerSlot();
+        const team = pawn.GetTeamNumber();
+        const p = this.pending.get(slot);
+        const last = playersService.stateHistoryOf(slot).at(-1);
+        // Still where the player stood: the body's own reset for the team change, before the respawn.
+        const stoodAt = p?.spot ?? last?.origin;
+        if (stoodAt && MathUtil.vecMag(MathUtil.vecSub(pawn.GetAbsOrigin(), stoodAt)) < 1) return;
+        const botsBefore = this.botsAtDeath.get(slot);
+        this.botsAtDeath.delete(slot);
+        if (p) {
+            if (p.controller !== controller || team !== p.team) return;
+            this.pending.delete(slot);
+            this.restore(pawn, slot, team, p);
+            return;
+        }
+        // A team menu switch: alive again, on the other playable team than in the last tick it was alive.
+        TextUtil.printToConsoleDebug(`[teamswitch] ${controller.GetPlayerName()} reset (team ${team}, last seen alive on team ${last?.team ?? "-"})`);
+        if (!last || last.team === team || !playersService.isPlayableTeam(team) || !playersService.isPlayableTeam(last.team)) return;
+        // Back from spectating: ObserverSpectator puts the player back itself.
+        if (spectator.isSpectating(slot)) return;
+        this.restore(pawn, slot, team, {
+            spot: positions.stateToTeleportEntry(last), loadout: weapons.lastLoadoutOf(slot),
+            botsBefore: botsBefore ?? new Set(playersService.getBots()),
+        });
+    }
+
+    private restore(pawn: CSPlayerPawn, slot: number, team: number, r: TeamSwitchRestore) {
+        Instance.QueueAfterThinks(() => {
+            if (!pawn.IsValid() || !pawn.IsAlive()) return;
+            if (SETTINGS.teamswitch_keepposition.value) positions.doTeleport(pawn, r.spot, false, { velocity: r.velocity });
+            if (SETTINGS.teamswitch_keepweapon.value && r.loadout) weapons.giveLoadout(pawn, r.loadout);
+            // No bot may join for one the game removed: newcomers go again, and the quota follows the bots that are left.
+            for (const bot of playersService.getBots()) if (!r.botsBefore.has(bot)) botManager.kick(bot);
+            botManager.requestSync();
+            Feedback.toPlayer(slot, `> Switched to ${team === TEAM_T ? "Terrorist" : "Counter-Terrorist"}.`, "success");
+        });
+    }
+}
+
 /**
  * Bomb sites can be planted at again without a new round. A site allows one plant per round (it is "consumed"; warmup has no
  * new round) and no input resets that, but a new site is not consumed. So the map's sites are recorded once, when the
@@ -9992,6 +10247,7 @@ class GameEvents {
     private static registerChat() {
         Instance.OnPlayerChat(({ player, text }) => {
             weapons.onChat(player, text);
+            teamSwitcher.onChat(player, text);
             replayTransfer.onChat(player, text);
         });
     }
@@ -10119,12 +10375,21 @@ class GameEvents {
         // The bot count only changes when somebody connects or disconnects: that is when bot_quota is checked.
         botManager.requestSync();
         Instance.OnPlayerConnect(() => botManager.requestSync());
-        Instance.OnPlayerTeamChanged(({ player, oldTeam }) => spectator.onTeamChanged(player, oldTeam));
+        Instance.OnPlayerTeamChanged(({ player }) => {
+            // The team button names the other team: on the next tick the controller reports the new one.
+            if (player?.GetOriginalPlayerController()?.GetPlayerSlot() === HOST_SLOT) scheduler.waitForTicks(1).then(() => toolbar.updateDynamicToolbarStates());
+        });
+        Instance.OnPlayerKill(({ player }) => {
+            if (!player?.IsValid()) return;
+            spectator.onPlayerKill(player);
+            teamSwitcher.onPlayerKill(player);
+        });
         Instance.OnPlayerActivate((event) => {
             if (event && event.player) hudLayouts.showWelcomeText(event.player.GetPlayerSlot());
         });
         Instance.OnPlayerReset((event) => {
             if (!event || !event.player || !event.player.IsValid()) return;
+            teamSwitcher.onPlayerReset(event.player);
             const controller = event.player.GetPlayerController();
             if (!playersService.isValidEnt(controller)) return;
             const slot = controller.GetPlayerSlot();
@@ -10139,6 +10404,7 @@ class GameEvents {
             if (slot !== undefined) {
                 spectator.onDisconnect(slot);
                 weapons.onDisconnect(slot);
+                teamSwitcher.onDisconnect(slot);
                 hudLayouts.forgetPlayer(slot);
                 playersService.clearStateHistory(slot);
                 bots.clearBotStatesForSlot(slot);
@@ -10236,5 +10502,6 @@ const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
 const bombSites = new BombSiteRestorer();
+const teamSwitcher = new TeamSwitcher();
 
 Bootstrap.start();
