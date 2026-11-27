@@ -58,48 +58,54 @@
                         </Button>
                     </Panel>
                     <Panel class="PuRow PuRow--alt">
+                        <Label class="PuRowLabel" text="  ↳ Keep weapon in hand on teleport" />
+                        <Button id="pu_toggle_postriangles_keepweapon" class="PuToggleButton">
+                            <Label class="PuToggleLabel" text="{s:postriangles_keepweapon_value}" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuRow">
                         <Label class="PuRowLabel" text="Spawn Squares" />
                         <Button id="pu_toggle_spawnsquares" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:spawnsquares_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow">
+                    <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
                         <Button id="pu_toggle_spawnsquares_keepangle" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:spawnsquares_keepangle_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow PuRow--alt">
+                    <Panel class="PuRow">
                         <Label class="PuRowLabel" text="No-Blind (block flashbangs)" />
                         <Button id="pu_toggle_noblind" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:noblind_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow">
+                    <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="Godmode (instant heal after damage)" />
                         <Button id="pu_toggle_godmode" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:godmode_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow PuRow--alt">
+                    <Panel class="PuRow">
                         <Label class="PuRowLabel" text="AutoRegen (sv_regeneration_force_on)" />
                         <Button id="pu_toggle_autoregen" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:autoregen_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow">
+                    <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="Mending (armor back to 100 when it drops)" />
                         <Button id="pu_toggle_mending" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:mending_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow PuRow--alt">
+                    <Panel class="PuRow">
                         <Label class="PuRowLabel" text="Autorepair Props (respawn broken windows / doors)" />
                         <Button id="pu_toggle_autorepair_props" class="PuToggleButton">
                             <Label class="PuToggleLabel" text="{s:autorepair_props_value}" />
                         </Button>
                     </Panel>
-                    <Panel class="PuRow">
+                    <Panel class="PuRow PuRow--alt">
                         <Label class="PuRowLabel" text="  ↳ Repair delay (ticks, 64 = 1 second)" />
                         <Panel id="pu_step_autorepair_delay" class="PuStepper">
                             <Button id="pu_dec_autorepair_delay" class="PuStepBtn"><Label text="-" /></Button>
@@ -107,7 +113,7 @@
                             <Button id="pu_inc_autorepair_delay" class="PuStepBtn"><Label text="+" /></Button>
                         </Panel>
                     </Panel>
-                    <Panel class="PuRow PuRow--alt">
+                    <Panel class="PuRow">
                         <Label class="PuRowLabel" text="Keypress Display (WASD, SPACE, SHIFT, CTRL, Mouse)" />
                         <Button id="pu_keys_move" class="PuToggleButton PuKeysMoveBtn">
                             <Label class="PuToggleLabel" text="Change Position" />
@@ -754,6 +760,10 @@
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_attack2" class="PuToolbar__Button PuToolbar__Button--dynamic">
                                     <Label class="PuToolButtonLabel" text="Attack2" />
+                                </Button>
+                                <Panel class="PuToolbar__Spacer" />
+                                <Button id="pu_btn_use" class="PuToolbar__Button PuToolbar__Button--dynamic">
+                                    <Label class="PuToolButtonLabel" text="Use" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_btn_duck" class="PuToolbar__Button PuToolbar__Button--dynamic">

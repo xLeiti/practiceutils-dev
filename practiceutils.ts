@@ -67,9 +67,19 @@ type GrenadeHistoryEntry = {
     path: Vec3[],
 };
 type ActiveFlash = { ent: Entity, lastPos: Vec3 | null };
-type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number, keys: number };
+type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, shooting: number, attacking2: number, use: number, inspect: number, defuser: number, keys: number };
 type WeaponChange = { time: number, weapon: string | null };
-type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], team: PlayableTeam, duration: number };
+/** `plants`: times the recorded player completed a bomb plant (a replaying bot's plant is held on until it completes too). */
+/**
+ * The buttons a replaying bot holds as recorded. Attack with a grenade in hand really pulls the pin and throws (the
+ * animation; its grenade is removed in OnGrenadeThrow, the recorded one is spawned at the recorded time instead). Older
+ * recordings stored only the press of attack2: a single press.
+ */
+type HeldButtons = { duck: boolean, shoot: boolean, attack2: boolean, use: boolean };
+const HELD_BUTTONS = ["duck", "shoot", "attack2", "use"] as const;
+const NO_HELD_BUTTONS: Readonly<HeldButtons> = { duck: false, shoot: false, attack2: false, use: false };
+
+type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], plants: number[], team: PlayableTeam, duration: number };
 type ExecuteMode = "bot" | "util";
 /** One player being recorded right now: `slot` is the index of the recording (P1 = 0), `controller` the player it belongs to. */
 type RecordSession = { slot: number, controller: CSPlayerController, rec: Recording };
@@ -82,9 +92,17 @@ type BotSession = {
     grenadeIdx: number,
     initialized: boolean,
     dead: boolean,
-    lastDuckState: boolean | number,
-    lastShootState: boolean,
-    lastAttack2State: boolean,
+    /** The buttons the bot holds right now (as last applied from the recording). */
+    held: HeldButtons,
+    lastInspectState: boolean,
+    /** Whether the bot has a defuse kit as last applied from the recording. */
+    lastDefuserState: boolean,
+    /** The bot is planting the bomb right now (OnBombPlantStart until OnBombPlant / OnBombPlantAbort). */
+    planting: boolean,
+    /** Its recording is over (others may still play): it has let go of everything and plays nothing more. */
+    finished: boolean,
+    /** Ticks left before its weapon is compared with the recording again (a weapon just equipped is still being drawn). */
+    equipWaitTicks: number,
 };
 type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration: number };
 /** `freeze`: the bodies that are held in place during the countdown (default: the host's). */
@@ -107,7 +125,6 @@ type ToolbarState = {
     selectedCategoryIndex: number,
     selectedSubIndex: number,
     categorySubIndices: Record<number, number>,
-    weaponMenuOpen: boolean,
 };
 type FireInputOptions = Omit<Parameters<typeof Entities.FireInput>[0], "name" | "input">;
 type OutputCallback = Parameters<typeof Entities.ConnectOutput>[0]["callback"];
@@ -171,6 +188,7 @@ const SETTINGS = {
     print_spotted:          boolSetting(false, "Print a chat message when a player spots an enemy (FOV + body-point traces)."),
     postriangles:           boolSetting(false, "Show teleportation triangle markers at saved positions."),
     postriangles_keepangle: boolSetting(false, "When teleporting via position triangle, keep player's current view angle."),
+    postriangles_keepweapon: boolSetting(false, "When teleporting via position triangle, keep the weapon in hand instead of taking out the position's weapon."),
     spawnsquares:           boolSetting(true, "Show teleportation squares at spawn points."),
     spawnsquares_keepangle: boolSetting(true, "When teleporting via spawn square, keep player's current view angle."),
     play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.)."),
@@ -514,7 +532,7 @@ const PU_TOOLBAR_CATEGORIES = [
             "pu_btn_placebots", "pu_btn_kickbots",
         ]},
     { id: "cat_bots", group: "pu_group_bots", buttons: [
-            "pu_btn_attack", "pu_btn_attack2", "pu_btn_duck", "pu_toggle_bot_mimic_tb", "pu_btn_mimic_yaw_tb",
+            "pu_btn_attack", "pu_btn_attack2", "pu_btn_use", "pu_btn_duck", "pu_toggle_bot_mimic_tb", "pu_btn_mimic_yaw_tb",
             "pu_btn_place",
             "pu_btn_banish_b", "pu_btn_placebots_b", "pu_btn_kickbots_b",
         ]},
@@ -550,7 +568,7 @@ const PU_TOOLBAR_CATEGORIES = [
 /** Settings shown as on/off buttons in the settings window (button id `pu_toggle_<name>`). */
 const SETTINGS_WINDOW_BOOLS: BoolSettingKey[] = [
     "xray", "godmode", "autoregen",
-    "postriangles", "postriangles_keepangle",
+    "postriangles", "postriangles_keepangle", "postriangles_keepweapon",
     "spawnsquares", "spawnsquares_keepangle",
     "noblind", "play_sounds",
     "print_damage", "print_flash", "print_nade", "print_spotted",
@@ -582,7 +600,8 @@ const TOOLBAR_COMMAND_BUTTONS = new Map([
     ["pu_btn_kickbots_b",     ["kickbots"]],
     ["pu_btn_duck",           ["bot_duck"]],
     ["pu_btn_attack",         ["bot_attack"]],
-    ["pu_btn_attack2",        ["bot_attack2"]],
+    ["pu_btn_attack2",        ["bot_attack2_tap"]],
+    ["pu_btn_use",            ["bot_use"]],
     ["pu_btn_place",          ["bot_place2"]],
     ["pu_btn_rethrow_last",   ["rethrow"]],
     ["pu_btn_rethrow_smoke",  ["rethrow", "smoke"]],
@@ -664,7 +683,10 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
     ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
     ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
-    ["bot_attack2 [name] [0/1]", "One-shot bot attack2 (crosshair or by name). Pass 0 to clear."],
+    ["bot_attack2 [name] [0/1]", "Toggle/set bot attack2 held (crosshair or by name)."],
+    ["bot_attack2_tap [name]", "Bot presses attack2 once, e.g. one zoom step (crosshair or by name)."],
+    ["bot_use [name] [0/1]", "Toggle/set bot use held (crosshair or by name): doors, defusing, picking up."],
+    ["bot_inspect [name]", "Bot inspects its weapon (crosshair or by name)."],
     ["bot_place2", "Place a bot at crosshair (auto-adds one if none exist)."],
     ["bot_weapon [name] [weapon]", "Give a weapon to a bot (crosshair or by name)."],
     ["kickbots", "Kick all bots."],
@@ -691,7 +713,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["prac_settings", "Toggle the fullscreen settings window."],
     ["-prac_hud", "Close the toolbar and settings window."],
     ["-practiceutils", "Clean up all entities created by the script."],
-    ["weaponmenu / wmenu", "Open/close the weapon/buy menu."],
+    ["weaponmenu / wmenu", "Open/close the weapon/buy menu. Every player can open its own with .weaponsmenu in the chat."],
 ];
 
 // ============================================================================
@@ -1223,6 +1245,16 @@ class CommandRegistry {
             Feedback.click(`> Bot ${t.controller.GetPlayerName()} ${value ? onText : offText}.`);
         });
     }
+
+    /** A one-press bot command (crosshair or by name): the button goes down until the bot has pressed it, then up. */
+    registerBotPressCommand(name: string, anchorState: BotAnchorState, text: string) {
+        this.registerCommand(name, (argStr) => {
+            const t = bots.resolveBotFlagTarget(argStr);
+            if (!t) return;
+            anchorState.pressOnce(t.pawn, t.controller);
+            Feedback.click(`> Bot ${t.controller.GetPlayerName()} ${text}.`);
+        });
+    }
 }
 
 // ============================================================================
@@ -1253,7 +1285,7 @@ type AutoClosableMenu = "settings" | "weaponMenu";
 const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     toolbar:         () => toolbar.PU_STATE.toolbarOpen,
     settings:        () => toolbar.PU_STATE.settingsOpen,
-    weaponMenu:      () => toolbar.PU_STATE.weaponMenuOpen,
+    weaponMenu:      () => weapons.isWeaponMenuOpen(HOST_SLOT),
     teleport:        () => teleportMenu.TP_STATE.open,
     lineupTarget:    () => lineupMenus.LU_UI.targetOpen,
     lineupScanSetup: () => lineupMenus.LU_UI.scanSetupOpen,
@@ -1799,12 +1831,27 @@ class BotManager {
 class BotService {
     private duckHintToken = 0;
 
-    // BOT DUCK + SHOOT + ATTACK2 STATE
-    private createBotAnchorState(prefix: string, entityClass: string) {
+    /** Ticks a release waits at most for the bot to be seen pressing the button (then the anchor goes anyway). */
+    private static readonly PRESS_CONFIRM_TICKS = 30;
+
+    // BOT BUTTON STATES (duck, attack, attack2, use, inspect)
+    /**
+     * A button of the bots' behavior tree (scripts/ai/practice/practiceutils.kv3): while an `entityClass` entity is parented to
+     * a bot, the bot's sensor branch for it presses the button. With `input` (the button the branch presses), a release waits
+     * until the bot was seen pressing it: the sensor needs a few ticks to notice a new anchor, so a press shorter than that
+     * (a tap in a replay, a one-shot) would otherwise be lost. A release then also stops right after the first press.
+     */
+    private createBotAnchorState(prefix: string, entityClass: string, input?: CSInputs) {
         /** Slot -> name of the anchor entity that exists (or is being created) for it. */
         const anchors = new Map<number, string>();
         /** Slots whose anchor is meant to exist right now. */
         const wanted = new Set<number>();
+        /** Slot -> game time its anchor was requested (`ent_create` runs after the tick: until then it can't be found). */
+        const requestedAt = new Map<number, number>();
+        /** Slot -> token of its release waiting for the press (a new press or release replaces it). */
+        const pendingRelease = new Map<number, number>();
+        let releaseToken = 0;
+        const pressedNow = (pawn: CSPlayerPawn) => !!input && (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input));
         /**
          * `ent_create` is a console command: it runs after the script's tick, not inside `set`. A kill that comes right behind it
          * (a shot of only a few ticks) finds nothing, and the anchor then appears and stays: the bot keeps shooting until the
@@ -1815,38 +1862,65 @@ class BotService {
                 scheduler.waitForTicks(ticks).then(() => { if (!wanted.has(slot)) EntityUtil.killByName(name); });
             }
         };
+        const removeNow = (slot: number) => {
+            const anchorName = `${prefix}_${slot}`;
+            pendingRelease.delete(slot);
+            wanted.delete(slot);
+            anchors.delete(slot);
+            EntityUtil.killByName(anchorName);
+            killLater(slot, anchorName);
+        };
         return {
             prefix,
             anchors,
             set(pawn: CSPlayerPawn, controller: CSPlayerController, enabled: boolean | number) {
                 if (!playersService.isValidEnt(pawn) || !playersService.isValidEnt(controller)) return;
                 const slot = controller.GetPlayerSlot();
-                const anchorName = `${prefix}_${slot}`;
-                EntityUtil.killByName(anchorName);
-                anchors.delete(slot);
                 if (!enabled) {
-                    wanted.delete(slot);
-                    killLater(slot, anchorName);
+                    if (!wanted.has(slot) || !input || pressedNow(pawn)) { removeNow(slot); return; }
+                    // Not pressed yet: the anchor stays until the bot is seen pressing (or the wait runs out).
+                    const token = ++releaseToken;
+                    pendingRelease.set(slot, token);
+                    let ticks = 0;
+                    const poll = () => {
+                        if (pendingRelease.get(slot) !== token) return;
+                        if (!pawn.IsValid() || pressedNow(pawn) || ++ticks >= BotService.PRESS_CONFIRM_TICKS) { removeNow(slot); return; }
+                        scheduler.waitForTicks(1).then(poll);
+                    };
+                    scheduler.waitForTicks(1).then(poll);
                     return;
                 }
+                // Pressed again before a pending release: the anchor that is still there keeps the button down.
+                pendingRelease.delete(slot);
+                const anchorName = `${prefix}_${slot}`;
+                if (wanted.has(slot) && anchors.has(slot)) {
+                    // Still there (or still being created): nothing to do. Gone with a dead pawn: created again below.
+                    const justRequested = Instance.GetGameTime() - (requestedAt.get(slot) ?? -Infinity) < 0.1;
+                    if (justRequested || playersService.isValidEnt(EntityUtil.findByName(anchorName))) return;
+                }
+                EntityUtil.killByName(anchorName);
                 wanted.add(slot);
                 const pawnName = weapons.ensurePawnName(pawn, slot);
                 Console.ServerCommand(
                     `ent_create ${entityClass} { targetname "${anchorName}" parentname "${pawnName}" parentAttachmentName weapon_center }`
                 );
                 anchors.set(slot, anchorName);
+                requestedAt.set(slot, Instance.GetGameTime());
             },
+            /** One press: on now, released as soon as the bot has pressed (inspect). */
+            pressOnce(pawn: CSPlayerPawn, controller: CSPlayerController) {
+                this.set(pawn, controller, true);
+                this.set(pawn, controller, false);
+            },
+            /** Removes the anchor at once (cleanup: no waiting for a press). */
             clear(slot: number) {
-                const anchorName = anchors.get(slot);
-                if (anchorName === undefined) return;
-                wanted.delete(slot);
-                EntityUtil.killByName(anchorName);
-                anchors.delete(slot);
-                killLater(slot, anchorName);
+                if (!anchors.has(slot)) return;
+                removeNow(slot);
             },
             isActive(controller: CSPlayerController | null | undefined) {
                 if (!playersService.isValidEnt(controller)) return false;
                 const slot = controller.GetPlayerSlot();
+                if (pendingRelease.has(slot)) return false;
                 const anchorName = anchors.get(slot);
                 if (anchorName === undefined) return false;
                 const anchor = EntityUtil.findByName(anchorName);
@@ -1856,39 +1930,21 @@ class BotService {
         };
     }
 
+    /** The entity classes must match the sensors in practiceutils.kv3. */
     BotAnchors = {
         duck:    this.createBotAnchorState("pu_duckhelper",    "info_choreo_anchor"),
-        shoot:   this.createBotAnchorState("pu_shoothelper",   "info_target_choreo"),
-        attack2: this.createBotAnchorState("pu_attack2helper", "info_data"),
+        shoot:   this.createBotAnchorState("pu_shoothelper",   "info_target_choreo",           CSInputs.ATTACK),
+        attack2: this.createBotAnchorState("pu_attack2helper", "info_data",                    CSInputs.ATTACK2),
+        use:     this.createBotAnchorState("pu_usehelper",     "info_dynamic_shadow_hint_box", CSInputs.USE),
+        inspect: this.createBotAnchorState("pu_inspecthelper", "info_dynamic_shadow_hint",     CSInputs.LOOK_AT_WEAPON),
     };
 
-    ALL_BOT_ANCHORS = [this.BotAnchors.duck, this.BotAnchors.shoot, this.BotAnchors.attack2];
+    ALL_BOT_ANCHORS = Object.values(this.BotAnchors);
 
     clearBotStatesForSlot(slot: number) { for (const a of this.ALL_BOT_ANCHORS) a.clear(slot); }
 
     clearAllBotStates() {
         for (const a of this.ALL_BOT_ANCHORS) for (const slot of Array.from(a.anchors.keys())) a.clear(slot);
-    }
-
-    doOneShotAttack2(pawn: CSPlayerPawn, controller: CSPlayerController) {
-        this.BotAnchors.attack2.set(pawn, controller, true);
-        const slot = controller.GetPlayerSlot();
-        let attempts = 0;
-        const poll = () => {
-            if (!controller.IsValid() || !pawn.IsValid()) { this.BotAnchors.attack2.clear(slot); return; }
-            if (pawn.WasInputJustPressed(CSInputs.ATTACK2) || pawn.IsInputPressed(CSInputs.ATTACK2)) {
-                this.BotAnchors.attack2.clear(slot);
-                return;
-            }
-            if (++attempts >= 30) { this.BotAnchors.attack2.clear(slot); return; }
-            scheduler.waitForTicks(1).then(poll);
-        };
-        scheduler.waitForTicks(1).then(poll);
-    }
-
-    botHoldingGrenade(pawn: CSPlayerPawn): boolean {
-        const active = pawn.GetActiveWeapon();
-        return playersService.isValidEnt(active) && active.GetData()?.GetGearSlot() === CSGearSlot.GRENADES;
     }
 
     /** Drops the pending auto-hide of the last "Press [Duck]" hint. */
@@ -2064,9 +2120,10 @@ class WeaponService {
         });
     }
 
-    // True when the weapon in the pawn's hands is exactly this one (compared by weapon data name, so m4a1 != m4a1_silencer).
-    isHoldingWeapon(pawn: CSPlayerPawn, fullName: string): boolean {
-        return this.getWeaponDataName(pawn.GetActiveWeapon()) === fullName;
+    /** Whether `equipWeaponOnPawn(pawn, fullName)` would have nothing to do: that item is in hand (any knife for a knife). */
+    isHoldingRecordedWeapon(pawn: CSPlayerPawn, fullName: string): boolean {
+        const active = this.getWeaponDataName(pawn.GetActiveWeapon());
+        return WeaponService.isKnifeName(fullName) ? WeaponService.isKnifeName(active) : active === fullName;
     }
 
     static isKnifeName(fullName: string | null | undefined): boolean {
@@ -2078,6 +2135,13 @@ class WeaponService {
         const slot = WeaponService.gearSlotOf(fullName);
         const candidate = slot !== null ? pawn.FindWeaponBySlot(slot) : pawn.FindWeapon(fullName);
         return this.getWeaponDataName(candidate) === fullName ? candidate! : null;
+    }
+
+    /** The pawn's copy of exactly this weapon menu item (by subclass: m4a1 != m4a1_silencer, each knife its own), or null. */
+    private findMenuItem(pawn: CSPlayerPawn, fullName: string): CSWeaponBase | null {
+        if (!WeaponService.isKnifeName(fullName)) return this.findOwnedWeapon(pawn, fullName);
+        const knife = this.findKnife(pawn);
+        return knife && this.getWeaponDataName(knife) === fullName ? knife : null;
     }
 
     // The pawn's knife (any subclass), or null. The knife slot can also hold the Zeus, so the name is checked.
@@ -2139,7 +2203,10 @@ class WeaponService {
 
         const oldKnife = this.findKnife(pawn);
 
-        if (controller.IsBot()) {
+        // Only the host can get a custom knife (the workaround below gives it through the host's own `give`): bots and the
+        // other players get their own knife taken out, or a plain one.
+        const slot = controller.GetPlayerSlot();
+        if (controller.IsBot() || slot !== HOST_SLOT) {
             if (!oldKnife) {
                 pawn.GiveNamedItem("weapon_knife", true);
                 this.switchToKnifeDelayed(pawn);
@@ -2152,7 +2219,7 @@ class WeaponService {
         // The knife we have is good enough: just take it out.
         if (oldKnife && (!exactSubclass || this.getWeaponDataName(oldKnife) === fullName)) {
             this.switchToOwned(pawn, oldKnife);
-            if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
+            this.refreshWeaponMenuState(slot);
             return true;
         }
 
@@ -2166,7 +2233,7 @@ class WeaponService {
         Console.ServerCommand("alias pu_regenerate_weapon_skins regenerate_weapon_skins; pu_regenerate_weapon_skins");
         for (const knife of otherKnives) EntityUtil.fireOn(knife, "ChangeSubclass", { value: `${this.getWeaponDataName(knife)}` });
         this.switchToKnifeDelayed(pawn);
-        if (Menus.isOpen("weaponMenu")) this.refreshWeaponMenuState();
+        this.refreshWeaponMenuState(slot);
         return true;
     }
 
@@ -2183,56 +2250,124 @@ class WeaponService {
     }
 
     // HUD UI: WEAPON MENU
-    openWeaponMenu() {
-        if (!Menus.requestOpen("weaponMenu")) return;
-        hudLayouts.setOverlayPanel("weaponMenuOpen", "pu_weaponmenu", true, { after: this.refreshWeaponMenuState.bind(this) });
+    /** Player slots with the weapon menu open. Every player has its own; the host's is also the "weaponMenu" menu. */
+    private weaponMenuSlots = new Set<number>();
+
+    isWeaponMenuOpen(slot: number): boolean { return this.weaponMenuSlots.has(slot); }
+
+    /** The reduced weapon menu of the other players (no knives: only the host can get a custom knife). */
+    private isGuestMenu(slot: number): boolean { return slot !== HOST_SLOT; }
+
+    openWeaponMenu(slot: number = HOST_SLOT) {
+        if (this.weaponMenuSlots.has(slot)) return;
+        if (slot === HOST_SLOT && !Menus.requestOpen("weaponMenu")) return;
+        this.weaponMenuSlots.add(slot);
+        this.showWeaponMenu(slot, true);
     }
 
-    closeWeaponMenu() { hudLayouts.setOverlayPanel("weaponMenuOpen", "pu_weaponmenu", false); }
-
-    toggleWeaponMenu() {
-        if (Menus.isOpen("weaponMenu")) this.closeWeaponMenu(); else this.openWeaponMenu();
+    closeWeaponMenu(slot: number = HOST_SLOT) {
+        if (!this.weaponMenuSlots.delete(slot)) return;
+        this.showWeaponMenu(slot, false);
     }
 
-    refreshWeaponMenuState() {
-        if (!Menus.isOpen("weaponMenu")) return;
+    toggleWeaponMenu(slot: number = HOST_SLOT) {
+        if (this.weaponMenuSlots.has(slot)) this.closeWeaponMenu(slot); else this.openWeaponMenu(slot);
+    }
+
+    /** The window and the mouse cursor (input capture) for one player. */
+    private showWeaponMenu(slot: number, open: boolean) {
+        const layout = hudLayouts.getHudLayout();
+        if (layout) {
+            layout.SetHasClassForPlayer(slot, "pu_weaponmenu", "Hidden", !open);
+            if (open) layout.SetHasClassForPlayer(slot, "pu_weaponmenu", "NoKnives", this.isGuestMenu(slot));
+            layout.SetInputCaptureEnabled(slot, open);
+            if (open) this.refreshWeaponMenuState(slot);
+        }
+        if (slot === HOST_SLOT) hudLayouts.updatePersistentOverlay();
+        Sounds.playSound("click", slot);
+    }
+
+    refreshOpenWeaponMenus() { for (const slot of this.weaponMenuSlots) this.refreshWeaponMenuState(slot); }
+
+    /** Chat `.weaponsmenu` (or `.weaponmenu`): any player opens / closes its own weapon menu. */
+    onChat(player: CSPlayerController | undefined, text: string) {
+        const command = text.trim().toLowerCase();
+        if (command !== ".weaponsmenu" && command !== ".weaponmenu") return;
+        if (playersService.isValidEnt(player)) this.toggleWeaponMenu(player.GetPlayerSlot());
+    }
+
+    onDisconnect(slot: number) { this.weaponMenuSlots.delete(slot); }
+
+    /** Console feedback and sound for the host; the other players get the sound. */
+    private feedbackTo(slot: number, message: string, ok: boolean) {
+        if (slot !== HOST_SLOT) { Sounds.playSound(ok ? "click" : "error", slot); return; }
+        if (ok) Feedback.click(message); else Feedback.error(message);
+    }
+
+    /** One player's weapon menu: owned / in-hand tiles, armor and kit (only what changed is sent). */
+    refreshWeaponMenuState(slot: number = HOST_SLOT) {
+        if (!this.weaponMenuSlots.has(slot)) return;
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-        const pawn = playersService.getHostPawn();
+        const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
         if (!playersService.isValidEnt(pawn)) return;
 
         const activeName = this.getWeaponDataName(pawn.GetActiveWeapon());
-        for (const key of WEAPON_MENU_TILE_KEYS) {
+        for (const key of this.isGuestMenu(slot) ? WEAPON_MENU_ITEMS : WEAPON_MENU_TILE_KEYS) {
             const tileId = `pu_wm_${key}`;
-            layout.SetHasClass(tileId, "Equipped", playersService.isValidEnt(pawn.FindWeapon(key)));
-            layout.SetHasClass(tileId, "Active",   key === activeName);
+            const owned = key === "item_defuser" ? pawn.HasDefuser() : this.findMenuItem(pawn, key) !== null;
+            hudLayouts.setCachedPlayerClass(layout, slot, tileId, "Equipped", owned);
+            hudLayouts.setCachedPlayerClass(layout, slot, tileId, "Active",   key === activeName);
         }
 
         // Armor tile: icon, step dots and name follow the current state; gold ("Equipped") while any armor is worn.
         const armor = this.getArmorState(pawn);
         for (const state of ARMOR_STATES) {
-            layout.SetHasClass("pu_wm_armor_cycle", ARMOR_STATE_CLASS[state], armor === state);
-            layout.SetHasClass(`pu_wm_armor_dot_${state}`, "Active", armor === state);
+            hudLayouts.setCachedPlayerClass(layout, slot, "pu_wm_armor_cycle", ARMOR_STATE_CLASS[state], armor === state);
+            hudLayouts.setCachedPlayerClass(layout, slot, `pu_wm_armor_dot_${state}`, "Active", armor === state);
         }
-        layout.SetHasClass("pu_wm_armor_cycle", "Equipped", armor !== "none");
-        layout.SetDialogVariableString("pu_wm_armor_cycle", "armor_name", ARMOR_STATE_NAME[armor]);
+        hudLayouts.setCachedPlayerClass(layout, slot, "pu_wm_armor_cycle", "Equipped", armor !== "none");
+        hudLayouts.setCachedPlayerText(layout, slot, "pu_wm_armor_cycle", "armor_name", ARMOR_STATE_NAME[armor]);
     }
 
-    handleWeaponMenuClick(itemKey: string) {
-        const pawn = playersService.getHostPawn();
+    /** Destroys the weapon; if it was in hand, the next one (rifle, pistol, knife) is taken out instead. */
+    private removeWeapon(pawn: CSPlayerPawn, weapon: CSWeaponBase) {
+        const wasActive = pawn.GetActiveWeapon() === weapon;
+        pawn.DestroyWeapon(weapon);
+        if (!wasActive) return;
+        const next = [CSGearSlot.RIFLE, CSGearSlot.PISTOL, CSGearSlot.KNIFE]
+            .map(gearSlot => pawn.FindWeaponBySlot(gearSlot))
+            .find(w => w !== weapon && playersService.isValidEnt(w));
+        this.switchToWeaponSafe(pawn, next);
+    }
+
+    /** A tile clicked by the player in `slot`: it acts on that player's own pawn. */
+    handleWeaponMenuClick(itemKey: string, slot: number = HOST_SLOT) {
+        const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
         if (!playersService.isValidEnt(pawn)) return;
         if (itemKey === "armor_cycle") {
             // no armor -> kevlar -> kevlar + helmet -> no armor
             const next = ARMOR_STATES[MathUtil.cycleIndex(ARMOR_STATES.indexOf(this.getArmorState(pawn)), 1, ARMOR_STATES.length)];
             this.setArmorState(pawn, next);
-            Feedback.click(`> Armor: ${ARMOR_STATE_NAME[next]}.`);
+            this.feedbackTo(slot, `> Armor: ${ARMOR_STATE_NAME[next]}.`, true);
+        } else if (itemKey === "item_defuser") {
+            // The kit is not a weapon but a flag of the player: on / off.
+            const has = !pawn.HasDefuser();
+            pawn.SetHasDefuser(has);
+            this.feedbackTo(slot, `> Defuse kit: ${has ? "ON" : "OFF"}.`, true);
         } else {
-            // The weapon in hand is not given again; a knife tile always wants its exact subclass.
-            if (!WeaponService.isKnifeName(itemKey) && this.isHoldingWeapon(pawn, itemKey)) return;
-            if (this.equipWeaponOnPawn(pawn, itemKey, { exactKnife: true })) Feedback.click(`> Gave ${itemKey}.`);
-            else Feedback.error(`Failed to give ${itemKey}.`);
+            if (this.isGuestMenu(slot) && KNIFE_KEY_SET.has(itemKey)) return;
+            // An item the player already has (this exact subclass) is taken away again; otherwise it is given.
+            const owned = this.findMenuItem(pawn, itemKey);
+            if (owned) {
+                this.removeWeapon(pawn, owned);
+                this.feedbackTo(slot, `> Removed ${itemKey}.`, true);
+            } else {
+                const ok = this.equipWeaponOnPawn(pawn, itemKey, { exactKnife: true });
+                this.feedbackTo(slot, ok ? `> Gave ${itemKey}.` : `Failed to give ${itemKey}.`, ok);
+            }
         }
-        this.refreshWeaponMenuState();
+        this.refreshWeaponMenuState(slot);
     }
 }
 
@@ -2289,12 +2424,21 @@ class HudLayouts {
         this.sendIfChanged(`${panelId}|.${cls}`, on, () => layout.SetHasClass(panelId, cls, on));
     }
 
-    setCachedHostText(layout: HudLayout, panelId: string, varName: string, text: string) {
-        this.sendIfChanged(`host|${panelId}|${varName}`, text, () => layout.SetDialogVariableStringForPlayer(HOST_SLOT, panelId, varName, text));
+    setCachedPlayerText(layout: HudLayout, slot: number, panelId: string, varName: string, text: string) {
+        this.sendIfChanged(`${slot}|${panelId}|${varName}`, text, () => layout.SetDialogVariableStringForPlayer(slot, panelId, varName, text));
     }
 
-    setCachedHostClass(layout: HudLayout, panelId: string, cls: string, on: boolean) {
-        this.sendIfChanged(`host|${panelId}|.${cls}`, on, () => layout.SetHasClassForPlayer(HOST_SLOT, panelId, cls, on));
+    setCachedPlayerClass(layout: HudLayout, slot: number, panelId: string, cls: string, on: boolean) {
+        this.sendIfChanged(`${slot}|${panelId}|.${cls}`, on, () => layout.SetHasClassForPlayer(slot, panelId, cls, on));
+    }
+
+    setCachedHostText(layout: HudLayout, panelId: string, varName: string, text: string) { this.setCachedPlayerText(layout, HOST_SLOT, panelId, varName, text); }
+
+    setCachedHostClass(layout: HudLayout, panelId: string, cls: string, on: boolean) { this.setCachedPlayerClass(layout, HOST_SLOT, panelId, cls, on); }
+
+    /** A player left: what was sent to its slot no longer holds for the next player there. */
+    forgetPlayer(slot: number) {
+        for (const key of [...this.uiCache.keys()]) if (key.startsWith(`${slot}|`)) this.uiCache.delete(key);
     }
 
     private CachedLayout: HudLayout | null = null;
@@ -2374,7 +2518,7 @@ class HudLayouts {
         menuInput.updateMenuNav();
     }
 
-    setOverlayPanel(stateKey: 'settingsOpen' | 'toolbarOpen' | 'weaponMenuOpen', panelId: string, open: boolean, { before, after }: { before?: () => void, after?: () => void } = {}) {
+    setOverlayPanel(stateKey: 'settingsOpen' | 'toolbarOpen', panelId: string, open: boolean, { before, after }: { before?: () => void, after?: () => void } = {}) {
         toolbar.PU_STATE[stateKey] = open;
         const layout = this.getHudLayout();
         if (!layout) return;
@@ -3156,6 +3300,15 @@ class ThrowTracker {
 
     lastGrenades: Record<string, NadeData | null> = { last: null, smoke: null, flash: null, he: null, molotov: null, decoy: null };
 
+    /**
+     * The script's own grenades (replays, rethrows). OnGrenadeThrow may report one while it is being spawned (the flag) or
+     * later in the tick (the set), so both are checked: a grenade that is neither is a real throw.
+     */
+    private spawningOwnNade = false;
+    private ownNades = new WeakSet<Entity>();
+
+    isOwnNade(projectile: Entity): boolean { return this.spawningOwnNade || this.ownNades.has(projectile); }
+
     // LINEUP: PREVIEW / REFERENCE
     private newThrowInputState() {
         return { leftclick: false, rightclick: false, forward: false, backward: false, left: false, right: false, duck: false, jump: false };
@@ -3297,7 +3450,13 @@ class ThrowTracker {
      */
     spawnRecordedGrenade(g: NadeData, thrower: CSPlayerPawn | null = null) {
         const config = { type: g.type, position: g.position, angles: g.angles, velocity: g.velocity, angularVelocity: g.angularVelocity };
-        GrenadeCatalog.spawnProjectile(thrower ? { ...config, thrower } : config);
+        this.spawningOwnNade = true;
+        try {
+            const projectile = GrenadeCatalog.spawnProjectile(thrower ? { ...config, thrower } : config);
+            if (projectile) this.ownNades.add(projectile);
+        } finally {
+            this.spawningOwnNade = false;
+        }
     }
 
     /** A replayed grenade plus its radio call. `thrower` = the bot that throws it (bot mode); null = no owner (util mode). */
@@ -3500,6 +3659,7 @@ class ExecuteRecorder {
                 grenades: [],
                 weaponChanges: [],
                 frames: [],
+                plants: [],
                 team: playersService.normalizeTeam(pawn.GetTeamNumber()),
                 duration: 0,
             };
@@ -3799,7 +3959,7 @@ class ExecuteRecorder {
     }
 
     private static readonly FRAME_FLOATS = ["x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"] as const;
-    private static readonly FRAME_FLAGS = ["duck", "shooting", "attacking2", "keys"] as const;
+    private static readonly FRAME_FLAGS = ["duck", "shooting", "attacking2", "use", "inspect", "defuser", "keys"] as const;
 
     /** Same body state (floats within 0.0001, flags exactly): such a frame is not stored again. */
     private framesEqual(a: RecordingFrame | undefined, b: RecordingFrame | undefined): boolean {
@@ -3819,7 +3979,10 @@ class ExecuteRecorder {
             vx: vel.x, vy: vel.y, vz: vel.z,
             duck:       playersService.isPawnDucking(pawn) ? 1 : 0,
             shooting:   pawn.IsInputPressed(CSInputs.ATTACK) ? 1 : 0,
-            attacking2: pawn.WasInputJustPressed(CSInputs.ATTACK2) ? 1 : 0,
+            attacking2: pawn.IsInputPressed(CSInputs.ATTACK2) || pawn.WasInputJustPressed(CSInputs.ATTACK2) ? 1 : 0,
+            use:        pawn.IsInputPressed(CSInputs.USE) || pawn.WasInputJustPressed(CSInputs.USE) ? 1 : 0,
+            inspect:    pawn.IsInputPressed(CSInputs.LOOK_AT_WEAPON) || pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON) ? 1 : 0,
+            defuser:    pawn.HasDefuser() ? 1 : 0,
             keys:       readPressedKeys(pawn),
         };
 
@@ -3941,9 +4104,14 @@ class BotPlayback {
         session.weaponIdx = 0;
         session.grenadeIdx = 0;
         session.initialized = true;
-        session.lastDuckState = !!frame.duck;
-        session.lastShootState = false;
-        session.lastAttack2State = false;
+        session.held = { ...NO_HELD_BUTTONS, duck: !!frame.duck };
+        session.lastInspectState = false;
+        // Only a kit the recording shows is given: older recordings (no kit bit) leave the bot's own kit alone.
+        session.lastDefuserState = !!frame.defuser;
+        if (frame.defuser) pawn.SetHasDefuser(true);
+        session.planting = false;
+        session.finished = false;
+        session.equipWaitTicks = BotPlayback.EQUIP_SETTLE_TICKS;
         return true;
     }
 
@@ -3963,7 +4131,7 @@ class BotPlayback {
             frameIdx: 0, weaponIdx: 0, grenadeIdx: 0,
             initialized: false,
             dead: false,
-            lastDuckState: false, lastShootState: false, lastAttack2State: false,
+            held: { ...NO_HELD_BUTTONS }, lastInspectState: false, lastDefuserState: false, planting: false, finished: false, equipWaitTicks: 0,
         };
     }
 
@@ -4116,18 +4284,79 @@ class BotPlayback {
         }
     }
 
+    /** The running session this pawn plays back, if any. */
+    private sessionOf(pawn: Entity): BotSession | undefined {
+        for (const list of [this.botPlaybackState.sessions, this.recordingBotPlayback.sessions]) {
+            const session = list.find(s => !s.dead && s.initialized && s.botPawn === pawn);
+            if (session) return session;
+        }
+        return undefined;
+    }
+
+    isPlayingBack(pawn: Entity): boolean { return this.sessionOf(pawn) !== undefined; }
+
+    /** OnBombPlantStart / OnBombPlant / OnBombPlantAbort of a replaying bot. */
+    setPlanting(pawn: Entity, planting: boolean) {
+        const session = this.sessionOf(pawn);
+        if (session) session.planting = planting;
+    }
+
+    /**
+     * The bot's plant is held on from just before the recorded plant time (the recorded weapon switch / release can land in
+     * the same tick) until this long after it, which covers the bot's few ticks of delay; then the recording takes over again.
+     */
+    private static readonly PLANT_HOLD_BEFORE = 0.1;
+    private static readonly PLANT_HOLD_AFTER = 0.5;
+
     /** The keys the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). */
     getPlaybackKeys(pawn: CSPlayerPawn): number | null {
-        for (const list of [this.botPlaybackState.sessions, this.recordingBotPlayback.sessions]) {
-            for (const s of list) {
-                if (s.dead || !s.initialized || s.botPawn !== pawn) continue;
-                return s.recording.frames[s.frameIdx]?.keys ?? null;
-            }
-        }
-        return null;
+        const session = this.sessionOf(pawn);
+        return session ? session.recording.frames[session.frameIdx]?.keys ?? null : null;
     }
 
     updateBotSession(session: BotSession, elapsed: number, playSounds: boolean = false) {
+        if (session.finished) return;
+        this.playBotSession(session, elapsed, playSounds);
+        // Past the end of its recording the bot lets go of what it still holds, while the other bots play on.
+        if (elapsed > session.recording.duration) {
+            session.finished = true;
+            if (!session.dead) this.applyHeld(session, NO_HELD_BUTTONS);
+        }
+    }
+
+    /**
+     * Presses or lets go of each held button where `want` differs from what the bot holds. While a plant is held on
+     * (`holdPlant`), attack and use are not let go.
+     */
+    private applyHeld(session: BotSession, want: Readonly<HeldButtons>, holdPlant = false) {
+        const pawn = session.botPawn, ctrl = session.botController;
+        const hasCtrl = playersService.isValidEnt(ctrl);
+        for (const button of HELD_BUTTONS) {
+            const on = want[button];
+            if (on === session.held[button]) continue;
+            if (!on && holdPlant && (button === "shoot" || button === "use")) continue;
+            if (hasCtrl) bots.BotAnchors[button].set(pawn, ctrl, on);
+            session.held[button] = on;
+        }
+    }
+
+    /** Ticks a bot gets after an equip before its weapon is compared with the recording again. */
+    private static readonly EQUIP_SETTLE_TICKS = 8;
+
+    /**
+     * Keeps the bot on the recording's current weapon. Its own real throws use its grenades up and the game then switches
+     * weapons by itself, which the recording knows nothing about: it stores weapon names, so flash after flash is one entry.
+     * Never the C4: a planted bomb is gone for good and must not be given again.
+     */
+    private keepRecordedWeapon(session: BotSession, pawn: CSPlayerPawn) {
+        if (session.equipWaitTicks > 0) { session.equipWaitTicks--; return; }
+        const weapon = session.recording.weaponChanges[session.weaponIdx - 1]?.weapon;
+        if (!weapon || weapon === "weapon_c4" || weapons.isHoldingRecordedWeapon(pawn, weapon)) return;
+        weapons.equipWeaponOnPawn(pawn, weapon);
+        session.equipWaitTicks = BotPlayback.EQUIP_SETTLE_TICKS;
+    }
+
+    private playBotSession(session: BotSession, elapsed: number, playSounds: boolean) {
         const rec = session.recording;
 
         if (session.dead) return;
@@ -4141,7 +4370,19 @@ class BotPlayback {
         if (!session.initialized && !this.primeBotSession(session)) return;
         const pawn = session.botPawn;
 
-        session.weaponIdx = ExecuteRecorder.fireDue(rec.weaponChanges, session.weaponIdx, elapsed, wc => weapons.equipWeaponOnPawn(pawn, wc.weapon));
+        // The bot plants a few ticks behind the recording (its sensors react late), so the recorded end of a plant would cut
+        // the bot's plant off. While it plants and the recording has just completed a plant, what would cancel the plant
+        // (switching away from the C4, releasing attack / use) waits until the bot's plant is over. A fake plant (no
+        // completed plant in the recording) is cancelled as recorded.
+        const holdPlant = session.planting && rec.plants.some(t =>
+            elapsed >= t - BotPlayback.PLANT_HOLD_BEFORE && elapsed <= t + BotPlayback.PLANT_HOLD_AFTER);
+
+        if (!holdPlant) {
+            const weaponIdx = session.weaponIdx;
+            session.weaponIdx = ExecuteRecorder.fireDue(rec.weaponChanges, weaponIdx, elapsed, wc => weapons.equipWeaponOnPawn(pawn, wc.weapon));
+            if (session.weaponIdx !== weaponIdx) session.equipWaitTicks = BotPlayback.EQUIP_SETTLE_TICKS;
+            else this.keepRecordedWeapon(session, pawn);
+        }
         // the bot is the thrower
         session.grenadeIdx = ExecuteRecorder.fireDue(rec.grenades, session.grenadeIdx, elapsed, g => throws.spawnGrenadeWithRadio(pawn, g, playSounds));
 
@@ -4153,23 +4394,20 @@ class BotPlayback {
         const frame = frames[frameIdx];
         if (!frame) return;
 
-        const ctrl = session.botController;
-        const hasCtrl = playersService.isValidEnt(ctrl);
-        if (frame.duck !== session.lastDuckState) {
-            if (hasCtrl) bots.BotAnchors.duck.set(pawn, ctrl, frame.duck);
-            session.lastDuckState = frame.duck;
+        this.applyHeld(session, { duck: !!frame.duck, shoot: !!frame.shooting, attack2: !!frame.attacking2, use: !!frame.use }, holdPlant);
+
+        // The defuse kit follows the recording's changes (bought, picked up, ...).
+        const wantDefuser = !!frame.defuser;
+        if (wantDefuser !== session.lastDefuserState) {
+            pawn.SetHasDefuser(wantDefuser);
+            session.lastDefuserState = wantDefuser;
         }
 
-        // A bot holding a grenade must not fire: its throws come from the recording's grenade list.
-        const holdingGrenade = bots.botHoldingGrenade(pawn);
-        const wantShoot   = !holdingGrenade && !!frame.shooting;
-        const wantAttack2 = !holdingGrenade && !!frame.attacking2;
-        if (wantShoot !== session.lastShootState) {
-            if (hasCtrl) bots.BotAnchors.shoot.set(pawn, ctrl, wantShoot);
-            session.lastShootState = wantShoot;
-        }
-        if (wantAttack2 && !session.lastAttack2State && hasCtrl) bots.doOneShotAttack2(pawn, ctrl);
-        session.lastAttack2State = wantAttack2;
+        // Inspecting is one press: each new press in the recording is one inspect.
+        const ctrl = session.botController;
+        const wantInspect = !!frame.inspect;
+        if (wantInspect && !session.lastInspectState && playersService.isValidEnt(ctrl)) bots.BotAnchors.inspect.pressOnce(pawn, ctrl);
+        session.lastInspectState = wantInspect;
 
         const targetPos = { x: frame.x, y: frame.y, z: frame.z };
         const bodyAngles = { pitch: 0, yaw: frame.yaw, roll: 0 };
@@ -4345,6 +4583,8 @@ class ByteReader {
     private readonly bytes: number[];
     private pos = 0;
     constructor(bytes: number[]) { this.bytes = bytes; }
+
+    atEnd(): boolean { return this.pos >= this.bytes.length; }
 
     static fromBase64(str: string): ByteReader {
         const out: number[] = [];
@@ -4589,7 +4829,8 @@ class GrenadeHistoryCodec {
  *   grenades       : count | (time delta, type, position, angles, velocity, angular velocity)*
  *   frames         : count | (flags, [keys,] time delta, position residual, angle deltas, velocity deltas)*
  *
- * `flags` has the duck / shooting / attacking2 bits and a "keys changed" bit: the key states (a bit per KEYPRESS_KEYS entry) are only
+ * `flags` has the duck / shooting / attacking2 bits, a "keys changed" bit and the use / inspect / defuse kit bits
+ * (16 / 32 / 64, still one byte; older exports have them 0, older scripts ignore them, so the version stays): the key states (a bit per KEYPRESS_KEYS entry) are only
  * written in the frames where they differ from the frame before (one byte, two with the mouse buttons), which costs about 1%.
  *
  * Times are stored at 2^-24 s. Game time is a float32, so recorded times are exact multiples of that and survive
@@ -4639,7 +4880,8 @@ class RecordingCodec {
         rec.frames.forEach((f, i) => {
             const t = q(f.t, T);
             const keysChanged = f.keys !== keys;
-            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0) | (keysChanged ? 8 : 0));
+            body.uint((f.duck ? 1 : 0) | (f.shooting ? 2 : 0) | (f.attacking2 ? 4 : 0) | (keysChanged ? 8 : 0)
+                | (f.use ? 16 : 0) | (f.inspect ? 32 : 0) | (f.defuser ? 64 : 0));
             if (keysChanged) { body.uint(f.keys); keys = f.keys; }
             body.int((t - prevT) - prevDt);       // time step relative to the previous step
             prevDt = t - prevT; prevT = t;
@@ -4657,6 +4899,14 @@ class RecordingCodec {
             for (let k = 0; k < 3; k++) body.int(v[k] - vel[k]);
             vel = v;
         });
+
+        // Appended last: older scripts stop reading before it, and older exports end before it (no plants).
+        body.uint(rec.plants.length);
+        prevT = 0;
+        for (const p of rec.plants) {
+            const t = q(p, T);
+            body.int(t - prevT); prevT = t;
+        }
 
         const head = new ByteWriter();
         head.uint(REPLAY_SAVE_VERSION);
@@ -4737,11 +4987,19 @@ class RecordingCodec {
                 x: pos[0] / POS, y: pos[1] / POS, z: pos[2] / POS,
                 pitch: a[0] / ANG, yaw: a[1] / ANG, roll: a[2] / ANG,
                 vx: v[0] / VEL, vy: v[1] / VEL, vz: v[2] / VEL,
-                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1, keys,
+                duck: flags & 1, shooting: (flags >> 1) & 1, attacking2: (flags >> 2) & 1,
+                use: (flags >> 4) & 1, inspect: (flags >> 5) & 1, defuser: (flags >> 6) & 1, keys,
             });
         }
 
-        return { grenades, weaponChanges, frames, team, duration };
+        const plants: number[] = [];
+        if (!r.atEnd()) {
+            n = RecordingCodec.readCount(r);
+            t = 0;
+            for (let i = 0; i < n; i++) { t += r.int(); plants.push(t / T); }
+        }
+
+        return { grenades, weaponChanges, frames, plants, team, duration };
     }
 
     /** 32-bit FNV-1a of the encoded text; stored in each recording's `end` line to catch damaged files. */
@@ -5638,7 +5896,11 @@ class PositionMarkers {
                 continue;
             }
             const tri = this.findAimedPosTriangle(pawn);
-            if (tri) this.teleportToMarker(player, pawn, tri.entry, PositionMarkers.posHintName(tri.label), SETTINGS.postriangles_keepangle.value);
+            if (tri) {
+                // Keep Weapon: the position without its weapon, so the one in hand stays.
+                const entry = SETTINGS.postriangles_keepweapon.value ? { ...tri.entry, weapon: null } : tri.entry;
+                this.teleportToMarker(player, pawn, entry, PositionMarkers.posHintName(tri.label), SETTINGS.postriangles_keepangle.value);
+            }
         }
     }
 
@@ -7168,7 +7430,6 @@ class Toolbar {
     PU_STATE: ToolbarState = {
         settingsOpen: false, toolbarOpen: false, activeTab: "visuals", focus: "category",
         selectedCategoryIndex: 0, selectedSubIndex: 0, categorySubIndices: {},
-        weaponMenuOpen: false,
     };
 
     // HUD UI: TOOLBAR
@@ -7560,18 +7821,20 @@ class MenuInput {
 /** Routes clicks on the custom HUD layout (settings window, weapon menu, toolbar buttons). */
 class HudClickRouter {
     static register() {
-        Instance.OnCustomHudClicked(({ layout, buttonId }) => {
-            if (layout !== hudLayouts.getHudLayout()) return;
-            HudClickRouter.route(buttonId);
+        Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
+            if (layout !== hudLayouts.getHudLayout() || !playersService.isValidEnt(player)) return;
+            HudClickRouter.route(buttonId, player.GetPlayerSlot());
         });
     }
 
-    private static route(buttonId: string) {
-        if (buttonId === "pu_wm_close") { weapons.closeWeaponMenu(); return; }
+    private static route(buttonId: string, slot: number) {
+        // Every player has its own weapon menu; everything else is the host's.
+        if (buttonId === "pu_wm_close") { weapons.closeWeaponMenu(slot); return; }
         if (buttonId.startsWith("pu_wm_")) {
-            weapons.handleWeaponMenuClick(buttonId.substring("pu_wm_".length));
+            weapons.handleWeaponMenuClick(buttonId.substring("pu_wm_".length), slot);
             return;
         }
+        if (slot !== HOST_SLOT) return;
         if (buttonId === "pu_keys_move") { keypresses.startPositioning(); return; }
         if (buttonId === "pu_keys_box" || buttonId === "pu_keys_catcher") { keypresses.handleBoxClick(); return; }
         if (buttonId === "pu_settings_close") { settings.closeSettingsMenu(); return; }
@@ -7646,7 +7909,10 @@ class ConsoleCommands {
         commands.registerCommand("placebots", ConsoleCommands.placeBots);
         commands.registerBotStateCommand("bot_duck",   bots.BotAnchors.duck,  "now ducking",  "no longer ducking");
         commands.registerBotStateCommand("bot_attack", bots.BotAnchors.shoot, "now shooting", "no longer shooting");
-        commands.registerCommand("bot_attack2", ConsoleCommands.botAttack2);
+        commands.registerBotStateCommand("bot_attack2", bots.BotAnchors.attack2, "now holding attack2", "no longer holding attack2");
+        commands.registerBotStateCommand("bot_use",     bots.BotAnchors.use,     "now holding use",     "no longer holding use");
+        commands.registerBotPressCommand("bot_attack2_tap", bots.BotAnchors.attack2, "pressed attack2 once");
+        commands.registerBotPressCommand("bot_inspect",     bots.BotAnchors.inspect, "inspects its weapon");
         commands.registerCommand("bot_place2", ConsoleCommands.botPlace);
         commands.registerCommand("bot_weapon", ConsoleCommands.botWeapon);
         commands.registerCommand("banish", ConsoleCommands.banish);
@@ -7941,19 +8207,6 @@ class ConsoleCommands {
         // Teamless positions (saved while unassigned / spectating) take any bot that no T / CT position needs.
         const needs = entries.map(e => playersService.isPlayableTeam(e.team ?? 0) ? e.team as PlayableTeam : null);
         botManager.ensure(needs, n => `> Adding ${n} bot(s), waiting for spawn...`).then(() => bots.placeBotsOnHistory(entries));
-    }
-
-    private static botAttack2(argStr: string) {
-        const t = bots.resolveBotFlagTarget(argStr);
-        if (!t) return;
-        if (TextUtil.parseBool(t.flag) === false) {
-            bots.BotAnchors.attack2.clear(t.controller.GetPlayerSlot());
-            TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 cleared.`);
-        } else {
-            bots.doOneShotAttack2(t.pawn, t.controller);
-            TextUtil.printToConsole(`> Bot ${t.controller.GetPlayerName()} attack2 triggered.`);
-        }
-        Sounds.playSound("click");
     }
 
     private static botPlace() {
@@ -9227,17 +9480,16 @@ class GameLoop {
 
         cvars.syncCvarsFromEngine();
 
-        GameLoop.refreshWeaponMenuPeriodically(now);
+        GameLoop.refreshWeaponMenusPeriodically(now);
 
         settings.tickSettingsSync();
         hudFeed.updateHudMessages();
     }
 
-    private static refreshWeaponMenuPeriodically(now: number) {
-        if (!Menus.isOpen("weaponMenu")) return;
+    private static refreshWeaponMenusPeriodically(now: number) {
         if (now - GameLoop.lastWeaponMenuRefresh < WEAPON_MENU_REFRESH_INTERVAL) return;
         GameLoop.lastWeaponMenuRefresh = now;
-        weapons.refreshWeaponMenuState();
+        weapons.refreshOpenWeaponMenus();
     }
 }
 
@@ -9677,7 +9929,40 @@ class PropRestorer {
     }
 }
 
-/** Registers the game event callbacks (activation, grenades, player lifecycle, damage, chat). */
+/**
+ * Bomb sites can be planted at again without a new round. A site allows one plant per round (it is "consumed"; warmup has no
+ * new round) and no input resets that, but a new site is not consumed. So the map's sites are recorded once, when the
+ * script first activates, and after a bomb exploded or was defused they are removed and spawned again from the record, all
+ * of them in their recorded order: the game names them A / B by entity index.
+ */
+class BombSiteRestorer {
+    private snapshot: { name: string, model: string, origin: Vec3, angles: Ang3 }[] | null = null;
+
+    /** Records the map's bomb sites. Only the first call counts: later activations keep the original record. */
+    captureSnapshot() {
+        if (this.snapshot) return;
+        this.snapshot = EntityUtil.findByClass("func_bomb_target").map(site => ({
+            name: site.GetEntityName() || "",
+            model: (site as ModelEntity).GetModelName?.() || "",
+            origin: site.GetAbsOrigin(),
+            angles: site.GetAbsAngles(),
+        })).filter(s => s.model !== "");
+        TextUtil.printToConsoleDebug(`> BombSiteRestorer: recorded ${this.snapshot.length} bomb site(s).`);
+    }
+
+    respawnSites() {
+        const snapshot = this.snapshot;
+        if (!snapshot || snapshot.length === 0) return;
+        // A tick later: the bomb finishes its explosion / defuse with the sites it knows.
+        scheduler.waitForTicks(1).then(() => {
+            Console.ServerCommand("clear_bombs");
+            for (const site of EntityUtil.findByClass("func_bomb_target")) site.Remove();
+            Entities.Spawn(snapshot.map(s => ({ classname: "func_bomb_target", targetname: s.name, model: s.model, origin: s.origin, angles: s.angles })));
+        });
+    }
+}
+
+/** Registers the game event callbacks (activation, grenades, player lifecycle, damage, chat, bomb sites). */
 class GameEvents {
     static registerAll() {
         GameEvents.registerActivate();
@@ -9685,11 +9970,30 @@ class GameEvents {
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
         GameEvents.registerChat();
+        GameEvents.registerBomb();
+    }
+
+    // ---- bomb: recorded plants, replaying bots' plants, bomb sites ------------------------
+    private static registerBomb() {
+        Instance.OnBombPlantStart(({ planter }) => botPlayback.setPlanting(planter, true));
+        Instance.OnBombPlantAbort(({ planter }) => botPlayback.setPlanting(planter, false));
+        Instance.OnBombPlant(({ plantedC4 }) => {
+            const pawn = plantedC4.GetPlanter();
+            if (!pawn) return;
+            botPlayback.setPlanting(pawn, false);
+            recorder.findRecordSession(pawn)?.rec.plants.push(Instance.GetGameTime() - recorder.recordStartTime);
+        });
+        // Bomb sites are usable again after every bomb (warmup has no new round).
+        Instance.OnBombExplode(() => bombSites.respawnSites());
+        Instance.OnBombDefuse(() => bombSites.respawnSites());
     }
 
     // ---- chat: the replay import takes its file name from here ------------------
     private static registerChat() {
-        Instance.OnPlayerChat(({ player, text }) => replayTransfer.onChat(player, text));
+        Instance.OnPlayerChat(({ player, text }) => {
+            weapons.onChat(player, text);
+            replayTransfer.onChat(player, text);
+        });
     }
 
     // ---- map / script activation ------------------------------------------------
@@ -9702,6 +10006,7 @@ class GameEvents {
 
         // First thing: the map's own props, before the script spawns any prop_dynamic of its own.
         propRestorer.captureSnapshot();
+        bombSites.captureSnapshot();
 
         GameEvents.precacheResources();
 
@@ -9769,12 +10074,18 @@ class GameEvents {
     private static registerGrenadeThrow() {
         Instance.OnGrenadeThrow(({ projectile }) => {
             if (scanner.isScanning) return;
-            // Only real throws by humans count. The script's own grenades are skipped: replays and rethrows have no owner,
-            // and a grenade with a bot as thrower is a bot-mode replay (bot AI is off, bots never throw on their own).
+            // Only real throws by humans count. The script's own grenades are skipped: replays and rethrows have no owner
+            // or a replaying bot as thrower.
             const thrower = projectile.GetThrower();
             if (!playersService.isValidEnt(thrower)) return;
             const throwerController = thrower.GetPlayerController();
-            if (!playersService.isValidEnt(throwerController) || throwerController.IsBot()) return;
+            if (!playersService.isValidEnt(throwerController)) return;
+            if (throwerController.IsBot()) {
+                // A replaying bot really throws (for the animation), but its grenade flies from the recorded spot at the
+                // recorded time: that one is spawned by the replay, the real one goes. Other bot throws (bot_attack) stay.
+                if (!throws.isOwnNade(projectile) && botPlayback.isPlayingBack(thrower)) projectile.Remove();
+                return;
+            }
             const type = projectile.GetGrenadeType();
             const typeStr = GrenadeCatalog.getGrenadeTypeString(type);
 
@@ -9827,6 +10138,8 @@ class GameEvents {
             const slot = event?.playerSlot;
             if (slot !== undefined) {
                 spectator.onDisconnect(slot);
+                weapons.onDisconnect(slot);
+                hudLayouts.forgetPlayer(slot);
                 playersService.clearStateHistory(slot);
                 bots.clearBotStatesForSlot(slot);
                 spottedService.clearSpottedForSlot(slot);
@@ -9922,5 +10235,6 @@ const grenadeVisuals = new GrenadeVisualsMenu();
 const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
+const bombSites = new BombSiteRestorer();
 
 Bootstrap.start();

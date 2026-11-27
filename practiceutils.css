@@ -1205,7 +1205,7 @@
     width: fit-children;
     height: pu-item-height;
     margin: 4px 4px;
-    padding: 0px 7px;
+    padding: 0px 6px;
     vertical-align: middle;
     background-color: transparent;
     transition-property: background-color, brightness;
@@ -1223,15 +1223,15 @@
 
 .PuToolbar__Category--icon
 {
-    width: 40px;
-    min-width: 40px;
-    padding: 0px;
+    width: 30px;
+    min-width: 30px;
+    padding: 0px 5px;
 }
-.PuToolbar__Button--dynamic { min-width: 40px; }
+.PuToolbar__Button--dynamic { min-width: 40px; padding: 0px 5px; }
 .PuToolbar__Button--toggle
 {
     min-width: 40px;
-    padding: 0px 6px;
+    padding: 0px 5px;
     flow-children: none;
 }
 .PuToolbar__GhostLabel { opacity: 0; }
@@ -1367,6 +1367,9 @@
     world-blur: none;
 }
 .PuWindow.PuWeaponWindow:not(.Hidden) { sound: "UIPanorama.tab_settings_tab"; }
+/* The other players' menu: no knife column (only the host can get a custom knife); the window shrinks by it and its gap. */
+.PuWindow.PuWeaponWindow.NoKnives { width: 856px; }
+.PuWindow.PuWeaponWindow.NoKnives .PuWeaponCol--right { visibility: collapse; }
 
 /* Header */
 .PuWindow.PuWeaponWindow .PuHeader
