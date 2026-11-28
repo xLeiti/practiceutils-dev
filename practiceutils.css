@@ -509,6 +509,10 @@
     wash-color: pu-white;
 }
 .PuRecStatus .PuRecIcon { img-shadow: 1px 1px 1px 1 pu-shadow; }
+/* REPLAY / LOOP have two icons: the normal one, and the pause icon while the replay is paused (the script sets `Paused`). */
+.PuRecIcon--pause { visibility: collapse; }
+.PuRecStatus.Paused .PuRecIcon--run { visibility: collapse; }
+.PuRecStatus.Paused .PuRecIcon--pause { visibility: visible; }
 
 .PuRecTitle
 {
@@ -1907,6 +1911,8 @@
 
 /* GRENADE VISUALS: the toolbar's toggle buttons in one row; wide enough for three buttons, so the edge fade starts further out. */
 .PuLineup--nadevis { width: 520px; }
+/* The title sits as close above the menu as the titles of the MANAGE and import / export menus. */
+.PuLineup--nadevis .PuLineup__TopInfo { margin-bottom: 1px; }
 .PuLineup--nadevis .PuLineup__Body
 {
     opacity-brush: gradient(
@@ -1922,7 +1928,8 @@
 }
 
 .PuLineup .PuLineup__Row--vals:not(.Focused) { saturation: 1.0; brightness: 1.0; }
-.PuLineup .PuLineup__Row--vals .PuLineup__ColValue { color: #8c8c8cdd; }
+/* The values row of the rethrow history and the lineup result menu: the same white as the MANAGE menus' cells. */
+.PuLineup .PuLineup__Row--vals .PuLineup__ColValue { color: #ffffffdd; }
 .PuLineup .PuLineup__Row--zones:not(.Focused) { saturation: 1.0; }
 
 /* Grenade name tinted like its trail */
@@ -1960,6 +1967,255 @@
 .PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneMagenta   { color: pu-zone-magenta; }
 .PuLineup .PuLineup__CarouselItem.ZoneRed,
 .PuLineup--result .PuLineup__Row--vals .PuLineup__ColValue.ZoneRed       { color: pu-zone-red; }
+
+
+/* ==========================================================================
+   7g. REPLAY: MANAGE MENU (it takes the toolbar's place)
+   --------------------------------------------------------------------------
+   A header row and one row per recorded player (P1..P10; the rows of empty slots are Hidden). The background rows
+   (Body) and the content rows (Content) lie on top of each other and must have the same heights:
+     head 22 + divider 3 + n * 26.
+   The selected (Focused) row has a gold highlight whose gradient has the background's stops, so it fades out at the
+   edges the same way, and a white border around its swatch. A switched-off player is Inactive (dimmed, red status).
+   Columns: swatch 22 + PLAYER 38 + TEAM 30 + DURATION 48 + STATUS 58 + GRENADES 232 = 428px, centred, inside the part
+   of the 500px panel that is fully dark (7% - 93% = 430px). 232px fit the 6 grenade labels up to 3 x MOLOTOV +
+   3 x SMOKE (3 x ~34px + 3 x ~27px + 5 gaps of 8px + 8px padding); a list of longer names is cut off at the edge.
+   The swatch colours match MANAGE_ROW_COLORS in practiceutils.ts.
+   ========================================================================== */
+.PuLineup--manage { width: 500px; }
+/* The title sits as close above the menu as the titles of the import / export menus (PuTransfer__TopInfo--low) and GRENADE VISUALS. */
+.PuLineup--manage .PuLineup__TopInfo { margin-bottom: 1px; }
+.PuLineup--manage .PuLineup__Body
+{
+    opacity-brush: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #ffffff00 ),
+        color-stop( 0.02, #ffffff00 ),
+        color-stop( 0.07, #ffffffff ),
+        color-stop( 0.93, #ffffffff ),
+        color-stop( 0.98, #ffffff00 ),
+        to( #ffffff00 )
+    );
+}
+.PuLineup--manage .PuManage__BgHead { height: 22px; }
+.PuLineup--manage .PuManage__BgRow  { height: 26px; }
+.PuManage__BgRow.Hidden,
+.PuManage__Row.Hidden { visibility: collapse; }
+
+.PuManage__Head,
+.PuManage__Row
+{
+    width: 100%;
+    height: 26px;
+    flow-children: none;
+}
+.PuManage__Head { height: 22px; }
+
+.PuManage__Row
+{
+    transition-property: brightness;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+/* [USE] toggled the row: a short flash. */
+.PuManage__Row.Activated { brightness: 1.8; }
+
+/* The selection highlight (gold, like a selected toolbar button), faded out at the edges with the background's stops. */
+.PuManage__Highlight
+{
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    background-color: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #f5c84100 ),
+        color-stop( 0.02, #f5c84100 ),
+        color-stop( 0.07, #f5c84130 ),
+        color-stop( 0.93, #f5c84130 ),
+        color-stop( 0.98, #f5c84100 ),
+        to( #f5c84100 )
+    );
+    transition-property: opacity;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuManage__HighlightLine
+{
+    width: 100%;
+    height: 2px;
+    vertical-align: bottom;
+    background-color: gradient(
+        linear,
+        0% 0%, 100% 0%,
+        from( #f5c84100 ),
+        color-stop( 0.02, #f5c84100 ),
+        color-stop( 0.07, #f5c841dd ),
+        color-stop( 0.93, #f5c841dd ),
+        color-stop( 0.98, #f5c84100 ),
+        to( #f5c84100 )
+    );
+}
+.PuManage__Row.Focused .PuManage__Highlight { opacity: 1; }
+
+.PuManage__Cols
+{
+    width: fit-children;
+    height: 100%;
+    horizontal-align: center;
+    flow-children: right;
+}
+
+.PuManage__Cell,
+.PuManage__Nade
+{
+    vertical-align: center;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    text-transform: uppercase;
+    color: #ffffffdd;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
+}
+.PuManage__Cell
+{
+    text-align: center;
+    text-overflow: ellipsis;
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+.PuManage__Cell--player { width: 38px; }
+.PuManage__Cell--team     { width: 30px; }
+.PuManage__Cell--duration { width: 48px; }
+.PuManage__Cell--status { width: 58px; color: pu-msg-green; }
+/* Header of the grenade list: left-aligned over the first grenade. */
+.PuManage__Cell--nades
+{
+    width: 232px;
+    padding-left: 8px;
+    text-align: left;
+}
+
+.PuManage__Head .PuManage__Cell
+{
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff70;
+    text-shadow: none;
+}
+
+.PuManage__Row.Focused .PuManage__Cell--player { color: pu-gold; }
+
+/* The swatch and its empty slot in the header row: 12px + 5px on each side = 22px. */
+.PuManage__Swatch,
+.PuManage__SwatchSlot
+{
+    width: 12px;
+    height: 12px;
+    margin: 0px 5px;
+    vertical-align: center;
+}
+.PuManage__Swatch
+{
+    border-radius: 2px;
+    border: 1px solid #00000099;
+}
+.PuManage__Row.Focused .PuManage__Swatch { border: 1px solid #ffffffcc; }
+.PuManage__Swatch--1  { background-color: #ff5555; }
+.PuManage__Swatch--2  { background-color: #50c8ff; }
+.PuManage__Swatch--3  { background-color: #ffdc3c; }
+.PuManage__Swatch--4  { background-color: #5ae65a; }
+.PuManage__Swatch--5  { background-color: #eb64eb; }
+.PuManage__Swatch--6  { background-color: #ff9628; }
+.PuManage__Swatch--7  { background-color: #7878ff; }
+.PuManage__Swatch--8  { background-color: #3ce6c8; }
+.PuManage__Swatch--9  { background-color: #ff96be; }
+.PuManage__Swatch--10 { background-color: #ebebeb; }
+
+/* The grenade list: one label per grenade, cut off (not squeezed) at the column's edge. */
+.PuManage__Nades
+{
+    width: 232px;
+    height: 100%;
+    padding-left: 8px;
+    flow-children: right;
+    overflow: clip clip;
+}
+.PuManage__Nade
+{
+    margin-right: 8px;
+    font-size: 14px;
+    letter-spacing: 0px;
+}
+.PuManage__Nade.Hidden       { visibility: collapse; }
+.PuManage__Nade.Muted        { color: pu-text-muted; }
+.PuManage__Nade.NadeSmoke    { color: pu-nade-smoke; }
+.PuManage__Nade.NadeHe       { color: pu-nade-he; }
+.PuManage__Nade.NadeDecoy    { color: pu-nade-decoy; }
+.PuManage__Nade.NadeFlash    { color: pu-nade-flash; }
+.PuManage__Nade.NadeMolotov  { color: pu-nade-molotov; }
+
+.PuManage__Row.Inactive .PuManage__Cell { color: pu-text-dim; }
+.PuManage__Row.Inactive .PuManage__Cell--status { color: pu-msg-lred; }
+.PuManage__Row.Inactive .PuManage__Nade,
+.PuManage__Row.Inactive .PuManage__Swatch { opacity: 0.4; }
+.PuManage__Row.Inactive.Focused .PuManage__Cell--player { color: pu-gold-60; }
+
+
+/* ==========================================================================
+   7h. POS UTIL: MANAGE MENU (it takes the toolbar's place)
+   --------------------------------------------------------------------------
+   Same look as the REPLAY MANAGE menu (section 7g: fade, rows, highlight, swatch colours), 550px wide so the numbers get
+   room between them; these are only its own width and columns. Every cell keeps the menu's text size (15px, letter-spacing
+   1px). The number columns are just as wide as their longest realistic value (X / Y "-xxxx.xxx", Z "-xxx.xxx", yaw
+   "-xxx.xxx°", pitch "-xx.xxx°"), right-aligned so the decimal points line up, with a 16px gap in front (10px in front of X:
+   the weapon name is centred, so there is space beside it already). Their headers are centred over the column.
+     badge 30 + TEAM 30 + STANCE 46 + WEAPON 58 + 10 + X 48 + 16 + Y 48 + 16 + Z 42 + 16 + YAW 48 + 16 + PITCH 42 = 466px
+   (inside the 473px of the 550px panel that are fully dark, 7% - 93%). A value that is still wider shrinks to fit.
+   ========================================================================== */
+.PuLineup--posmanage { width: 550px; }
+
+/* Number badge in the row's colour (PuManage__Swatch--N), like the swatch in REPLAY: 20px + 5px on each side = 30px. */
+.PuPosBadge,
+.PuPosBadgeSlot
+{
+    width: 20px;
+    height: 16px;
+    margin: 0px 5px;
+    vertical-align: center;
+}
+.PuPosBadge
+{
+    border-radius: 3px;
+    border: 1px solid #00000099;
+}
+.PuManage__Row.Focused .PuPosBadge { border: 1px solid #ffffffcc; }
+.PuPosBadge__Num
+{
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 12px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    color: #0d1117;
+}
+
+.PuPosCell--team   { width: 30px; }
+.PuPosCell--stance { width: 46px; color: pu-text-muted; }
+.PuManage__Row.Crouched .PuPosCell--stance { color: pu-gold-light; }
+.PuPosCell--weapon { width: 58px; }
+.PuPosCell--num
+{
+    margin-left: 16px;
+    text-align: right;
+    text-overflow: shrink;
+}
+.PuManage__Head .PuPosCell--num { text-align: center; }
+.PuPosCell--x      { width: 48px; margin-left: 10px; }
+.PuPosCell--y,
+.PuPosCell--yaw    { width: 48px; }
+.PuPosCell--z,
+.PuPosCell--pitch  { width: 42px; }
 
 
 /* ==========================================================================

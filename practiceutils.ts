@@ -1,4 +1,4 @@
-import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase, CSObserverMode, CustomCameraMode } from 'cs_script/point_script';
+import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSWeaponBase, CSPlantedC4, CSObserverMode, CustomCameraMode } from 'cs_script/point_script';
 
 // ============================================================================
 // TYPES
@@ -80,7 +80,6 @@ const HELD_BUTTONS = ["duck", "shoot", "attack2", "use"] as const;
 const NO_HELD_BUTTONS: Readonly<HeldButtons> = { duck: false, shoot: false, attack2: false, use: false };
 
 type Recording = { grenades: RecordedGrenade[], weaponChanges: WeaponChange[], frames: RecordingFrame[], plants: number[], team: PlayableTeam, duration: number };
-type ExecuteMode = "bot" | "util";
 /** One player being recorded right now: `slot` is the index of the recording (P1 = 0), `controller` the player it belongs to. */
 type RecordSession = { slot: number, controller: CSPlayerController, rec: Recording };
 type BotSession = {
@@ -103,8 +102,17 @@ type BotSession = {
     finished: boolean,
     /** Ticks left before its weapon is compared with the recording again (a weapon just equipped is still being drawn). */
     equipWaitTicks: number,
+    /**
+     * Replay time until which attack / use stay up: the bot finished a plant before the recording did (it planted on while the
+     * replay was paused), so the recording's plant buttons would make it shoot with the weapon it took out after the plant.
+     */
+    plantInputsOffUntil: number,
 };
 type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration: number };
+/** A spot on a replay path that gets a mark: where the player stood (at the path's height) and the way they looked (yaw, degrees). */
+type PathMark = { pos: Vec3, yaw: number };
+/** What the MANAGE menu draws for one recording: its path (split where the player was teleported), the start and every throw spot. */
+type RecordingPath = { runs: Vec3[][], start: PathMark | null, throws: PathMark[] };
 /** `freeze`: the bodies that are held in place during the countdown (default: the host's). */
 type CountdownOptions = { showIndicator?: string, maxDuration?: number, freeze?: CSPlayerPawn[] };
 type HudPart = [text: string | null, color: string | null, icon?: string];
@@ -117,6 +125,8 @@ type ThrowParams = {
     worldPosX: number, worldPosY: number, worldVelX: number, worldVelY: number, jumpVelZ: number,
 };
 type BotAnchorState = ReturnType<BotService['createBotAnchorState']>;
+/** A toolbar position: category index, button index in it, and the focused row ("category" = top row, "sub" = button row). */
+type ToolbarSelection = { category: number, sub: number, focus: string };
 type ToolbarState = {
     settingsOpen: boolean,
     toolbarOpen: boolean,
@@ -197,7 +207,7 @@ const SETTINGS = {
     floating_damage_text:   boolSetting(true, "Show floating damage numbers in the world when dealing damage."),
     noblind:                boolSetting(true, "Prevent flashbangs from blinding players."),
     bot_mimic:              boolSetting(false, "Enable bot_mimic — bots mirror your movement/aim."),
-    exec_countdown:         boolSetting(true, "Play a 3-second countdown before recording/replay starts (not loop)."),
+    exec_countdown:         boolSetting(true, "Play a 3-second countdown before recording/replay starts (a looping replay only gets it before its first run)."),
 };
 
 /** Every setting name; misspelling one anywhere in the script is now a compile error. */
@@ -310,6 +320,36 @@ const SCAN_STEP_MIN = 0.02;
 const SCAN_STEP_MAX = 5;
 const MAX_GRENADE_HISTORY = 30;
 const MAX_EXECUTE_SLOTS = 10;
+/**
+ * MANAGE menu: grenade labels per row (pu_rm_nade_<row>_0..N-1). More grenades than that: the last label reads "+3". The column
+ * is as wide as 3 x MOLOTOV + 3 x SMOKE; a list of longer names is cut off at its edge.
+ */
+const MANAGE_NADE_SLOTS = 6;
+/**
+ * The colour of each row of the two MANAGE menus (REPLAY: P1..P10, POS UTIL: positions 1..10): its swatch / number badge
+ * and what is drawn for it in the world (path, triangle), see-through unless its row is selected. The css swatch classes
+ * PuManage__Swatch--1..10 (section 7g) use the same values.
+ */
+const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[] = [
+    [255,  85,  85],   // P1  red        #ff5555
+    [ 80, 200, 255],   // P2  sky blue   #50c8ff
+    [255, 220,  60],   // P3  yellow     #ffdc3c
+    [ 90, 230,  90],   // P4  green      #5ae65a
+    [235, 100, 235],   // P5  magenta    #eb64eb
+    [255, 150,  40],   // P6  orange     #ff9628
+    [120, 120, 255],   // P7  violet     #7878ff
+    [ 60, 230, 200],   // P8  teal       #3ce6c8
+    [255, 150, 190],   // P9  pink       #ff96be
+    [235, 235, 235],   // P10 white      #ebebeb
+];
+/** MANAGE menus: alpha (0-255) of what is drawn for the rows that are not selected (see-through, so the selected one stands out). */
+const MANAGE_OTHER_ALPHA = 35;
+/**
+ * MANAGE menus: how long a see-through line lasts: exactly one tick (1/64 s, exact in float), and it is drawn again every tick.
+ * So there is always the same number of copies on top of each other. Lines that outlive the next draw (as the opaque ones do)
+ * would double up for a moment at every draw: invisible when opaque, a flicker when see-through.
+ */
+const MANAGE_SEE_THROUGH_LINE_SECONDS = 1 / 64;
 const MAX_MESSAGES = 20;
 const HUD_SYNC_RATE = 3;
 const MESSAGE_LIFETIME = 8.0;
@@ -481,6 +521,22 @@ const POS_TRIANGLE_MAX_DISTANCE = 300;
 /** The position number lies flat in the triangle. Text lying flat reads along its yaw (top of the digits to the left of it), so -90 puts the top of the digits toward the first corner. */
 const POS_TRIANGLE_LABEL_YAW_OFFSET = -90;
 const POS_TRIANGLE_LABEL_FONT_SIZE = 128;
+/**
+ * MANAGE menus, what they draw in the world (see DebugDraw.drawViewTriangle): a saved position (POS UTIL) and the start of a
+ * recorded player (REPLAY) get a triangle around the spot, like a position triangle but with its sides MANAGE_MARK_GAP units
+ * further out (so it lies just around the position triangle of the same spot), with an arrow on the front corner in the view
+ * direction. The spots a grenade was thrown from get a smaller one. The position marks float as high over the feet position
+ * as the position triangles (MANAGE_MARK_LIFT); the replay paths and their marks lie low, just over the floor (MANAGE_PATH_LIFT).
+ */
+const MANAGE_MARK_GAP = 2;
+const MANAGE_MARK_RADIUS = POS_TRIANGLE_RADIUS + 2 * MANAGE_MARK_GAP;     // center to corner (twice the inradius)
+const MANAGE_MARK_ARROW = 16;
+const MANAGE_MARK_ARROW_HEAD = 6;
+const MANAGE_THROW_RADIUS = 12;
+const MANAGE_THROW_ARROW = 12;
+const MANAGE_THROW_ARROW_HEAD = 5;
+const MANAGE_MARK_LIFT = POS_TRIANGLE_HEIGHT_OFFSET;
+const MANAGE_PATH_LIFT = 2;
 const SPOTTED_FOV_DEG = 110;
 const SPOTTED_HALF_FOV_COS = Math.cos((SPOTTED_FOV_DEG / 2) * DEG2RAD);
 const SPOTTED_HALF_FOV_COS_SQ = SPOTTED_HALF_FOV_COS * SPOTTED_HALF_FOV_COS;
@@ -534,7 +590,7 @@ const PU_SETTINGS_TABS = [
 const PU_SETTINGS_PAGES = PU_SETTINGS_TABS.map(t => t.page);
 const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_pos", group: "pu_group_pos", buttons: [
-            "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_clear_last", "pu_btn_clear_all",
+            "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_pos_manage", "pu_btn_clear_all",
             "pu_btn_tp", "pu_btn_swap", "pu_btn_banish",
             "pu_btn_placebots", "pu_btn_kickbots",
         ]},
@@ -553,8 +609,8 @@ const PU_TOOLBAR_CATEGORIES = [
             "pu_btn_rethrow_history",
         ]},
     { id: "cat_execute", group: "pu_group_execute", buttons: [
-            "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_loop",
-            "pu_btn_exec_clear_last", "pu_btn_exec_clear_all", "pu_btn_exec_mode",
+            "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_pause", "pu_btn_exec_loop",
+            "pu_btn_exec_manage", "pu_btn_exec_clear_all",
             "pu_toggle_exec_countdown_tb", "pu_btn_exec_import", "pu_btn_exec_export",
         ]},
     { id: "cat_lineup", group: "pu_group_lineup", buttons: [
@@ -598,7 +654,6 @@ const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
 const TOOLBAR_COMMAND_BUTTONS = new Map([
     ["pu_btn_loadpos",        ["loadpos", "--pos 1 --player me"]],
-    ["pu_btn_clear_last",     ["clearpos", "1"]],
     ["pu_btn_clear_all",      ["clearpos", ""]],
     ["pu_btn_swap",           ["swap"]],
     ["pu_btn_banish",         ["banish"]],
@@ -625,6 +680,7 @@ const TOOLBAR_COMMAND_BUTTONS = new Map([
 const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined) => void> = new Map<string, (pawn: CSPlayerPawn | null | undefined) => void>([
     ["pu_btn_savepos", (pawn) => { if (pawn) positions.savePawnPosition(pawn); }],
     ["pu_btn_tp",      () => teleportMenu.openTeleportMenu()],
+    ["pu_btn_pos_manage", () => positionManager.openMenu()],
     ["pu_btn_noclip", (pawn) => {
         if (!pawn) return;
         const isNoclipping = pawn.IsNoclipping();
@@ -649,10 +705,10 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
     ["pu_btn_exec_record",     () => recorder.handleRecordAction()],
     ["pu_btn_exec_replay",     () => recorder.handleReplayAction()],
+    ["pu_btn_exec_pause",      () => recorder.handlePauseAction()],
     ["pu_btn_exec_loop",       () => recorder.handleLoopAction()],
-    ["pu_btn_exec_clear_last", () => recorder.handleClearLastAction()],
+    ["pu_btn_exec_manage",     () => replayManager.openMenu()],
     ["pu_btn_exec_clear_all",  () => recorder.handleClearAllAction()],
-    ["pu_btn_exec_mode",       () => recorder.toggleExecuteMode()],
     ["pu_btn_exec_import",     () => replayTransfer.openImportMenu()],
     ["pu_btn_exec_export",     () => replayTransfer.openExportMenu()],
     ["pu_btn_lineup_target",   () => lineupMenus.openTargetMenu()],
@@ -689,6 +745,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["printdamage [on/off]", "Toggle damage reporting."],
     ["printspotted [on/off]", "Print a chat message when a player spots an enemy."],
     ["clearpos [index]", "Clear saved position(s). Without index clears all."],
+    ["managepos", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
     ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
     ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
     ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
@@ -705,9 +762,10 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["tp [source] <target>", "Teleport source to target (default source is you)."],
     ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
     ["execute_record", "Start/stop recording an execute."],
-    ["execute_play", "Play the recorded execute."],
-    ["execute_loop", "Loop the recorded execute until stopped."],
-    ["execute_mode", "Toggle execute mode between UTIL and BOT."],
+    ["execute_play", "Start the replay of the active recordings, or abort the running one (also its countdown)."],
+    ["execute_pause", "Pause / unpause the running replay."],
+    ["execute_loop [on/off]", "Toggle LOOP: the replay starts over when it ends or all its bots are dead."],
+    ["execute_manage", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths."],
     ["execute_clear_last", "Clear the last recorded execute."],
     ["execute_clear_all", "Clear all recorded executes."],
     ["settings [--setting value ...]", "View or change settings."],
@@ -995,18 +1053,43 @@ class DebugDraw {
     /** How long a line lasts that is drawn again every tick (a little over one tick, 1/64 s). */
     static readonly TICK_LINE_SECONDS = 0.05;
 
-    static drawLine(v1: Vec3, v2: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS) {
-        Instance.DebugLine({ start: v1, end: v2, duration: dur, color: { r, g, b } });
+    /** `alpha` (0-255): left out, the line is opaque as before. */
+    static drawLine(v1: Vec3, v2: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS, alpha?: number) {
+        Instance.DebugLine({ start: v1, end: v2, duration: dur, color: alpha === undefined ? { r, g, b } : { r, g, b, a: alpha } });
     }
 
-    static drawBoxEdges(mn: Vec3, mx: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS) {
+    static drawBoxEdges(mn: Vec3, mx: Vec3, r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS, alpha?: number) {
         const c = [
             {x:mn.x,y:mn.y,z:mn.z}, {x:mx.x,y:mn.y,z:mn.z},
             {x:mx.x,y:mx.y,z:mn.z}, {x:mn.x,y:mx.y,z:mn.z},
             {x:mn.x,y:mn.y,z:mx.z}, {x:mx.x,y:mn.y,z:mx.z},
             {x:mx.x,y:mx.y,z:mx.z}, {x:mn.x,y:mx.y,z:mx.z},
         ];
-        for (const [a, b2] of DebugDraw.BOX_EDGES) DebugDraw.drawLine(c[a], c[b2], r, g, b, dur);
+        for (const [a, b2] of DebugDraw.BOX_EDGES) DebugDraw.drawLine(c[a], c[b2], r, g, b, dur, alpha);
+    }
+
+    /**
+     * "Someone stands here and looks that way": a flat equilateral triangle around `center` with its first corner pointing
+     * along `yaw` (degrees), like the position triangles, and an arrow that goes on from that corner, `arrow` units long with
+     * a head of `head` units, in the same direction.
+     */
+    static drawViewTriangle(center: Vec3, yaw: number, radius: number, arrow: number, head: number,
+                            r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS, alpha?: number) {
+        const rad = yaw * DEG2RAD;
+        const fx = Math.cos(rad), fy = Math.sin(rad);    // forward (the view direction on the ground)
+        const sx = -fy, sy = fx;                         // sideways
+        const at = (forward: number, side: number): Vec3 =>
+            ({ x: center.x + fx * forward + sx * side, y: center.y + fy * forward + sy * side, z: center.z });
+        const corners = [0, 120, 240].map(deg => {
+            const a = deg * DEG2RAD;
+            return at(Math.cos(a) * radius, Math.sin(a) * radius);
+        });
+        for (let k = 0; k < 3; k++) DebugDraw.drawLine(corners[k], corners[(k + 1) % 3], r, g, b, dur, alpha);
+        const tipAt = radius + arrow;
+        const tip = at(tipAt, 0);
+        DebugDraw.drawLine(corners[0], tip, r, g, b, dur, alpha);
+        DebugDraw.drawLine(tip, at(tipAt - head, head * 0.6), r, g, b, dur, alpha);
+        DebugDraw.drawLine(tip, at(tipAt - head, -head * 0.6), r, g, b, dur, alpha);
     }
 
     /** Bottom ring, top ring, verticals (corner indices of `drawBoxEdges`). */
@@ -1284,7 +1367,7 @@ class CommandRegistry {
 type MenuId =
     | "toolbar" | "settings" | "weaponMenu" | "teleport"
     | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory"
-    | "grenadeVisuals" | "replayExport" | "replayImport";
+    | "grenadeVisuals" | "replayManage" | "positionManage" | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
 type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "keypositioning" | "spectating" | "followingNade";
@@ -1311,6 +1394,8 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     lineupResult:    () => lineupMenus.LU_UI.resultOpen,
     grenadeHistory:  () => grenadeHistoryService.GH_UI.open,
     grenadeVisuals:  () => grenadeVisuals.open,
+    replayManage:    () => replayManager.open,
+    positionManage:  () => positionManager.open,
     replayExport:    () => replayTransfer.exportOpen,
     replayImport:    () => replayTransfer.importOpen,
     countdown:       () => countdown.COUNTDOWN_STATE.active,
@@ -1325,14 +1410,14 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
 
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
     lineup:           ["lineupTarget", "lineupScanSetup", "lineupResult"],
-    /** The menus that replace the toolbar and are navigated like it (the grenade visuals submenu counts as one). */
-    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals"],
+    /** The menus that replace the toolbar and are navigated like it (the grenade visuals submenu and both MANAGE menus count as ones). */
+    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
     /** Menus that take over the player's controls (toolbar and lineup/history menus are handled separately). */
     modal:            ["teleport", "settings", "weaponMenu"],
     /** Replace the toolbar while open. Not part of "all": they have no menu navigation (the chat must stay usable). */
     replay:           ["replayExport", "replayImport"],
     all:              ["toolbar", "settings", "weaponMenu", "teleport",
-                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals"],
+                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
 };
 
 /** How an autoclosable menu is closed. */
@@ -1358,11 +1443,17 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
     settings:        { closes: ["weaponMenu"], blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     weaponMenu:      { closes: ["settings"],   blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     teleport:        { blockedBy: ["keypositioning", "teleport", ...MENU_GROUPS.lineupAndHistory] },
-    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals"] },
-    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals"] },
+    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"] },
+    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"] },
     lineupResult:    { blockedBy: ["keypositioning"] },
-    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals"] },
-    grenadeVisuals:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory"] },
+    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals", "replayManage", "positionManage"] },
+    grenadeVisuals:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory", "replayManage", "positionManage"] },
+    /** Not while recording (the recording that is being made has no final path yet) or scanning. */
+    replayManage:    { blockedBy: ["keypositioning", "recording", "recordCountdown", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
+                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", ...MENU_GROUPS.replay] },
+    /** Not while scanning (its host is moved around by the scan). */
+    positionManage:  { blockedBy: ["keypositioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
+                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", ...MENU_GROUPS.replay] },
     replayExport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
     replayImport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
@@ -1376,7 +1467,7 @@ const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot copies its weapon (not blocked by the weapon menu). */
     botWeaponEquip:      ["countdown", "keypositioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
     /** USE / ATTACK at a spawn square or position triangle. */
-    markerTeleport:      ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals"],
+    markerTeleport:      ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
     /** Selecting / activating toolbar buttons. */
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
     /** SHOW_SCORES at a pawn. The toolbar is not listed: it is closed by the spectate itself and comes back after. */
@@ -1398,6 +1489,8 @@ const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
     ["lineupResult"    , "[USE] Teleport to Lineup   ·   [RELOAD] Close"],
     ["grenadeHistory"  , "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close"],
     ["grenadeVisuals"  , "[USE] Toggle   ·   [RELOAD] Return"],
+    ["replayManage"    , "[USE] Toggle Role ON/OFF   ·   [INSPECT] Delete Role   ·   [RELOAD] Return"],
+    ["positionManage"  , "[USE] Teleport   ·   [INSPECT] Delete Position   ·   [RELOAD] Return"],
     ["replayExport"    , "[RELOAD] Close"],
     ["replayImport"    , "[RELOAD] Abort"],
     ["toolbar"         , "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close"],
@@ -1625,6 +1718,7 @@ class SettingsService {
         }
         hudLayouts.updatePersistentOverlay();
         recorder.updateExecuteUI();
+        positionManager.updateToolbarButton();
         toolbar.updateDynamicToolbarStates();
     }
 
@@ -3556,8 +3650,8 @@ class ThrowTracker {
     }
 
     /**
-     * Spawns a saved grenade. Without `thrower` it has no owner (util-mode replays, rethrows); with one it is that bot's
-     * (bot-mode replays). OnGrenadeThrow ignores both: no owner, or a bot (bots never throw on their own).
+     * Spawns a saved grenade. Without `thrower` it has no owner (rethrows); with one it is that bot's (replays).
+     * OnGrenadeThrow ignores both: no owner, or a bot (bots never throw on their own).
      */
     spawnRecordedGrenade(g: NadeData, thrower: CSPlayerPawn | null = null) {
         const config = { type: g.type, position: g.position, angles: g.angles, velocity: g.velocity, angularVelocity: g.angularVelocity };
@@ -3570,10 +3664,10 @@ class ThrowTracker {
         }
     }
 
-    /** A replayed grenade plus its radio call. `thrower` = the bot that throws it (bot mode); null = no owner (util mode). */
-    spawnGrenadeWithRadio(thrower: CSPlayerPawn | null, g: NadeData, forceVoice: boolean = false) {
+    /** A replayed grenade (`thrower` = the bot that throws it), with its radio call when `withVoice` (the play-along during a recording). */
+    spawnGrenadeWithRadio(thrower: CSPlayerPawn | null, g: NadeData, withVoice: boolean = false) {
         this.spawnRecordedGrenade(g, thrower);
-        if (recorder.executeMode === "bot" && !forceVoice) return;
+        if (!withVoice) return;
         const def = GrenadeCatalog.grenadeDefByType(g.type);
         if (def) Sounds.playSound(def.voice);
     }
@@ -3651,23 +3745,23 @@ class ExecuteRecorder {
 
     recordStartTime = 0;
 
-    executeMode: ExecuteMode = "bot";
+    /**
+     * LOOP ON/OFF (toolbar): a replay starts over when it ends or all its bots are dead, without a countdown. Off by default.
+     * It is read when a run ends, so switching it during a replay counts for that replay.
+     */
+    loopEnabled = false;
 
-    loopPlaybackActive = false;
+    /**
+     * Recordings switched off in the MANAGE menu: kept (and exported), but neither replayed nor played along while recording.
+     * Kept per recording object, so the flag moves along when the slots are renumbered; an import brings everybody back active.
+     */
+    private inactiveRecordings = new WeakSet<Recording>();
 
-    private playbackGrenades: RecordedGrenade[] = [];
+    /** A replay is being started: its bots are added and put on their start spots, or its countdown runs. */
+    private replayStarting = false;
 
-    private playbackStartTime = 0;
-
-    private playbackEndTime = 0;
-
-    private playbackIndex = 0;
-
-    timingPlaybackGrenades: RecordedGrenade[] = [];
-
-    private timingPlaybackStartTime = 0;
-
-    private timingPlaybackIndex = 0;
+    /** Bumped by every replay start and abort: a start that was aborted meanwhile sees an outdated token and goes no further. */
+    private replayToken = 0;
 
     updateExecuteUI() {
         const layout = hudLayouts.getHudLayout();
@@ -3685,8 +3779,16 @@ class ExecuteRecorder {
             hudLayouts.setCachedText(layout, "pu_group_execute", "exec_record_text", label);
             hudLayouts.setCachedClass(layout, "pu_btn_exec_record", "Unavailable", !plan);
         }
-        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_mode_text", this.executeMode === "bot" ? "MODE: BOT" : "MODE: UTIL");
-        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_loop_text", this.loopPlaybackActive ? "STOP" : "LOOP");
+        const running = this.isReplayRunning();
+        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_replay_text", running ? "ABORT" : "REPLAY");
+        hudLayouts.setCachedClass(layout, "pu_btn_exec_replay", "Unavailable", !running && this.getPlayableRecordings().length === 0);
+        // PAUSE only does something while a replay plays (not during its countdown): greyed out otherwise.
+        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_pause_text", botPlayback.isPaused() ? "UNPAUSE" : "PAUSE");
+        hudLayouts.setCachedClass(layout, "pu_btn_exec_pause", "Unavailable", !botPlayback.canPause());
+        hudLayouts.setCachedText(layout, "pu_group_execute", "exec_loop_value_tb", TextUtil.boolText(this.loopEnabled));
+        hudLayouts.setCachedClass(layout, "pu_btn_exec_manage", "Unavailable", !this.hasRecordings());
+
+        if (replayManager.open) replayManager.refresh();
     }
 
     /** "P3" for one slot, "P3-P5" for several (`start` is the index of the first one). */
@@ -3739,10 +3841,15 @@ class ExecuteRecorder {
         }
     }
 
-    /** The longest recording in the slots before `start` (what plays along while recording from `start` on), as "(0:39)". */
+    /** The active recordings in the slots before `start`: they play along while the slots from `start` on are recorded. */
+    private playAlongRecordings(start: number): Recording[] {
+        return this.executeRecordings.slice(0, start).filter((r): r is Recording => r !== null && this.isRecordingActive(r));
+    }
+
+    /** The longest recording that plays along while recording from `start` on, as "(0:39)". */
     private previousLengthText(start: number): string {
         let longest = 0;
-        for (let i = 0; i < start; i++) longest = Math.max(longest, this.executeRecordings[i]?.duration ?? 0);
+        for (const rec of this.playAlongRecordings(start)) longest = Math.max(longest, rec.duration);
         return longest > 0 ? `(${TextUtil.formatClock(longest)})` : "";
     }
 
@@ -3793,20 +3900,10 @@ class ExecuteRecorder {
         this.recordReopenToolbar = toolbar.hideToolbarForMenu() || this.recordReopenToolbar;
         hudLayouts.updatePersistentOverlay();
 
-        if (plan.start > 0) {
-            const prevRecs: Recording[] = [];
-            for (let i = 0; i < plan.start; i++) if (this.executeRecordings[i]) prevRecs.push(this.executeRecordings[i]!);
-            if (this.executeMode === "bot") {
-                botPlayback.startRecordingBotPlayback(prevRecs);
-            } else {
-                this.timingPlaybackGrenades = ExecuteRecorder.collectGrenades(prevRecs);
-                this.timingPlaybackIndex = 0;
-                this.timingPlaybackStartTime = this.recordStartTime;
-            }
-        }
+        // The active recordings before the new ones play along (their bots).
+        const prevRecs = this.playAlongRecordings(plan.start);
+        if (prevRecs.length > 0) botPlayback.startRecordingBotPlayback(prevRecs);
 
-        this.playbackGrenades = [];
-        this.setPlaybackIndicator(null);
         this.updateExecuteUI();
 
         const recorded = this.activeRecords.length;
@@ -3833,9 +3930,10 @@ class ExecuteRecorder {
 
     finishActiveRecording() { if (this.activeRecordSlot !== -1) this.handleRecordAction(); }
 
-    private stopAllPlayback() {
-        if (this.loopPlaybackActive) this.stopLoopPlayback();
-        if (botPlayback.botPlaybackState.active) botPlayback.stopBotPlayback();
+    /** Ends every playback: the replay (also one that is still being started) and the play-along of a recording. */
+    stopAllPlayback() {
+        this.cancelReplayStart();
+        botPlayback.stopBotPlayback();
         botPlayback.stopRecordingBotPlayback();
     }
 
@@ -3844,6 +3942,9 @@ class ExecuteRecorder {
             const players = this.getRecordablePlayers();
             const plan = this.planRecording(players.length);
             if (!plan) { Feedback.error(ExecuteRecorder.getRecordError(players.length)); return; }
+            // A replay that is still being started (its countdown) would lose its countdown to this one: it is dropped.
+            // A replay that plays goes on until the recording starts (startNewRecording stops it).
+            this.cancelReplayStart();
             this.recordPrevText = this.previousLengthText(plan.start);
             if (SETTINGS.exec_countdown.value) {
                 // Everybody who is going to be recorded stands still during the countdown.
@@ -3871,7 +3972,6 @@ class ExecuteRecorder {
         botPlayback.stopRecordingBotPlayback();
         this.activeRecordSlot = -1;
         this.activeRecords = [];
-        this.timingPlaybackGrenades = [];
 
         this.updateExecuteUI();   // first: the toolbar comes back with the right record button
         if (this.recordReopenToolbar) {
@@ -3893,21 +3993,73 @@ class ExecuteRecorder {
         return toolbarWasOpen;
     }
 
-    setPlaybackIndicator(mode: string | null) {
+    // ---- replay indicator (pu_replay_status / pu_loop_status) --------------------------------------------------
+
+    /**
+     * Shows the replay's status panel during its countdown and while it runs: REPLAY, or LOOP while loop is on. Paused, its icon
+     * is the pause icon (class `Paused`, see css section 5); the timer then stands still by itself.
+     */
+    refreshPlaybackIndicator() {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
-        layout.SetHasClass("pu_replay_status", "Hidden", mode !== "replay");
-        layout.SetHasClass("pu_loop_status",   "Hidden", mode !== "loop");
+        const shown = botPlayback.botPlaybackState.active || countdown.isFor("replay");
+        const paused = botPlayback.isPaused();
+        layout.SetHasClass("pu_replay_status", "Hidden", !shown || this.loopEnabled);
+        layout.SetHasClass("pu_loop_status",   "Hidden", !shown || !this.loopEnabled);
+        layout.SetHasClass("pu_replay_status", "Paused", paused);
+        layout.SetHasClass("pu_loop_status",   "Paused", paused);
     }
 
-    getExecuteRecordings() { return this.executeRecordings.filter(r => r !== null); }
+    /** The replay's countdown: its panel with "-:-- / 2:00" (both panels get the text, so switching LOOP meanwhile shows it too). */
+    showCountdownIndicator(maxDuration: number) {
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        const text = `-:-- / ${TextUtil.formatClock(maxDuration)}`;
+        layout.SetDialogVariableString("pu_replay_timer", "replay_timer", text);
+        layout.SetDialogVariableString("pu_loop_timer", "loop_timer", text);
+        this.refreshPlaybackIndicator();
+    }
 
-    /** The recordings a bot can play back (they have movement frames). */
-    getBotRecordings(recs: Recording[] = this.getExecuteRecordings()) { return recs.filter(r => r.frames.length > 0); }
+    /** "0:12 / 0:39" on the panel that shows (LOOP or REPLAY). */
+    setPlaybackTimer(layout: HudLayout, elapsed: number, maxLen: number) {
+        const text = `${TextUtil.formatClock(elapsed)} / ${TextUtil.formatClock(maxLen)}`;
+        if (this.loopEnabled) layout.SetDialogVariableString("pu_loop_timer", "loop_timer", text);
+        else layout.SetDialogVariableString("pu_replay_timer", "replay_timer", text);
+    }
 
-    /** Every grenade of these recordings (copies), sorted by throw time. */
-    private static collectGrenades(recs: Recording[]): RecordedGrenade[] {
-        return recs.flatMap(rec => rec.grenades.map(g => ({ ...g }))).sort((a, b) => a.time - b.time);
+    // ---- recordings ----------------------------------------------------------------------------------------------
+
+    hasRecordings(): boolean { return this.executeRecordings.some(r => r !== null); }
+
+    isRecordingActive(rec: Recording): boolean { return !this.inactiveRecordings.has(rec); }
+
+    /** MANAGE: a replay that runs keeps its line-up; the change counts from its next start (or loop restart). */
+    setRecordingActive(rec: Recording, active: boolean) {
+        if (active) this.inactiveRecordings.delete(rec);
+        else this.inactiveRecordings.add(rec);
+        this.updateExecuteUI();
+    }
+
+    /** What a replay plays: the active recordings that have movement frames, in slot order. */
+    getPlayableRecordings(): Recording[] {
+        return this.executeRecordings.filter((r): r is Recording => r !== null && r.frames.length > 0 && this.isRecordingActive(r));
+    }
+
+    /**
+     * MANAGE: deletes the recording in `slot`; the ones after it move up (P4 becomes P3, ...), so the slots stay packed and the
+     * next recording goes behind the last one. A replay that runs plays on with it until its next start (or loop restart).
+     */
+    deleteRecording(slot: number): boolean {
+        const rec = this.executeRecordings[slot];
+        if (!rec) return false;
+        this.finishActiveRecording();
+        const rest = this.executeRecordings.filter((r, i): r is Recording => r !== null && i !== slot);
+        this.executeRecordings = [...rest, ...new Array<Recording | null>(MAX_EXECUTE_SLOTS - rest.length).fill(null)];
+        this.inactiveRecordings.delete(rec);
+        const moved = rest.length > slot ? " The players after it moved up." : "";
+        Feedback.report(`> Deleted P${slot + 1}.${moved}`, "cleared_position");
+        this.updateExecuteUI();
+        return true;
     }
 
     /**
@@ -3927,113 +4079,88 @@ class ExecuteRecorder {
         this.updateExecuteUI();
     }
 
-    /**
-     * Collects the recorded grenades for UTIL playback, with the time before the first throw cut off (the first
-     * grenade is thrown at 0s). Reports the error itself and returns null when there is nothing to play.
-     */
-    private buildUtilPlayback(verb: string): { grenades: RecordedGrenade[], duration: number } | null {
-        const recs = this.getExecuteRecordings();
-        if (recs.length === 0) { Feedback.error(`No UTIL executes to ${verb}.`); return null; }
+    // ---- replay control ------------------------------------------------------------------------------------------
 
-        const grenades = ExecuteRecorder.collectGrenades(recs);
-        if (grenades.length === 0) { Feedback.error("Replay contains no grenades."); return null; }
+    /** A replay runs: it is being started (bots, countdown) or plays (also paused, or while its bots are handed out again). */
+    isReplayRunning(): boolean { return this.replayStarting || botPlayback.botPlaybackState.active; }
 
-        const end = Math.max(...recs.map(rec => rec.duration));
-        const firstThrow = grenades[0].time;
-        for (const g of grenades) g.time -= firstThrow;
-        return { grenades, duration: Math.max(1, end - firstThrow) };
-    }
-
-    private prepareUtilPlayback(verb: string): boolean {
-        const util = this.buildUtilPlayback(verb);
-        if (!util) { this.playbackGrenades = []; return false; }
-        this.playbackGrenades = util.grenades;
-        this.playbackStartTime = Instance.GetGameTime();
-        this.playbackEndTime = util.duration;
-        this.playbackIndex = 0;
-        return true;
-    }
-
+    /** REPLAY / ABORT: starts a replay of the active recordings, or aborts the one that runs (also while its countdown runs). */
     handleReplayAction() {
+        if (this.isReplayRunning()) {
+            this.stopAllPlayback();
+            Feedback.click("> Replay aborted.");
+            return;
+        }
+        this.startReplay();
+    }
+
+    private startReplay() {
+        // Its completion would replace the record countdown's.
+        if (Menus.isActive("recordCountdown")) { Feedback.error("Can't replay during the record countdown."); return; }
         this.finishActiveRecording();
         this.stopAllPlayback();
 
         // Check right away that there is something to play: no countdown and no REPLAY indicator for an empty replay.
-        const recs = this.getExecuteRecordings();
-        let maxDur = 0;
-        if (this.executeMode === "bot") {
-            if (this.getBotRecordings(recs).length === 0) { Feedback.error("No frame data to play."); return; }
-            for (const r of recs) maxDur = Math.max(maxDur, r.duration);
-        } else {
-            const util = this.buildUtilPlayback("play");
-            if (!util) return;
-            maxDur = util.duration;
+        const recs = this.getPlayableRecordings();
+        if (recs.length === 0) {
+            Feedback.error(this.hasRecordings() ? "All recorded players are inactive (MANAGE)." : "No recordings to play.");
+            return;
         }
+        const maxDuration = Math.max(...recs.map(r => r.duration));
+        const token = ++this.replayToken;
+        const isCurrent = () => token === this.replayToken;
+        this.replayStarting = true;
 
-        const doPlayback = () => {
-            GrenadeCatalog.killAllGrenades();
-            if (this.executeMode === "bot") {
-                if (!botPlayback.startBotExecutes(false, "play")) this.setPlaybackIndicator(null);
-                return;
-            }
-            if (!this.prepareUtilPlayback("play")) { this.setPlaybackIndicator(null); return; }
-            this.setPlaybackIndicator("replay");
-            Feedback.success(`> Playing ${this.playbackGrenades.length} grenades...`);
+        const begin = () => {
+            if (!isCurrent()) return;
+            this.replayStarting = false;
+            botPlayback.startBotPlayback(recs);
         };
 
         if (SETTINGS.exec_countdown.value) {
-            const startCountdown = () => {
-                countdown.startCountdownThen(doPlayback, { showIndicator: "replay", maxDuration: maxDur });
-            };
-
-            if (this.executeMode === "bot") {
-                botPlayback.primeBotsForPlayback(recs).then((ok) => {
-                    if (!ok) { Feedback.error("Couldn't prepare the bots for playback."); return; }
-                    startCountdown();
-                });
-            } else {
-                startCountdown();
-            }
+            // The bots are put on their start spots first, so they stand there during the countdown.
+            botPlayback.primeBotsForPlayback(recs, isCurrent).then((ok) => {
+                if (!isCurrent()) return;
+                if (!ok) {
+                    this.replayStarting = false;
+                    this.updateExecuteUI();
+                    Feedback.error("Couldn't prepare the bots for playback.");
+                    return;
+                }
+                countdown.startCountdownThen(begin, { showIndicator: "replay", maxDuration });
+                this.updateExecuteUI();
+            });
         } else {
-            doPlayback();
-        }
-    }
-
-    handleLoopAction() {
-        if (this.loopPlaybackActive) {
-            this.stopLoopPlayback();
-            Sounds.playSound("click");
-            return;
-        }
-        this.finishActiveRecording();
-
-        if (this.executeMode === "bot") {
-            if (!botPlayback.startBotExecutes(true, "loop")) return;
-        } else {
-            if (!this.prepareUtilPlayback("loop")) return;
-            this.loopPlaybackActive = true;
-            this.setPlaybackIndicator("loop");
-            Feedback.success(`> Looping ${this.playbackGrenades.length} grenades...`);
+            begin();
         }
         this.updateExecuteUI();
     }
 
-    stopLoopPlayback() {
-        this.loopPlaybackActive = false;
-        this.playbackGrenades = [];
-        this.playbackIndex = 0;
-        if (botPlayback.botPlaybackState.active) botPlayback.stopBotPlayback();
-        botPlayback.stopRecordingBotPlayback();
-        for (const ctrl of playersService.getBots()) bots.clearBotStatesForSlot(ctrl.GetPlayerSlot());
-        this.setPlaybackIndicator(null);
+    /** Drops a replay start that has not reached its playback yet (bots being prepared, or its countdown). */
+    private cancelReplayStart() {
+        this.replayToken++;
+        if (!this.replayStarting) return;
+        this.replayStarting = false;
+        if (countdown.isFor("replay")) countdown.stopCountdown();
+        this.refreshPlaybackIndicator();
         this.updateExecuteUI();
     }
 
-    toggleExecuteMode() {
-        this.finishActiveRecording();
-        this.stopAllPlayback();
-        this.executeMode = this.executeMode === "bot" ? "util" : "bot";
-        Feedback.click(`> Execute mode: ${this.executeMode.toUpperCase()}`);
+    /** PAUSE / UNPAUSE: only while a replay plays; otherwise (no replay, or its countdown) nothing happens. */
+    handlePauseAction() {
+        if (!botPlayback.canPause()) return;
+        const paused = botPlayback.togglePause();
+        Feedback.click(paused ? "> Replay paused." : "> Replay unpaused.");
+        this.refreshPlaybackIndicator();
+        this.updateExecuteUI();
+    }
+
+    /** LOOP ON/OFF (`execute_loop [on/off]`). Counts for a replay that runs: it loops, or ends after this run. */
+    handleLoopAction(argStr: string = "") {
+        this.loopEnabled = TextUtil.parseToggleState(argStr, this.loopEnabled);
+        Feedback.click(`> Loop ${this.loopEnabled ? "ON" : "OFF"}.`);
+        botPlayback.refreshTimer();
+        this.refreshPlaybackIndicator();
         this.updateExecuteUI();
     }
 
@@ -4054,19 +4181,6 @@ class ExecuteRecorder {
         this.executeRecordings = this.newExecuteRecordings();
         Feedback.report("> Cleared all executes.", "cleared_all");
         this.updateExecuteUI();
-    }
-
-    private getReplayTime(now: number): number | null {
-        if (botPlayback.botPlaybackState.active) return now - botPlayback.botPlaybackState.startTime;
-        if (this.playbackGrenades.length > 0 && now >= this.playbackStartTime) return now - this.playbackStartTime;
-        return null;
-    }
-
-    setPlaybackTimer(layout: HudLayout, isLoop: boolean, elapsed: number, maxLen: number) {
-        layout.SetDialogVariableString(
-            isLoop ? "pu_loop_timer" : "pu_replay_timer",
-            isLoop ? "loop_timer"    : "replay_timer",
-            `${TextUtil.formatClock(elapsed)} / ${TextUtil.formatClock(maxLen)}`);
     }
 
     private static readonly FRAME_FLOATS = ["x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"] as const;
@@ -4106,17 +4220,12 @@ class ExecuteRecorder {
         }
     }
 
-    /** The earlier recordings that play along while recording: their grenades (util mode) or their bots (bot mode). */
+    /** The earlier recordings that play along while recording (their bots). */
     private playRecordingPreviews(now: number) {
-        if (this.executeMode === "util") {
-            this.timingPlaybackIndex = ExecuteRecorder.fireDue(this.timingPlaybackGrenades, this.timingPlaybackIndex,
-                now - this.timingPlaybackStartTime, g => throws.spawnGrenadeWithRadio(null, g));
-        }
-
-        if (botPlayback.recordingBotPlayback.sessions.length > 0) {
-            const bElapsed = now - botPlayback.recordingBotPlayback.startTime;
-            for (const session of botPlayback.recordingBotPlayback.sessions) botPlayback.updateBotSession(session, bElapsed, true);
-        }
+        const preview = botPlayback.recordingBotPlayback;
+        if (preview.sessions.length === 0) return;
+        const elapsed = now - preview.startTime;
+        for (const session of preview.sessions) botPlayback.updateBotSession(session, elapsed, true);
     }
 
     private updateRecording(hostPawn: CSPlayerPawn | null, now: number, layout: HudLayout) {
@@ -4138,53 +4247,64 @@ class ExecuteRecorder {
         if (hostPawn) this.playRecordingPreviews(now);
     }
 
-    private updateUtilPlayback(now: number, layout: HudLayout) {
-        const elapsed = now - this.playbackStartTime;
-        const maxLen = this.playbackEndTime;
-        this.setPlaybackTimer(layout, this.loopPlaybackActive, elapsed, maxLen);
-        this.playbackIndex = ExecuteRecorder.fireDue(this.playbackGrenades, this.playbackIndex, elapsed, g => throws.spawnRecordedGrenade(g));
-
-        if (elapsed > maxLen) {
-            if (this.loopPlaybackActive) {
-                GrenadeCatalog.killAllGrenades();
-                this.playbackStartTime = now;
-                this.playbackIndex = 0;
-            } else {
-                this.playbackGrenades = [];
-                this.setPlaybackIndicator(null);
-            }
-        }
-    }
-
     updateExecuteState(pawn: CSPlayerPawn | null | undefined, now: number) {
-        hudFeed.activeReplayTime = this.getReplayTime(now);
+        hudFeed.activeReplayTime = botPlayback.replayTime(now);
 
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
 
         // The recording goes on without the host's pawn (the host may be dead while others are recorded); playback needs it.
-        if (this.activeRecordSlot !== -1)        this.updateRecording(pawn ?? null, now, layout);
+        if (this.activeRecordSlot !== -1) this.updateRecording(pawn ?? null, now, layout);
         if (!pawn) return;
-        if (this.playbackGrenades.length > 0)   this.updateUtilPlayback(now, layout);
-        if (botPlayback.botPlaybackState.active) botPlayback.updateBotPlayback(now);
+        botPlayback.updateBotPlayback(now);
     }
 }
 
 /** Drives bots through recorded sessions during execute playback. */
 class BotPlayback {
-    botPlaybackState: PlaybackSessions & { active: boolean, loop: boolean } = {
-        active: false, loop: false, sessions: [], startTime: 0, maxDuration: 0,
+    /**
+     * The replay. `active` from its start until it ends or is aborted. `waiting`: its bots are being added / handed out (at the
+     * start, and at a loop restart after MANAGE changed which recordings play); it does not advance meanwhile. While `paused`
+     * the replay time stands at `pausedAt - startTime`; unpausing moves `startTime` on by the length of the pause.
+     */
+    botPlaybackState: PlaybackSessions & { active: boolean, waiting: boolean, paused: boolean, pausedAt: number } = {
+        active: false, waiting: false, paused: false, pausedAt: 0, sessions: [], startTime: 0, maxDuration: 0,
     };
 
     recordingBotPlayback: PlaybackSessions = { sessions: [], startTime: 0, maxDuration: 0 };
 
-    primeBotsForPlayback(recordings: Recording[]): Promise<boolean> {
-        const botRecordings = recorder.getBotRecordings(recordings);
-        if (botRecordings.length === 0) return Promise.resolve(false);
+    /** Bumped when a replay starts or stops: bots that arrive for a replay that is over by then are not used for it. */
+    private generation = 0;
 
-        return this.ensureBotsForPlayback(botRecordings).then((ok) => {
-            if (!ok) return false;
-            const { sessions } = this.buildBotSessions(botRecordings, { fallbackToFirstBot: true });
+    isPaused(): boolean { return this.botPlaybackState.active && this.botPlaybackState.paused; }
+
+    /** A replay plays (its bots are there): only then PAUSE does something. */
+    canPause(): boolean { return this.botPlaybackState.active && !this.botPlaybackState.waiting; }
+
+    /** The replay time (it stands still while paused); null while no replay plays. */
+    replayTime(now: number): number | null { return this.canPause() ? this.playbackElapsed(now) : null; }
+
+    private playbackElapsed(now: number): number {
+        const st = this.botPlaybackState;
+        return (st.paused ? st.pausedAt : now) - st.startTime;
+    }
+
+    /** Writes the replay's timer right away (LOOP was switched: the other panel shows now). */
+    refreshTimer() {
+        const st = this.botPlaybackState;
+        const layout = hudLayouts.getHudLayout();
+        if (!layout || !st.active) return;
+        const elapsed = st.waiting ? 0 : Math.max(0, this.playbackElapsed(Instance.GetGameTime()));
+        recorder.setPlaybackTimer(layout, elapsed, st.maxDuration);
+    }
+
+    /** Puts a bot for each recording on its start spot (before the replay's countdown). Resolves whether there was a bot for any. */
+    primeBotsForPlayback(recordings: Recording[], isCurrent: () => boolean): Promise<boolean> {
+        if (recordings.length === 0) return Promise.resolve(false);
+
+        return this.ensureBotsForPlayback(recordings).then((ok) => {
+            if (!ok || !isCurrent()) return false;
+            const { sessions } = this.buildBotSessions(recordings, { fallbackToFirstBot: true });
             for (const session of sessions) this.primeBotSession(session);
             return sessions.length > 0;
         });
@@ -4220,16 +4340,7 @@ class BotPlayback {
         session.planting = false;
         session.finished = false;
         session.equipWaitTicks = BotPlayback.EQUIP_SETTLE_TICKS;
-        return true;
-    }
-
-    startBotExecutes(loopMode: boolean, verb: string): boolean {
-        const botRecordings = recorder.getBotRecordings();
-        if (botRecordings.length === 0) {
-            Feedback.error(`No frame data to ${verb}.`);
-            return false;
-        }
-        this.startBotPlayback(botRecordings, loopMode);
+        session.plantInputsOffUntil = 0;
         return true;
     }
 
@@ -4240,6 +4351,7 @@ class BotPlayback {
             initialized: false,
             dead: false,
             held: { ...NO_HELD_BUTTONS }, lastInspectState: false, lastDefuserState: false, planting: false, finished: false, equipWaitTicks: 0,
+            plantInputsOffUntil: 0,
         };
     }
 
@@ -4310,86 +4422,182 @@ class BotPlayback {
         return botManager.ensure(recordings.map(rec => playersService.normalizeTeam(rec.team)), n => `> Spawning ${n} bot(s) for playback...`);
     }
 
-    private startBotPlayback(recordings: Recording[], loopMode: boolean) {
+    /** Starts the replay of these recordings: it waits until their bots are there (they are added if needed), then plays from 0. */
+    startBotPlayback(recordings: Recording[]) {
         this.stopBotPlayback();
         GrenadeCatalog.killAllGrenades();
 
+        const st = this.botPlaybackState;
+        this.generation++;
+        st.active = true;
+        st.waiting = true;
+        st.paused = false;
+        st.sessions = [];
+        st.startTime = Instance.GetGameTime();
+        st.maxDuration = Math.max(0, ...recordings.map(r => r.duration));
+        this.refreshTimer();
+        recorder.refreshPlaybackIndicator();
+        recorder.updateExecuteUI();
+        this.loadSessions(recordings, true);
+    }
+
+    /**
+     * Hands a bot to every recording once there are enough, puts them on their start spots and lets the replay play from 0.
+     * At the start a bot that can't be put there (it is dead) is left out; at a loop restart it joins once it is back.
+     */
+    private loadSessions(recordings: Recording[], firstRun: boolean) {
+        const gen = this.generation;
         this.ensureBotsForPlayback(recordings).then((ok) => {
+            const st = this.botPlaybackState;
+            if (gen !== this.generation || !st.active) return;
             if (!ok) {
                 Feedback.error("Could not obtain the bots needed for playback.");
+                this.stopBotPlayback();
                 return;
             }
-            this.finalizeStartBotPlayback(recordings, loopMode);
+            const { sessions, maxDuration } = this.buildBotSessions(recordings, { fallbackToFirstBot: true });
+            const primed = sessions.filter(s => this.primeBotSession(s));
+            if (sessions.length === 0 || (firstRun && primed.length === 0)) {
+                Feedback.error(sessions.length === 0 ? "No usable bot available for playback." : "Could not prime any bot for playback.");
+                this.stopBotPlayback();
+                return;
+            }
+            st.sessions = firstRun ? primed : sessions;
+            st.maxDuration = maxDuration;
+            st.startTime = Instance.GetGameTime();
+            st.waiting = false;
+            if (firstRun) Feedback.success(`> Playing ${primed.length} bot execute(s)${recorder.loopEnabled ? " (LOOP)" : ""}...`);
+            this.refreshTimer();
+            recorder.updateExecuteUI();
         });
     }
 
-    private finalizeStartBotPlayback(recordings: Recording[], loopMode: boolean) {
-        const { sessions, maxDuration } = this.buildBotSessions(recordings, { fallbackToFirstBot: true });
-
-        if (sessions.length === 0) {
-            Feedback.error("No usable bot available for playback.");
-            return;
-        }
-
-        const primed = sessions.filter(s => this.primeBotSession(s));
-
-        if (primed.length === 0) {
-            Feedback.error("Could not prime any bot for playback.");
-            return;
-        }
-
-        this.botPlaybackState.active = true;
-        this.botPlaybackState.loop = !!loopMode;
-        this.botPlaybackState.sessions = primed;
-        this.botPlaybackState.startTime = Instance.GetGameTime();
-        this.botPlaybackState.maxDuration = maxDuration;
-        recorder.loopPlaybackActive = !!loopMode;
-
-        recorder.setPlaybackIndicator(loopMode ? "loop" : "replay");
-
-        Feedback.success(`> Playing ${primed.length} bot execute(s)${loopMode ? " (LOOP)" : ""}...`);
-        recorder.updateExecuteUI();
-    }
-
     stopBotPlayback() {
-        if (!this.botPlaybackState.active) return;
-        this.botPlaybackState.active = false;
-        this.botPlaybackState.loop = false;
-        recorder.loopPlaybackActive = false;
+        const st = this.botPlaybackState;
+        if (!st.active) return;
+        this.generation++;
+        st.active = false;
+        st.waiting = false;
+        st.paused = false;
 
-        this.releasePlaybackSessions(this.botPlaybackState);
+        this.releasePlaybackSessions(st);
 
-        recorder.setPlaybackIndicator(null);
+        recorder.refreshPlaybackIndicator();
         recorder.updateExecuteUI();
     }
 
     updateBotPlayback(now: number) {
-        if (!this.botPlaybackState.active) return;
-        const elapsed = now - this.botPlaybackState.startTime;
+        const st = this.botPlaybackState;
+        if (!st.active || st.waiting) return;
+        const elapsed = this.playbackElapsed(now);
 
         const layout = hudLayouts.getHudLayout();
-        if (layout) recorder.setPlaybackTimer(layout, this.botPlaybackState.loop, elapsed, this.botPlaybackState.maxDuration);
+        if (layout) recorder.setPlaybackTimer(layout, elapsed, st.maxDuration);
 
-        for (const session of this.botPlaybackState.sessions) this.updateBotSession(session, elapsed, false);
+        // Paused: the bots are held where they are; the replay neither advances nor ends.
+        if (st.paused) {
+            for (const session of st.sessions) this.holdPausedSession(session);
+            return;
+        }
 
-        const allDone = this.botPlaybackState.sessions.every(s =>
+        for (const session of st.sessions) this.updateBotSession(session, elapsed, false);
+
+        const allDone = st.sessions.every(s =>
             s.dead || (s.frameIdx >= s.recording.frames.length - 1 && s.grenadeIdx >= s.recording.grenades.length)
         );
+        if (!allDone && elapsed <= st.maxDuration + 1.0) return;
+        if (recorder.loopEnabled) this.restartLoop(now);
+        else this.stopBotPlayback();
+    }
 
-        if (allDone || elapsed > this.botPlaybackState.maxDuration + 1.0) {
-            if (this.botPlaybackState.loop) {
-                GrenadeCatalog.killAllGrenades();
-                for (const session of this.botPlaybackState.sessions) {
-                    session.dead = false;
-                    session.initialized = false;   // a session that can't be primed now is primed once its bot is back
-                    this.refreshBotPawn(session);
-                    this.primeBotSession(session);
-                }
-                this.botPlaybackState.startTime = now;
-            } else {
-                this.stopBotPlayback();
-            }
+    /**
+     * LOOP: the replay starts over, without a countdown. Changes made in the MANAGE menu count from here: if other recordings
+     * are active now, the bots are handed out again (and added if needed).
+     */
+    private restartLoop(now: number) {
+        const st = this.botPlaybackState;
+        GrenadeCatalog.killAllGrenades();
+
+        const wanted = recorder.getPlayableRecordings();
+        if (wanted.length === 0) {
+            Feedback.error("Loop stopped: no active recordings left.");
+            this.stopBotPlayback();
+            return;
         }
+        const unchanged = wanted.length === st.sessions.length && wanted.every(rec => st.sessions.some(s => s.recording === rec));
+        if (!unchanged) {
+            this.releasePlaybackSessions(st);
+            st.waiting = true;
+            st.maxDuration = Math.max(...wanted.map(r => r.duration));
+            this.refreshTimer();
+            TextUtil.printToConsole(`> Loop: playing ${wanted.length} active recording(s) from now on.`);
+            this.loadSessions(wanted, false);
+            return;
+        }
+
+        for (const session of st.sessions) {
+            // Whatever the bot still holds is let go first (a run that was cut off at its time limit can end with buttons down).
+            if (playersService.isValidEnt(session.botController)) bots.clearBotStatesForSlot(session.botController.GetPlayerSlot());
+            session.held = { ...NO_HELD_BUTTONS };
+            session.dead = false;
+            session.finished = false;
+            session.initialized = false;   // a session that can't be primed now is primed once its bot is back
+            this.refreshBotPawn(session);
+            this.primeBotSession(session);
+        }
+        st.startTime = now;
+    }
+
+    // ---- pause -------------------------------------------------------------------------------------------------
+
+    /** Pauses / unpauses the replay; returns whether it is paused now. */
+    togglePause(): boolean {
+        const st = this.botPlaybackState;
+        const now = Instance.GetGameTime();
+        if (st.paused) {
+            // It goes on where it stood: its next frame comes next, and every grenade that came due meanwhile is that much later.
+            // What the recording holds is pressed again on the next tick (applyHeld compares it with what the bot holds now).
+            st.startTime += now - st.pausedAt;
+            st.paused = false;
+        } else {
+            st.paused = true;
+            st.pausedAt = now;
+            for (const session of st.sessions) this.releaseForPause(session);
+        }
+        return st.paused;
+    }
+
+    /**
+     * A paused bot lets go of attack / attack2 / use (a spraying bot stops shooting) and keeps ducking. A plant goes on (attack and
+     * use stay down until it completes, see `onPlantCompleted`), and so does a defuse (use). A grenade held with the pin pulled is
+     * thrown by the release: OnGrenadeThrow removes it (its thrower plays a replay back), and `holdPausedSession` gives it back.
+     */
+    private releaseForPause(session: BotSession) {
+        if (session.dead || session.finished || !session.initialized) return;
+        const pawn = session.botPawn;
+        if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) return;
+        const keepUse = session.held.use && BotPlayback.isDefusing(pawn);
+        this.applyHeld(session, { duck: session.held.duck, shoot: false, attack2: false, use: keepUse }, session.planting);
+    }
+
+    private static isDefusing(pawn: CSPlayerPawn): boolean {
+        return (EntityUtil.findByClass("planted_c4") as CSPlantedC4[]).some(c => c.IsValid() && c.GetDefuser() === pawn);
+    }
+
+    /**
+     * Every paused tick: the bot stays on the spot and view of its current frame, and keeps the recording's weapon in hand. That
+     * gives it a new grenade when the release at the pause threw (and removed) the one it held. Not while it plants: switching
+     * away from the C4 would cancel the plant.
+     */
+    private holdPausedSession(session: BotSession) {
+        if (session.dead || session.finished || !session.initialized) return;
+        const pawn = session.botPawn;
+        if (!playersService.isValidEnt(pawn) || !pawn.IsAlive()) { session.dead = true; return; }
+        const frame = session.recording.frames[session.frameIdx];
+        if (!frame) return;
+        pawn.Move({ position: { x: frame.x, y: frame.y, z: frame.z }, angles: { pitch: 0, yaw: frame.yaw, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } });
+        pawn.SetEyeAngles({ pitch: frame.pitch, yaw: frame.yaw, roll: frame.roll });
+        if (!session.planting) this.keepRecordedWeapon(session, pawn);
     }
 
     /** The running session this pawn plays back, if any. */
@@ -4403,10 +4611,27 @@ class BotPlayback {
 
     isPlayingBack(pawn: Entity): boolean { return this.sessionOf(pawn) !== undefined; }
 
-    /** OnBombPlantStart / OnBombPlant / OnBombPlantAbort of a replaying bot. */
+    /** OnBombPlantStart / OnBombPlantAbort of a replaying bot. */
     setPlanting(pawn: Entity, planting: boolean) {
         const session = this.sessionOf(pawn);
         if (session) session.planting = planting;
+    }
+
+    /**
+     * OnBombPlant of a replaying bot. Normally it plants a little after the recording did. If the recording's plant is still to
+     * come (the bot planted on while the replay was paused), attack / use stay up until then: the bot has its next weapon in
+     * hand by now, and the recording's plant buttons would make it shoot.
+     */
+    onPlantCompleted(pawn: Entity) {
+        const session = this.sessionOf(pawn);
+        if (!session) return;
+        session.planting = false;
+        const now = Instance.GetGameTime();
+        const elapsed = this.botPlaybackState.sessions.includes(session) ? this.playbackElapsed(now) : now - this.recordingBotPlayback.startTime;
+        const recordedPlant = session.recording.plants.find(t => t >= elapsed - BotPlayback.PLANT_HOLD_BEFORE);
+        if (recordedPlant === undefined || recordedPlant <= elapsed) return;
+        session.plantInputsOffUntil = recordedPlant + BotPlayback.PLANT_HOLD_AFTER;
+        this.applyHeld(session, { ...session.held, shoot: false, use: false });
     }
 
     /**
@@ -4416,10 +4641,18 @@ class BotPlayback {
     private static readonly PLANT_HOLD_BEFORE = 0.1;
     private static readonly PLANT_HOLD_AFTER = 0.5;
 
-    /** The inputs the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). */
+    /**
+     * The inputs the recording shows right now for a bot that plays one back (null: this pawn plays nothing back). Paused, only
+     * what the bot still holds (it stands still).
+     */
     getPlaybackInputs(pawn: CSPlayerPawn): number | null {
         const session = this.sessionOf(pawn);
-        return session ? session.recording.frames[session.frameIdx]?.inputs ?? null : null;
+        if (!session) return null;
+        if (this.isPaused() && this.botPlaybackState.sessions.includes(session)) {
+            const h = session.held;
+            return (h.duck ? CSInputs.DUCK : 0) | (h.shoot ? CSInputs.ATTACK : 0) | (h.attack2 ? CSInputs.ATTACK2 : 0) | (h.use ? CSInputs.USE : 0);
+        }
+        return session.recording.frames[session.frameIdx]?.inputs ?? null;
     }
 
     updateBotSession(session: BotSession, elapsed: number, playSounds: boolean = false) {
@@ -4503,7 +4736,10 @@ class BotPlayback {
         if (!frame) return;
 
         const down = (input: CSInputs) => (frame.inputs & input) !== 0;
-        this.applyHeld(session, { duck: !!frame.duck, shoot: down(CSInputs.ATTACK), attack2: down(CSInputs.ATTACK2), use: down(CSInputs.USE) }, holdPlant);
+        const want: HeldButtons = { duck: !!frame.duck, shoot: down(CSInputs.ATTACK), attack2: down(CSInputs.ATTACK2), use: down(CSInputs.USE) };
+        // The bot's plant is already done (it planted on while paused): the recording's plant buttons stay up (see onPlantCompleted).
+        if (elapsed < session.plantInputsOffUntil) { want.shoot = false; want.use = false; }
+        this.applyHeld(session, want, holdPlant);
 
         // The defuse kit follows the recording's changes (bought, picked up, ...).
         const wantDefuser = !!frame.defuser;
@@ -4548,10 +4784,14 @@ class Countdown {
             layout.SetDialogVariableString("pu_rec_timer", "rec_timer", "--:--");
             recorder.setRecordPrev(layout);
         } else if (options.showIndicator === "replay") {
-            layout.SetHasClass("pu_replay_status", "Hidden", false);
-            const maxDur = options.maxDuration ?? 0;
-            layout.SetDialogVariableString("pu_replay_timer", "replay_timer", `-:-- / ${TextUtil.formatClock(maxDur)}`);
+            // REPLAY or LOOP, whichever the replay is going to show.
+            recorder.showCountdownIndicator(options.maxDuration ?? 0);
         }
+    }
+
+    /** The countdown runs in front of this (`showIndicator`: "rec" = a recording, "replay" = a replay). */
+    isFor(indicator: string): boolean {
+        return this.COUNTDOWN_STATE.active && this.COUNTDOWN_STATE.options?.showIndicator === indicator;
     }
 
     startCountdownThen(onComplete: () => void, options: CountdownOptions = {}) {
@@ -5433,6 +5673,7 @@ class PositionStore {
 
     setHistory(history: TeleportEntry[]) {
         this.writeMapData({ positions: history.length > 0 ? PositionCodec.encode(history) : undefined });
+        positionManager.onPositionsChanged();
     }
 
     getSpawns() {
@@ -7509,12 +7750,26 @@ class Toolbar {
         return true;
     }
 
-    /** Opens the toolbar with button `subIdx` of category `catIdx` selected (a menu that replaced it closes). */
+    /**
+     * Opens the toolbar with button `subIdx` of category `catIdx` selected (a menu that replaced it closes). The focus goes to the
+     * button row, unless the category has no buttons (TEAM, weapon menu, settings): then it stays on the category row.
+     */
     reopenToolbarAtCategory(catIdx: number, subIdx: number = 0) {
+        this.reopenToolbarWith({ category: catIdx, sub: subIdx, focus: "sub" });
+    }
+
+    /** Where the toolbar stands right now (category, button and focus row), to bring it back like that later (`reopenToolbarWith`). */
+    selectionSnapshot(): ToolbarSelection {
+        return { category: this.PU_STATE.selectedCategoryIndex, sub: this.PU_STATE.selectedSubIndex, focus: this.PU_STATE.focus };
+    }
+
+    /** Opens the toolbar on this selection. A focus on the button row of a category without buttons goes to the category row. */
+    reopenToolbarWith(selection: ToolbarSelection) {
+        const hasButtons = (PU_TOOLBAR_CATEGORIES[selection.category]?.buttons.length ?? 0) > 0;
         this.PU_STATE.toolbarOpen = true;
-        this.PU_STATE.selectedCategoryIndex = catIdx;
-        this.PU_STATE.selectedSubIndex = subIdx;
-        this.PU_STATE.focus = 'sub';
+        this.PU_STATE.selectedCategoryIndex = selection.category;
+        this.PU_STATE.selectedSubIndex = selection.sub;
+        this.PU_STATE.focus = selection.focus === "sub" && hasButtons ? "sub" : "category";
         this.showToolbar();
         hudLayouts.updatePersistentOverlay();
     }
@@ -7598,6 +7853,8 @@ class Toolbar {
             return true;
         }
         if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.navigate(dir); return true; }
+        if (Menus.isOpen("replayManage"))   { replayManager.navigate(dir); return true; }
+        if (Menus.isOpen("positionManage")) { positionManager.navigate(dir); return true; }
         return false;
     }
 
@@ -7680,6 +7937,8 @@ class Toolbar {
         if (Menus.isAnyOpen("lineup")) return;
         if (Menus.isOpen("grenadeHistory")) { grenadeHistoryService.closeGrenadeHistoryMenu(); return; }
         if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.closeMenu(); return; }
+        if (Menus.isOpen("replayManage")) { replayManager.closeMenu(); return; }
+        if (Menus.isOpen("positionManage")) { positionManager.closeMenu(); return; }
         if (Menus.isOpen("toolbar")) this.closeToolbar(); else this.openToolbar();
     }
 
@@ -7747,6 +8006,444 @@ class GrenadeVisualsMenu {
         const layout = hudLayouts.getHudLayout();
         if (!layout) return;
         GrenadeVisualsMenu.BUTTONS.forEach((button, i) => layout.SetHasClass(button.id, "Selected", i === this.index));
+    }
+}
+
+/**
+ * The replay MANAGE menu (toolbar > REPLAY > MANAGE): replaces the toolbar with one row per recorded player (P1..P10; the rows
+ * of empty slots are hidden). menu_left / menu_right select a row, [USE] switches it on / off, [INSPECT] deletes it (the
+ * players after it move up), [RELOAD] returns to the toolbar. Each row lists the player's grenades in the order they were
+ * thrown. While the menu is open the paths are drawn with debug lines, with a triangle and view arrow on the start (like a
+ * saved position in POS UTIL > MANAGE) and a smaller one on every spot a grenade was thrown from, pointing the way it was
+ * thrown, each in the colour of its row (MANAGE_ROW_COLORS): the selected player's opaque (also when it is
+ * inactive), every other active player's mostly see-through. A replay that runs meanwhile keeps its line-up: the changes
+ * count from its next start (or loop restart).
+ */
+class ReplayManageMenu {
+    /** Short grenade names for the rows (by GrenadeDef.typeName). */
+    private static readonly NADE_NAMES: Record<string, string> = {
+        SMOKE: "SMOKE", HE: "HE", DECOY: "DECOY", FLASHBANG: "FLASH", MOLOTOV: "MOLOTOV", INCENDIARY: "INC",
+    };
+    /** How far (units) the simplified path may leave the recorded one: a straight walk becomes one line. */
+    private static readonly PATH_TOLERANCE = 2;
+    /** Recorded points closer together than this are merged before the path is simplified. */
+    private static readonly PATH_MIN_STEP = 4;
+    /** Faster than this between two frames (units/s) is a teleport: the path is not drawn across it. */
+    private static readonly PATH_MAX_SPEED = 3500;
+
+    open = false;
+    /** The selected row: its slot index (P1 = 0). */
+    private slot = 0;
+    private reopenToolbar = false;
+    /** Recordings do not change once finished: each path is worked out once. */
+    private paths = new WeakMap<Recording, RecordingPath>();
+
+    openMenu() {
+        if (this.open) return;
+        if (!recorder.hasRecordings()) { Feedback.error("No recordings to manage."); return; }
+        if (!Menus.requestOpen("replayManage")) return;
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        this.open = true;
+        this.slot = this.filledSlots()[0] ?? 0;
+        this.refresh();
+        hudLayouts.setMenuPanel("pu_replay_manage", true);
+    }
+
+    /** `reopenToolbar` false: closing everything (the toolbar stays hidden). */
+    closeMenu(reopenToolbar: boolean = true) {
+        if (!this.open) return;
+        this.open = false;
+        hudLayouts.setMenuPanel("pu_replay_manage", false, {
+            reopen: () => { if (reopenToolbar && this.reopenToolbar) toolbar.reopenToolbarAtButton("cat_execute", "pu_btn_exec_manage"); },
+        });
+    }
+
+    toggleMenu() { if (this.open) this.closeMenu(); else this.openMenu(); }
+
+    private filledSlots(): number[] {
+        const slots: number[] = [];
+        recorder.executeRecordings.forEach((rec, i) => { if (rec) slots.push(i); });
+        return slots;
+    }
+
+    /** menu_left: the row above, menu_right: the row below (wrapping around). */
+    navigate(dir: number) {
+        const slots = this.filledSlots();
+        if (slots.length <= 1) return;
+        const pos = Math.max(0, slots.indexOf(this.slot));
+        this.slot = slots[MathUtil.cycleIndex(pos, dir, slots.length)];
+        this.refresh();
+        Sounds.playSound("click");
+    }
+
+    /** [RELOAD] returns, [USE] switches the selected player on / off, [INSPECT] deletes it. */
+    input(pawn: CSPlayerPawn) {
+        if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
+            this.closeMenu();
+        } else if (pawn.WasInputJustPressed(CSInputs.USE)) {
+            this.toggleSelected();
+        } else if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
+            this.deleteSelected();
+        } else {
+            return;
+        }
+        playersService.closeBuyMenuForPawn(pawn);
+    }
+
+    private toggleSelected() {
+        const rec = recorder.executeRecordings[this.slot];
+        if (!rec) return;
+        const active = !recorder.isRecordingActive(rec);
+        const later = recorder.isReplayRunning() ? " (from the next start of the replay)" : "";
+        Feedback.click(`> P${this.slot + 1} is ${active ? "ACTIVE" : "INACTIVE"}${later}.`);
+        recorder.setRecordingActive(rec, active);   // refreshes the rows
+        hudLayouts.flashHudElement(`pu_rm_row_${this.slot}`, BUTTON_FLASH_TICKS);
+    }
+
+    private deleteSelected() {
+        recorder.deleteRecording(this.slot);   // refreshes the rows (and closes the menu after the last one)
+    }
+
+    /** Brings the rows up to date. Called by `recorder.updateExecuteUI` while the menu is open; closes it once nothing is left. */
+    refresh() {
+        const slots = this.filledSlots();
+        if (slots.length === 0) { this.closeMenu(); return; }
+        // After a delete the next player has moved into the selected row; after the last one the row above is selected.
+        if (!slots.includes(this.slot)) this.slot = slots.filter(s => s < this.slot).pop() ?? slots[0];
+
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        let active = 0;
+        for (let i = 0; i < MAX_EXECUTE_SLOTS; i++) {
+            const rec = recorder.executeRecordings[i];
+            const rowId = `pu_rm_row_${i}`;
+            hudLayouts.setCachedClass(layout, rowId, "Hidden", !rec);
+            hudLayouts.setCachedClass(layout, `pu_rm_bg_${i}`, "Hidden", !rec);
+            if (!rec) continue;
+            const on = recorder.isRecordingActive(rec);
+            if (on) active++;
+            hudLayouts.setCachedClass(layout, rowId, "Focused", i === this.slot);
+            hudLayouts.setCachedClass(layout, rowId, "Inactive", !on);
+            hudLayouts.setCachedText(layout, rowId, `rm_team_${i}`, playersService.teamLabel(rec.team));
+            hudLayouts.setCachedText(layout, rowId, `rm_len_${i}`, TextUtil.formatClock(rec.duration));
+            hudLayouts.setCachedText(layout, rowId, `rm_status_${i}`, on ? "ACTIVE" : "INACTIVE");
+            this.showGrenades(layout, i, rec);
+        }
+        const info = recorder.isReplayRunning() ? "APPLIES ON NEXT START" : `${active} / ${slots.length} ACTIVE`;
+        hudLayouts.setCachedText(layout, "pu_replay_manage", "rm_topinfo", `MANAGE REPLAY  ·  ${info}`);
+    }
+
+    /**
+     * The row's grenades in the order they were thrown, each tinted like its trail (classes NadeSmoke / NadeHe / ...). More than
+     * MANAGE_NADE_SLOTS: the last label reads "+3" for the rest. None: a dimmed "-".
+     */
+    private showGrenades(layout: HudLayout, row: number, rec: Recording) {
+        const defs = rec.grenades.flatMap(g => { const def = GrenadeCatalog.grenadeDefByType(g.type); return def ? [def] : []; });
+        const overflow = defs.length > MANAGE_NADE_SLOTS;
+        const named = overflow ? MANAGE_NADE_SLOTS - 1 : defs.length;
+        for (let j = 0; j < MANAGE_NADE_SLOTS; j++) {
+            const id = `pu_rm_nade_${row}_${j}`;
+            const def = j < named ? defs[j] : null;
+            const text = def ? (ReplayManageMenu.NADE_NAMES[def.typeName] ?? def.typeName)
+                : (overflow && j === named) ? `+${defs.length - named}`
+                : (defs.length === 0 && j === 0) ? "-"
+                : "";
+            hudLayouts.setCachedClass(layout, id, "Hidden", text === "");
+            if (text === "") continue;
+            hudLayouts.setCachedText(layout, id, `rm_nade_${row}_${j}`, text);
+            hudLayouts.setCachedClass(layout, id, "Muted", !def);
+            for (const key of GRENADE_KEYS) {   // NadeSmoke / NadeHe / NadeDecoy / NadeFlash / NadeMolotov
+                hudLayouts.setCachedClass(layout, id, `Nade${key.charAt(0).toUpperCase()}${key.slice(1)}`, def?.key === key);
+            }
+        }
+    }
+
+    /**
+     * Every tick while the menu is open: the other active players' paths see-through (MANAGE_OTHER_ALPHA), then the selected
+     * player's opaque, drawn last so it lies on top where paths cross.
+     */
+    drawPaths() {
+        if (!this.open) return;
+        recorder.executeRecordings.forEach((rec, i) => {
+            if (!rec || i === this.slot || !recorder.isRecordingActive(rec)) return;
+            this.drawPath(this.pathOf(rec), MANAGE_ROW_COLORS[i], MANAGE_OTHER_ALPHA, MANAGE_SEE_THROUGH_LINE_SECONDS);
+        });
+        const selected = recorder.executeRecordings[this.slot];
+        if (selected) this.drawPath(this.pathOf(selected), MANAGE_ROW_COLORS[this.slot], 255, DebugDraw.TICK_LINE_SECONDS);
+    }
+
+    private drawPath(path: RecordingPath, [r, g, b]: readonly [number, number, number], alpha: number, duration: number) {
+        for (const run of path.runs) {
+            for (let j = 0; j < run.length - 1; j++) DebugDraw.drawLine(run[j], run[j + 1], r, g, b, duration, alpha);
+        }
+        // The start like a saved position (POS UTIL > MANAGE), each throw spot smaller; both point the way the player looked.
+        const start = path.start;
+        if (start) DebugDraw.drawViewTriangle(start.pos, start.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD, r, g, b, duration, alpha);
+        for (const spot of path.throws) {
+            DebugDraw.drawViewTriangle(spot.pos, spot.yaw, MANAGE_THROW_RADIUS, MANAGE_THROW_ARROW, MANAGE_THROW_ARROW_HEAD, r, g, b, duration, alpha);
+        }
+    }
+
+    private pathOf(rec: Recording): RecordingPath {
+        let path = this.paths.get(rec);
+        if (!path) this.paths.set(rec, path = ReplayManageMenu.buildPath(rec));
+        return path;
+    }
+
+    /**
+     * The recorded feet positions (lifted a little, so the floor does not swallow them), split where the player was teleported,
+     * thinned out and simplified; plus the start and the throw spots with the way the player looked there.
+     */
+    private static buildPath(rec: Recording): RecordingPath {
+        const M = ReplayManageMenu;
+        const lift = (f: RecordingFrame): Vec3 => ({ x: f.x, y: f.y, z: f.z + MANAGE_PATH_LIFT });
+        const mark = (f: RecordingFrame): PathMark => ({ pos: lift(f), yaw: f.yaw });
+        const runs: Vec3[][] = [];
+        let run: Vec3[] = [];
+        const endRun = () => { if (run.length > 1) runs.push(M.simplify(run, M.PATH_TOLERANCE)); run = []; };
+        let prev: RecordingFrame | null = null;
+        for (const f of rec.frames) {
+            if (prev) {
+                const dt = Math.max(f.t - prev.t, 1 / 64);
+                const dist = Math.hypot(f.x - prev.x, f.y - prev.y, f.z - prev.z);
+                if (dist > M.PATH_MAX_SPEED * dt + 64) endRun();
+            }
+            const p = lift(f);
+            const last = run[run.length - 1];
+            if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) >= M.PATH_MIN_STEP) run.push(p);
+            prev = f;
+        }
+        // The last recorded spot always ends the path.
+        const lastFrame = rec.frames[rec.frames.length - 1];
+        if (lastFrame && run.length > 0) {
+            const end = lift(lastFrame), tail = run[run.length - 1];
+            if (end.x !== tail.x || end.y !== tail.y || end.z !== tail.z) run.push(end);
+        }
+        endRun();
+
+        const throws: PathMark[] = [];
+        for (const g of rec.grenades) {
+            const f = M.frameAt(rec.frames, g.time);
+            if (f) throws.push(mark(f));
+        }
+        return { runs, start: rec.frames.length > 0 ? mark(rec.frames[0]) : null, throws };
+    }
+
+    /** The frame that plays at time `t` (the last one that starts at or before it). */
+    private static frameAt(frames: RecordingFrame[], t: number): RecordingFrame | null {
+        if (frames.length === 0) return null;
+        let lo = 0, hi = frames.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (frames[mid].t <= t) lo = mid; else hi = mid - 1;
+        }
+        return frames[lo];
+    }
+
+    /** Ramer-Douglas-Peucker (iterative): drops the points that lie within `tolerance` of the line through their neighbours. */
+    private static simplify(points: Vec3[], tolerance: number): Vec3[] {
+        if (points.length <= 2) return points;
+        const keep: boolean[] = new Array(points.length).fill(false);
+        keep[0] = keep[points.length - 1] = true;
+        const stack: [number, number][] = [[0, points.length - 1]];
+        while (stack.length > 0) {
+            const [a, b] = stack.pop()!;
+            let worst = -1, worstDist = tolerance;
+            for (let i = a + 1; i < b; i++) {
+                const d = ReplayManageMenu.distanceToSegment(points[i], points[a], points[b]);
+                if (d > worstDist) { worst = i; worstDist = d; }
+            }
+            if (worst === -1) continue;
+            keep[worst] = true;
+            stack.push([a, worst], [worst, b]);
+        }
+        return points.filter((_, i) => keep[i]);
+    }
+
+    private static distanceToSegment(p: Vec3, a: Vec3, b: Vec3): number {
+        const ab = MathUtil.vecSub(b, a), ap = MathUtil.vecSub(p, a);
+        const len2 = MathUtil.vecDot(ab, ab);
+        const t = len2 === 0 ? 0 : MathUtil.clamp(MathUtil.vecDot(ap, ab) / len2, 0, 1);
+        return MathUtil.vecMag(MathUtil.vecSub(ap, { x: ab.x * t, y: ab.y * t, z: ab.z * t }));
+    }
+}
+
+/**
+ * The position MANAGE menu (toolbar > POS UTIL > MANAGE): replaces the toolbar with one row per saved position of this map
+ * (Position 1 = the newest, as for LOAD POS and the position triangles). Each row: a number badge in the row's colour, the
+ * team and stance it was saved with, the weapon in hand, X / Y / Z and yaw / pitch. menu_left / menu_right select a row,
+ * [USE] teleports the host there exactly like LOAD POS (saved view angle, saved weapon taken out), [INSPECT] deletes it (the
+ * positions after it move up), [RELOAD] returns to the toolbar. While it is open every position is marked in the world with
+ * a triangle around its position triangle and an arrow in its view direction, in the row's colour: the selected one opaque,
+ * the others see-through (like the paths in the REPLAY MANAGE menu).
+ */
+class PositionManageMenu {
+    /** Short weapon names for the rows (by class name); anything else shows its class name without "weapon_". */
+    private static readonly WEAPON_NAMES: Record<string, string> = {
+        weapon_glock: "GLOCK-18", weapon_usp_silencer: "USP-S", weapon_hkp2000: "P2000", weapon_p250: "P250",
+        weapon_fiveseven: "FIVE-SEVEN", weapon_tec9: "TEC-9", weapon_cz75a: "CZ75", weapon_deagle: "DEAGLE",
+        weapon_revolver: "R8", weapon_elite: "BERETTAS",
+        weapon_mac10: "MAC-10", weapon_mp9: "MP9", weapon_mp7: "MP7", weapon_mp5sd: "MP5-SD", weapon_ump45: "UMP-45",
+        weapon_p90: "P90", weapon_bizon: "PP-BIZON",
+        weapon_nova: "NOVA", weapon_xm1014: "XM1014", weapon_sawedoff: "SAWED-OFF", weapon_mag7: "MAG-7",
+        weapon_m249: "M249", weapon_negev: "NEGEV",
+        weapon_galilar: "GALIL AR", weapon_famas: "FAMAS", weapon_ak47: "AK-47", weapon_m4a1: "M4A4",
+        weapon_m4a1_silencer: "M4A1-S", weapon_sg556: "SG 553", weapon_aug: "AUG", weapon_ssg08: "SSG 08",
+        weapon_awp: "AWP", weapon_g3sg1: "G3SG1", weapon_scar20: "SCAR-20",
+        weapon_smokegrenade: "SMOKE", weapon_flashbang: "FLASH", weapon_hegrenade: "HE", weapon_molotov: "MOLOTOV",
+        weapon_incgrenade: "INC", weapon_decoy: "DECOY",
+        weapon_c4: "C4", weapon_taser: "ZEUS", weapon_healthshot: "HEALTHSHOT",
+    };
+
+    open = false;
+    /** The selected row (0 = Position 1). */
+    private index = 0;
+    private reopenToolbar = false;
+    /** The saved positions as the rows show them (newest first). Kept up to date by `onPositionsChanged`, so drawing does not decode the save data every tick. */
+    private entries: TeleportEntry[] = [];
+
+    openMenu() {
+        if (this.open) return;
+        if (positions.getHistory().length === 0) { Feedback.error("No saved positions on this map."); return; }
+        if (!Menus.requestOpen("positionManage")) return;
+        this.reopenToolbar = toolbar.hideToolbarForMenu();
+        this.open = true;
+        this.index = 0;
+        this.refresh();
+        hudLayouts.setMenuPanel("pu_pos_manage", true);
+    }
+
+    /** `reopenToolbar` false: closing everything (the toolbar stays hidden). */
+    closeMenu(reopenToolbar: boolean = true) {
+        if (!this.open) return;
+        this.open = false;
+        hudLayouts.setMenuPanel("pu_pos_manage", false, {
+            reopen: () => { if (reopenToolbar && this.reopenToolbar) toolbar.reopenToolbarAtButton("cat_pos", "pu_btn_pos_manage"); },
+        });
+    }
+
+    toggleMenu() { if (this.open) this.closeMenu(); else this.openMenu(); }
+
+    /** The saved positions changed (saved, deleted, cleared): the toolbar button, and the rows while the menu is open. */
+    onPositionsChanged() {
+        this.updateToolbarButton();
+        if (this.open) this.refresh();
+    }
+
+    /** POS UTIL > MANAGE is greyed out while nothing is saved on this map (it answers with an error then). */
+    updateToolbarButton() {
+        const layout = hudLayouts.getHudLayout();
+        if (layout) hudLayouts.setCachedClass(layout, "pu_btn_pos_manage", "Unavailable", positions.getHistory().length === 0);
+    }
+
+    /** menu_left: the row above, menu_right: the row below (wrapping around). */
+    navigate(dir: number) {
+        if (this.entries.length <= 1) return;
+        this.index = MathUtil.cycleIndex(this.index, dir, this.entries.length);
+        this.refresh();
+        Sounds.playSound("click");
+    }
+
+    /** [RELOAD] returns, [USE] teleports the host to the selected position, [INSPECT] deletes it. */
+    input(pawn: CSPlayerPawn) {
+        if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
+            this.closeMenu();
+        } else if (pawn.WasInputJustPressed(CSInputs.USE)) {
+            this.teleportSelected(pawn);
+        } else if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
+            this.deleteSelected();
+        } else {
+            return;
+        }
+        playersService.closeBuyMenuForPawn(pawn);
+    }
+
+    /**
+     * Like LOAD POS: the saved view angle and the saved weapon (the position triangles' keep settings do not apply). No
+     * "Press [Duck]" hint: the row says CROUCH already.
+     */
+    private teleportSelected(pawn: CSPlayerPawn) {
+        const entry = this.entries[this.index];
+        if (!entry) return;
+        if (!pawn.IsAlive()) { Feedback.error("You need to be alive to teleport."); return; }
+        positions.doTeleport(pawn, entry, false, { duckHint: false });
+        Sounds.playSound("teleported");
+        hudLayouts.flashHudElement(`pu_pm_row_${this.index}`, BUTTON_FLASH_TICKS);
+    }
+
+    private deleteSelected() {
+        const index = this.index;   // the refresh below may move the selection
+        const history = positions.getHistory();
+        if (index >= history.length) return;
+        history.splice(index, 1);
+        const moved = history.length > index ? " The positions after it moved up." : "";
+        positions.setHistory(history);   // refreshes the rows (and closes the menu after the last one)
+        markers.syncPosTriangles();
+        Feedback.report(`> Deleted position ${index + 1}.${moved}`, "cleared_position");
+    }
+
+    /** Brings the rows up to date; closes the menu once nothing is left. */
+    refresh() {
+        this.entries = positions.getHistory();
+        const count = this.entries.length;
+        if (count === 0) { this.closeMenu(); return; }
+        // After a delete the next position has moved into the selected row; after the last one the row above is selected.
+        if (this.index >= count) this.index = count - 1;
+
+        const layout = hudLayouts.getHudLayout();
+        if (!layout) return;
+        const fmt = PositionManageMenu.formatNumber;
+        for (let i = 0; i < MAX_SAVED_POSITIONS; i++) {
+            const entry = this.entries[i];
+            const rowId = `pu_pm_row_${i}`;
+            hudLayouts.setCachedClass(layout, rowId, "Hidden", !entry);
+            hudLayouts.setCachedClass(layout, `pu_pm_bg_${i}`, "Hidden", !entry);
+            if (!entry) continue;
+            hudLayouts.setCachedClass(layout, rowId, "Focused", i === this.index);
+            hudLayouts.setCachedClass(layout, rowId, "Crouched", !!entry.ducking);
+            hudLayouts.setCachedText(layout, rowId, `pm_team_${i}`, playersService.teamLabel(entry.team));
+            hudLayouts.setCachedText(layout, rowId, `pm_stance_${i}`, entry.ducking ? "CROUCH" : "STAND");
+            hudLayouts.setCachedText(layout, rowId, `pm_weapon_${i}`, PositionManageMenu.weaponName(entry.weapon));
+            hudLayouts.setCachedText(layout, rowId, `pm_x_${i}`, fmt(entry.x));
+            hudLayouts.setCachedText(layout, rowId, `pm_y_${i}`, fmt(entry.y));
+            hudLayouts.setCachedText(layout, rowId, `pm_z_${i}`, fmt(entry.z));
+            hudLayouts.setCachedText(layout, rowId, `pm_yaw_${i}`, `${fmt(entry.yaw)}°`);
+            hudLayouts.setCachedText(layout, rowId, `pm_pitch_${i}`, `${fmt(entry.pitch)}°`);
+        }
+        hudLayouts.setCachedText(layout, "pu_pos_manage", "pm_topinfo", `MANAGE POSITIONS  ·  ${count} / ${MAX_SAVED_POSITIONS} SAVED`);
+    }
+
+    /** Three decimals, always ("123.400"); no "-0.000". */
+    private static formatNumber(n: number): string {
+        const rounded = Math.round(n * 1000) / 1000;
+        return (rounded === 0 ? 0 : rounded).toFixed(3);
+    }
+
+    private static weaponName(weapon: string | null | undefined): string {
+        if (!weapon) return "-";
+        const known = PositionManageMenu.WEAPON_NAMES[weapon];
+        if (known) return known;
+        if (weapon.startsWith("weapon_knife") || weapon === "weapon_bayonet") return "KNIFE";
+        return weapon.replace(/^weapon_/, "").toUpperCase();
+    }
+
+    /** Every tick while the menu is open: the other positions see-through (MANAGE_OTHER_ALPHA), then the selected one opaque, on top. */
+    drawMarks() {
+        if (!this.open) return;
+        this.entries.forEach((entry, i) => {
+            if (i !== this.index) PositionManageMenu.drawMark(entry, MANAGE_ROW_COLORS[i], MANAGE_OTHER_ALPHA, MANAGE_SEE_THROUGH_LINE_SECONDS);
+        });
+        const selected = this.entries[this.index];
+        if (selected) PositionManageMenu.drawMark(selected, MANAGE_ROW_COLORS[this.index], 255, DebugDraw.TICK_LINE_SECONDS);
+    }
+
+    /**
+     * A triangle around the spot's position triangle (same height and direction, sides MANAGE_MARK_GAP units further out),
+     * with an arrow on its front corner in the saved view direction.
+     */
+    private static drawMark(entry: TeleportEntry, [r, g, b]: readonly [number, number, number], alpha: number, duration: number) {
+        const center = { x: entry.x, y: entry.y, z: entry.z + MANAGE_MARK_LIFT };
+        DebugDraw.drawViewTriangle(center, entry.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD, r, g, b, duration, alpha);
     }
 }
 
@@ -7933,6 +8630,8 @@ class MenuInput {
         if (Menus.isOpen("lineupResult"))    { lineupMenus.resultMenuInput(pawn);    return; }
         if (Menus.isOpen("grenadeHistory"))  { grenadeHistoryService.grenadeHistoryInput(pawn); return; }
         if (Menus.isOpen("grenadeVisuals"))  { grenadeVisuals.input(pawn); return; }
+        if (Menus.isOpen("replayManage"))    { replayManager.input(pawn); return; }
+        if (Menus.isOpen("positionManage"))  { positionManager.input(pawn); return; }
 
         if (!Menus.isOpen("toolbar")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) toolbar.openToolbar();
@@ -8032,6 +8731,7 @@ class ConsoleCommands {
         commands.registerCommand("printpos", ConsoleCommands.printPos);
         commands.registerCommand("printplayerpos", ConsoleCommands.printPlayerPos);
         commands.registerCommand("clearpos", ConsoleCommands.clearPos);
+        commands.registerCommand("managepos", () => positionManager.toggleMenu());
         commands.registerCommand("listspawns", ConsoleCommands.listSpawns);
         commands.registerCommand("swap", ConsoleCommands.swapPositions);
         commands.registerCommand("tp", ConsoleCommands.teleportTo);
@@ -8074,12 +8774,14 @@ class ConsoleCommands {
         const EXECUTE_COMMANDS = {
             execute_record:     recorder.handleRecordAction.bind(recorder),
             execute_play:       recorder.handleReplayAction.bind(recorder),
-            execute_loop:       recorder.handleLoopAction.bind(recorder),
-            execute_mode:       recorder.toggleExecuteMode.bind(recorder),
+            execute_pause:      recorder.handlePauseAction.bind(recorder),
+            execute_manage:     replayManager.toggleMenu.bind(replayManager),
             execute_clear_last: recorder.handleClearLastAction.bind(recorder),
             execute_clear_all:  recorder.handleClearAllAction.bind(recorder),
         };
         for (const [name, fn] of Object.entries(EXECUTE_COMMANDS)) commands.registerCommand(name, () => fn());
+        // `execute_loop` toggles, `execute_loop on` / `off` sets it.
+        commands.registerCommand("execute_loop", (argStr) => recorder.handleLoopAction(argStr));
     }
 
     private static registerUiCommands() {
@@ -8461,6 +9163,8 @@ class ConsoleCommands {
 
     private static closeHud() {
         replayTransfer.closeMenu(false, false);
+        replayManager.closeMenu(false);
+        positionManager.closeMenu(false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         lineupMenus.closeLineupAndHistoryMenus();
         settings.closeSettingsMenu(false);
@@ -8489,21 +9193,20 @@ class ConsoleCommands {
     private static closeMenus() {
         keypresses.abortPositioning(false);
         replayTransfer.closeMenu(true, false);
+        replayManager.closeMenu(false);
+        positionManager.closeMenu(false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         if (Menus.isOpen("weaponMenu")) weapons.closeWeaponMenu();
         lineupMenus.closeLineupAndHistoryMenus();
     }
 
     private static stopPlaybackAndRecording() {
-        recorder.stopLoopPlayback();
-        botPlayback.stopBotPlayback();
-        botPlayback.stopRecordingBotPlayback();
+        recorder.stopAllPlayback();
         countdown.stopCountdown();
 
         if (recorder.activeRecordSlot !== -1) {
             recorder.activeRecordSlot = -1;
             recorder.activeRecords = [];
-            recorder.timingPlaybackGrenades = [];
             recorder.recordReopenToolbar = false;
         }
     }
@@ -8942,7 +9645,8 @@ type SpectateSession = {
     saved: TeleportEntry,
     /** null: unknown (the player switched itself and its pawn had nothing left), so the respawn loadout is kept. */
     kit: Loadout | null,
-    reopenToolbar: { category: number, sub: number } | null,
+    /** The host's toolbar as it was when the spectate hid it (category, button and focused row); null: it was closed. */
+    reopenToolbar: ToolbarSelection | null,
     hintTicks: number,
 };
 
@@ -9103,9 +9807,7 @@ class ObserverSpectator {
             body, bodyHidden: false,
             phase: "joining", since: now, pawnSeen: false, graceTicks: 1, lastTarget: undefined, direction: 1, bodyJumps: 0, hintTeam: -1,
             team, saved, kit,
-            reopenToolbar: toolbarWasOpen
-                ? { category: toolbar.PU_STATE.selectedCategoryIndex, sub: toolbar.PU_STATE.selectedSubIndex }
-                : null,
+            reopenToolbar: toolbarWasOpen ? toolbar.selectionSnapshot() : null,
             hintTicks: 0,
         };
         this.sessions.set(slot, session);
@@ -9351,7 +10053,8 @@ class ObserverSpectator {
         if (this.sessions.get(slot) === s) this.sessions.delete(slot);
         TextUtil.printToConsoleDebug(`[spectate] slot ${slot}: session ended (${reason})`);
         if (s.reopenToolbar && s.viewer.IsValid()) {
-            toolbar.reopenToolbarAtCategory(s.reopenToolbar.category, s.reopenToolbar.sub);
+            // Back exactly as it was left: the focus too (it used to land on the button row every time).
+            toolbar.reopenToolbarWith(s.reopenToolbar);
             s.reopenToolbar = null;
         }
         hudLayouts.updatePersistentOverlay();
@@ -9587,6 +10290,8 @@ class GameLoop {
         scanner.drawTargetZone(pawn);
         scanner.drawLineupOverlay();
         grenadeHistoryService.drawGrenadeHistoryTrail();
+        replayManager.drawPaths();
+        positionManager.drawMarks();
         scanner.processScanPhysics(now);
 
         markers.processMarkerInteractions();
@@ -10235,7 +10940,7 @@ class GameEvents {
         Instance.OnBombPlant(({ plantedC4 }) => {
             const pawn = plantedC4.GetPlanter();
             if (!pawn) return;
-            botPlayback.setPlanting(pawn, false);
+            botPlayback.onPlantCompleted(pawn);
             recorder.findRecordSession(pawn)?.rec.plants.push(Instance.GetGameTime() - recorder.recordStartTime);
         });
         // Bomb sites are usable again after every bomb (warmup has no new round).
@@ -10498,6 +11203,8 @@ const menuInput = new MenuInput();
 const replayTransfer = new ReplayTransfer();
 const spectator = new ObserverSpectator();
 const grenadeVisuals = new GrenadeVisualsMenu();
+const replayManager = new ReplayManageMenu();
+const positionManager = new PositionManageMenu();
 const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
