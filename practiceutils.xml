@@ -6,271 +6,1015 @@
 
     <Panel class="PuRoot">
 
-        <!-- ============================ SETTINGS WINDOW ============================ -->
-        <Panel id="pu_settings" class="PuWindow Hidden">
-            <Panel class="PuHeader">
-                <Label class="PuTitle" text="PracticeUtils Settings" />
-                <Panel class="PuTabBar">
-                    <Button id="pu_cat_game" class="PuTab Selected">
-                        <Label class="PuTabLabel" text="Game" />
-                    </Button>
-                    <Button id="pu_cat_nades" class="PuTab">
-                        <Label class="PuTabLabel" text="Nades &amp; Replay" />
-                    </Button>
-                    <Button id="pu_cat_lineup" class="PuTab">
-                        <Label class="PuTabLabel" text="Lineup" />
-                    </Button>
-                    <Button id="pu_cat_lineups" class="PuTab">
-                        <Label class="PuTabLabel" text="Lineups" />
-                    </Button>
-                    <Button id="pu_cat_print" class="PuTab">
-                        <Label class="PuTabLabel" text="Chat &amp; Print" />
-                    </Button>
-                    <Button id="pu_cat_advanced" class="PuTab">
-                        <Label class="PuTabLabel" text="Advanced" />
-                    </Button>
-                    <Button id="pu_cat_audio" class="PuTab">
-                        <Label class="PuTabLabel" text="Audio" />
-                    </Button>
-                </Panel>
-                <Panel class="PuDivider" />
-            </Panel>
-
-            <Panel class="PuPages">
-                <Panel id="pu_page_visuals" class="PuPage Active">
-                    <Label class="PuPageLead" text="Game" />
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="X-Ray (see players through walls)" />
-                        <Button id="pu_toggle_xray" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:xray_value}" />
+        <!-- ============================ SETTINGS WINDOW ============================
+             Top bar (HOME, one tab per toolbar category, CHANGELOG), the pages, the footer and the export bar.
+             Nothing on the pages is written here: practiceutils.ts fills them (SettingsWindow) from SETTINGS,
+             CHANGELOG, HOME_INTRO, HOME_LINKS and HOME_SHOUTOUTS. -->
+        <Panel id="pu_settings" class="PuWindow PuSettings Hidden">
+            <Panel class="PuSetBar">
+                <Label class="PuSetBrand" text="PRACTICEUTILS" />
+                <Panel class="PuSetTabsWrap">
+                    <Panel class="PuSetTabs">
+                        <Button id="pu_set_tab_home" class="PuSetTab PuSetTab--icon">
+                            <Image class="PuSetTabIcon" src="s2r://panorama/images/icons/ui/home.vsvg" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Position Triangles" />
-                        <Button id="pu_toggle_postriangles" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:postriangles_value}" />
+                        <Button id="pu_set_tab_pos" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="POS UTIL" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
-                        <Button id="pu_toggle_postriangles_keepangle" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:postriangles_keepangle_value}" />
+                        <Button id="pu_set_tab_misc" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="MISC" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="  ↳ Keep weapon in hand on teleport" />
-                        <Button id="pu_toggle_postriangles_keepweapon" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:postriangles_keepweapon_value}" />
+                        <Button id="pu_set_tab_replay" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="REPLAY" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Spawn Squares" />
-                        <Button id="pu_toggle_spawnsquares" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:spawnsquares_value}" />
+                        <Button id="pu_set_tab_lineup" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="LINEUPFINDER" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="  ↳ Keep view angle on teleport" />
-                        <Button id="pu_toggle_spawnsquares_keepangle" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:spawnsquares_keepangle_value}" />
+                        <Button id="pu_set_tab_visuals" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="VISUALS" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="No-Blind (block flashbangs)" />
-                        <Button id="pu_toggle_noblind" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:noblind_value}" />
+                        <Button id="pu_set_tab_logging" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="LOGGING" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Godmode (instant heal after damage)" />
-                        <Button id="pu_toggle_godmode" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:godmode_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="AutoRegen (sv_regeneration_force_on)" />
-                        <Button id="pu_toggle_autoregen" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:autoregen_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Mending (armor back to 100 when it drops)" />
-                        <Button id="pu_toggle_mending" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:mending_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Autorepair Props (respawn broken windows / doors)" />
-                        <Button id="pu_toggle_autorepair_props" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:autorepair_props_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="  ↳ Repair delay (ticks, 64 = 1 second)" />
-                        <Panel id="pu_step_autorepair_delay" class="PuStepper">
-                            <Button id="pu_dec_autorepair_delay" class="PuStepBtn"><Label text="-" /></Button>
-                            <Label class="PuStepValue" text="{s:autorepair_delay_value}" />
-                            <Button id="pu_inc_autorepair_delay" class="PuStepBtn"><Label text="+" /></Button>
-                        </Panel>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Keypress Display (WASD, SPACE, SHIFT, CTRL, Mouse)" />
-                        <Button id="pu_keys_move" class="PuToggleButton PuKeysMoveBtn">
-                            <Label class="PuToggleLabel" text="Change Position" />
-                        </Button>
-                        <Button id="pu_toggle_keypresses" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:keypresses_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Team Switch T / CT: keep position (spot, view, speed)" />
-                        <Button id="pu_toggle_teamswitch_keepposition" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:teamswitch_keepposition_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Team Switch T / CT: keep weapons (and armor, kit)" />
-                        <Button id="pu_toggle_teamswitch_keepweapon" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:teamswitch_keepweapon_value}" />
+                        <Button id="pu_set_tab_team" class="PuSetTab">
+                            <Label class="PuSetTabLabel" text="TEAM" />
+                            <Panel class="PuSetTabDot" />
                         </Button>
                     </Panel>
                 </Panel>
-
-                <Panel id="pu_page_nades" class="PuPage">
-                    <Label class="PuPageLead" text="Grenades, replays and bots" />
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Throw Preview (sv_grenade_trajectory_prac_pipreview)" />
-                        <Button id="pu_toggle_pip_preview" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:pip_preview_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Grenade Trails" />
-                        <Button id="pu_toggle_grenade_trails" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:grenade_trails_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Follow Nades (the view follows your grenade)" />
-                        <Button id="pu_toggle_follow_nades" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:follow_nades_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Replay Countdown (3 seconds before record / replay)" />
-                        <Button id="pu_toggle_exec_countdown" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:exec_countdown_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Bot Mimic (bots copy your movement and aim)" />
-                        <Button id="pu_toggle_bot_mimic" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:bot_mimic_value}" />
-                        </Button>
-                    </Panel>
-                </Panel>
-
-                <Panel id="pu_page_lineup" class="PuPage">
-                    <Label class="PuPageLead" text="Lineup scanner performance" />
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Max Simulated Projectiles" />
-                        <Panel id="pu_step_lineup_max_projectiles" class="PuStepper">
-                            <Button id="pu_dec_lineup_max_projectiles" class="PuStepBtn"><Label text="-" /></Button>
-                            <Label class="PuStepValue" text="{s:lineup_max_projectiles_value}" />
-                            <Button id="pu_inc_lineup_max_projectiles" class="PuStepBtn"><Label text="+" /></Button>
-                        </Panel>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Scan Speed (host_timescale)" />
-                        <Panel id="pu_step_lineup_scan_speed" class="PuStepper">
-                            <Button id="pu_dec_lineup_scan_speed" class="PuStepBtn"><Label text="-" /></Button>
-                            <Label class="PuStepValue" text="{s:lineup_scan_speed_value}" />
-                            <Button id="pu_inc_lineup_scan_speed" class="PuStepBtn"><Label text="+" /></Button>
-                        </Panel>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Zone Padding (units)" />
-                        <Panel id="pu_step_lineup_zone_padding" class="PuStepper">
-                            <Button id="pu_dec_lineup_zone_padding" class="PuStepBtn"><Label text="-" /></Button>
-                            <Label class="PuStepValue" text="{s:lineup_zone_padding_value}" />
-                            <Button id="pu_inc_lineup_zone_padding" class="PuStepBtn"><Label text="+" /></Button>
-                        </Panel>
-                    </Panel>
-                </Panel>
-
-                <Panel id="pu_page_lineups" class="PuPage">
-                    <Label class="PuPageLead" text="Lineups — Radar Overview" />
-                    <Panel class="PuRadarContainer">
-                        <Image id="pu_radar_image" class="PuRadarImage" src="{s:radar_url}" />
-                        <Label id="pu_radar_mapname" class="PuRadarMapName" text="{s:radar_mapname}" />
-                    </Panel>
-                </Panel>
-
-                <Panel id="pu_page_print" class="PuPage">
-                    <Label class="PuPageLead" text="Radio chat reporting" />
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Print Damage" />
-                        <Button id="pu_toggle_print_damage" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:print_damage_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Print Flash Exposure" />
-                        <Button id="pu_toggle_print_flash" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:print_flash_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Print Grenade Air-Time" />
-                        <Button id="pu_toggle_print_nade" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:print_nade_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Print Spotted" />
-                        <Button id="pu_toggle_print_spotted" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:print_spotted_value}" />
-                        </Button>
-                    </Panel>
-                </Panel>
-                <Panel id="pu_page_misc" class="PuPage">
-                    <Label class="PuPageLead" text="Advanced / debugging" />
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Development Debug Mode" />
-                        <Button id="pu_toggle_debugmode" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:debugmode_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Debug Logs (console)" />
-                        <Button id="pu_toggle_debug_logs" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:debug_logs_value}" />
-                        </Button>
-                    </Panel>
-                    <Panel class="PuRow PuRow--alt">
-                        <Label class="PuRowLabel" text="Floating Damage Text" />
-                        <Button id="pu_toggle_floating_damage_text" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:floating_damage_text_value}" />
-                        </Button>
-                    </Panel>
-                </Panel>
-
-                <Panel id="pu_page_audio" class="PuPage">
-                    <Label class="PuPageLead" text="Audio" />
-                    <Panel class="PuRow">
-                        <Label class="PuRowLabel" text="Play UI Sounds" />
-                        <Button id="pu_toggle_play_sounds" class="PuToggleButton">
-                            <Label class="PuToggleLabel" text="{s:play_sounds_value}" />
-                        </Button>
-                    </Panel>
+                <Panel class="PuSetBarRight">
+                    <Button id="pu_set_tab_changelog" class="PuSetTab PuSetTab--changelog">
+                        <Label class="PuSetTabLabel" text="CHANGELOG" />
+                        <Label class="PuSetVersion" text="{s:pu_version}" />
+                    </Button>
                 </Panel>
             </Panel>
 
-            <Panel class="PuFooter">
-                <Label class="PuFooterHint" text="Settings apply immediately." />
-                <Button id="pu_settings_close" class="PuButton">
-                    <Label class="PuButtonLabel" text="[RELOAD] Close" />
+            <Panel class="PuSetMain">
+                <!-- HOME: HOME_INTRO, HOME_LINKS (pu_home_link_N), HOME_SHOUTOUTS (pu_home_shout_N) -->
+                <Panel id="pu_set_page_home" class="PuSetPage PuSetHome">
+                    <!-- Top: title, author and version, introduction, links. -->
+                    <Panel class="PuHomeTop">
+                        <Label class="PuHomeTitle" text="PRACTICEUTILS" />
+                        <Panel class="PuHomeBy">
+                            <Label class="PuHomeByText" text="BY LEITI" />
+                            <Button id="pu_home_version" class="PuSetVersionBtn">
+                                <Label class="PuSetVersion" text="{s:pu_version}" />
+                            </Button>
+                        </Panel>
+                        <Label class="PuHomeIntro" text="{s:home_intro}" />
+                        <!-- Links (HOME_LINKS): pills, two per row; a click prints the link to the console. -->
+                        <Panel class="PuHomeLinks">
+                            <Button id="pu_home_link_0" class="PuHomeLink Hidden">
+                                <Label class="PuHomeLinkName" text="{s:link_name}" />
+                                <Panel class="PuHomeLinkBody">
+                                    <Label class="PuHomeLinkText" text="{s:link_text}" />
+                                    <Label class="PuHomeLinkUrl" text="{s:link_url}" />
+                                </Panel>
+                            </Button>
+                            <Button id="pu_home_link_1" class="PuHomeLink Hidden">
+                                <Label class="PuHomeLinkName" text="{s:link_name}" />
+                                <Panel class="PuHomeLinkBody">
+                                    <Label class="PuHomeLinkText" text="{s:link_text}" />
+                                    <Label class="PuHomeLinkUrl" text="{s:link_url}" />
+                                </Panel>
+                            </Button>
+                        </Panel>
+                        <Panel class="PuHomeLinks PuHomeLinks--second">
+                            <Button id="pu_home_link_2" class="PuHomeLink Hidden">
+                                <Label class="PuHomeLinkName" text="{s:link_name}" />
+                                <Panel class="PuHomeLinkBody">
+                                    <Label class="PuHomeLinkText" text="{s:link_text}" />
+                                    <Label class="PuHomeLinkUrl" text="{s:link_url}" />
+                                </Panel>
+                            </Button>
+                            <Button id="pu_home_link_3" class="PuHomeLink Hidden">
+                                <Label class="PuHomeLinkName" text="{s:link_name}" />
+                                <Panel class="PuHomeLinkBody">
+                                    <Label class="PuHomeLinkText" text="{s:link_text}" />
+                                    <Label class="PuHomeLinkUrl" text="{s:link_url}" />
+                                </Panel>
+                            </Button>
+                        </Panel>
+                    </Panel>
+                    <!-- Bottom: the shoutouts (HOME_SHOUTOUTS, up to 6) under their heading: stops on one line, the name above, the text below. -->
+                    <Panel class="PuHomeBottom">
+                        <Panel class="PuHomeShoutHead">
+                            <Panel class="PuHomeShoutRule" />
+                            <Label class="PuHomeShoutTitle" text="Shoutouts" />
+                            <Panel class="PuHomeShoutRule" />
+                        </Panel>
+                        <Panel class="PuHomeLine">
+                            <Panel class="PuHomeLineRule" />
+                            <Panel class="PuHomeStops">
+                                <Panel id="pu_home_shout_0" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                                <Panel id="pu_home_shout_1" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                                <Panel id="pu_home_shout_2" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                                <Panel id="pu_home_shout_3" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                                <Panel id="pu_home_shout_4" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                                <Panel id="pu_home_shout_5" class="PuHomeStop Hidden">
+                                    <Panel class="PuHomeStopNameBox"><Label class="PuHomeStopName" text="{s:shout_name}" /></Panel>
+                                    <Panel class="PuHomeStopDot" />
+                                    <Label class="PuHomeStopText" text="{s:shout_text}" />
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+                <!-- SETTING PAGES: one row per section heading (class Head) or setting, filled from SETTINGS.
+                     A setting row shows OFF / ON or its choices (KindChoice) or - value + (KindStep), MOVE (HasMove),
+                     colour swatches (HasSwatches) and its default; while it differs from the default (Modified) the default
+                     is a reset button. -->
+                <Panel id="pu_set_page_list" class="PuSetPage PuSetList">
+                    <Panel id="pu_set_slot_0" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_0_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_0_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_0_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_0_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_0_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_0_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_0_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_0_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_1" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_1_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_1_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_1_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_1_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_1_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_1_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_1_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_1_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_2" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_2_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_2_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_2_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_2_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_2_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_2_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_2_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_2_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_3" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_3_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_3_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_3_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_3_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_3_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_3_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_3_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_3_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_4" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_4_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_4_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_4_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_4_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_4_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_4_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_4_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_4_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_5" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_5_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_5_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_5_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_5_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_5_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_5_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_5_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_5_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_6" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_6_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_6_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_6_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_6_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_6_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_6_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_6_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_6_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_7" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_7_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_7_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_7_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_7_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_7_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_7_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_7_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_7_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_8" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_8_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_8_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_8_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_8_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_8_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_8_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_8_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_8_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_9" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_9_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_9_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_9_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_9_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_9_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_9_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_9_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_9_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_10" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_10_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_10_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_10_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_10_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_10_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_10_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_10_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_10_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_11" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_11_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_11_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_11_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_11_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_11_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_11_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_11_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_11_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_12" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_12_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_12_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_12_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_12_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_12_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_12_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_12_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_12_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <Panel id="pu_set_slot_13" class="PuSetSlot Hidden">
+                        <Panel class="PuSetHead">
+                            <Label class="PuSetHeadTitle" text="{s:set_head}" />
+                            <Label class="PuSetHeadDefault" text="DEFAULT" />
+                        </Panel>
+                        <Panel class="PuSetRow">
+                            <Panel class="PuSetText">
+                                <Label class="PuSetLabel" text="{s:set_label}" />
+                                <Label class="PuSetDesc" text="{s:set_desc}" />
+                            </Panel>
+                            <Panel class="PuSetControl">
+                                <Panel class="PuSetControlIn">
+                                    <Button id="pu_set_13_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
+                                    <Panel class="PuSetSwatches">
+                                        <Button id="pu_set_13_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetChoices">
+                                        <Button id="pu_set_13_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
+                                        <Button id="pu_set_13_c1" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c1}" /></Button>
+                                        <Button id="pu_set_13_c2" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c2}" /></Button>
+                                    </Panel>
+                                    <Panel class="PuSetStepper">
+                                        <Button id="pu_set_13_dec" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="-" /></Button>
+                                        <Panel class="PuSetStepBox">
+                                            <Panel class="PuSetStepIn">
+                                                <Label class="PuSetStepValue" text="{s:set_value}" />
+                                                <Label class="PuSetStepUnit" text="{s:set_unit}" />
+                                            </Panel>
+                                        </Panel>
+                                        <Button id="pu_set_13_inc" class="PuSetStepBtn"><Label class="PuSetStepBtnLabel" text="+" /></Button>
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuSetDefault">
+                                <Label class="PuSetDefaultText" text="{s:set_default}" />
+                                <Button id="pu_set_13_reset" class="PuSetReset">
+                                    <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                </Panel>
+
+                <!-- CHANGELOG: the versions (pu_cl_ver_N) on the left, the selected one on the right (pu_cl_line_N:
+                     a NEW / CHANGED / FIXED heading (class Head) or an item; GroupNew / GroupChanged / GroupFixed colour it). -->
+                <Panel id="pu_set_page_changelog" class="PuSetPage PuSetChangelog">
+                    <Panel class="PuClVersions">
+                        <Label class="PuClCaption" text="VERSIONS" />
+                        <Button id="pu_cl_ver_0" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_1" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_2" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_3" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_4" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_5" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_6" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_7" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_8" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                        <Button id="pu_cl_ver_9" class="PuClVersion Hidden">
+                            <Panel class="PuClVersionText">
+                                <Label class="PuClVersionName" text="{s:cl_ver}" />
+                                <Label class="PuClVersionDate" text="{s:cl_date}" />
+                            </Panel>
+                            <Label class="PuClLatest" text="LATEST" />
+                        </Button>
+                    </Panel>
+                    <Panel class="PuClArticle">
+                        <Panel class="PuClTitleRow">
+                            <Label class="PuClTitle" text="{s:cl_title}" />
+                            <Label class="PuClTitleDate" text="{s:cl_title_date}" />
+                        </Panel>
+                        <Panel id="pu_cl_line_0" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_1" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_2" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_3" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_4" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_5" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_6" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_7" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_8" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_9" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_10" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_11" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_12" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_13" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_14" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_15" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_16" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_17" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_18" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_19" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_20" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_21" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_22" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_23" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_24" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_25" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_26" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_27" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_28" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_29" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_30" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_31" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_32" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_33" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_34" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_35" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_36" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_37" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_38" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                        <Panel id="pu_cl_line_39" class="PuClLine Hidden"><Panel class="PuClDot" /><Label class="PuClText" text="{s:cl_text}" /></Panel>
+                    </Panel>
+                </Panel>
+            </Panel>
+
+            <Panel id="pu_set_footer" class="PuSetFooter">
+                <Panel class="PuSetStatus">
+                    <Panel class="PuSetStatusDot" />
+                    <Label class="PuSetStatusText" text="{s:set_status}" />
+                </Panel>
+                <Button id="pu_settings_close" class="PuSetButton">
+                    <Label class="PuSetButtonLabel" text="[RELOAD] CLOSE" />
                 </Button>
+                <Button id="pu_set_export_btn" class="PuSetButton PuSetButton--primary">
+                    <Label class="PuSetButtonLabel" text="EXPORT SETTINGS" />
+                    <Panel class="PuSetButtonDot" />
+                </Button>
+            </Panel>
+
+            <!-- EXPORT BAR: replaces the footer while the console shows the file (SettingsTransfer). -->
+            <Panel id="pu_set_export" class="PuSetExport">
+                <Panel class="PuSetExportHead">
+                    <Label class="PuSetExportTitle" text="EXPORT SETTINGS" />
+                    <Label class="PuSetExportPath" text="csgo/cfg/practiceutils/settings.log" />
+                    <Label class="PuSetExportCount" text="· {s:export_count}" />
+                    <Button id="pu_set_export_back" class="PuSetButton PuSetButton--small">
+                        <Label class="PuSetButtonLabel" text="[RELOAD] BACK" />
+                    </Button>
+                </Panel>
+                <Panel class="PuSetExportSteps">
+                    <Panel class="PuSetStep PuSetStep--1">
+                        <Panel class="PuSetStepCap">
+                            <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="1" /></Panel>
+                            <Label class="PuTransfer__CapText" text="Right-click the console, then:" />
+                        </Panel>
+                        <Panel class="PuTransfer__Menu PuSetStepVis">
+                            <Label class="PuTransfer__MenuItem" text="Copy All Text" />
+                            <Label class="PuTransfer__MenuItem" text="Select All" />
+                            <Label class="PuTransfer__MenuItem PuTransfer__MenuItem--on" text="Save to Log" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuSetStepSep" />
+                    <Panel class="PuSetStep PuSetStep--2">
+                        <Panel class="PuSetStepCap">
+                            <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="2" /></Panel>
+                            <Label class="PuTransfer__CapText" text="Move up 2 folders and navigate to:" />
+                        </Panel>
+                        <Panel class="PuTransfer__Path PuSetStepVis PuSetStepVis--path">
+                            <Label class="PuTransfer__Chip" text="csgo" />
+                            <Label class="PuTransfer__PathArrow" text="&gt;" />
+                            <Label class="PuTransfer__Chip" text="cfg" />
+                            <Label class="PuTransfer__PathArrow" text="&gt;" />
+                            <Label class="PuTransfer__Chip" text="practiceutils" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="PuSetStepSep" />
+                    <Panel class="PuSetStep PuSetStep--3">
+                        <Panel class="PuSetStepCap">
+                            <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="3" /></Panel>
+                            <Label class="PuTransfer__CapText" text="Save it as:" />
+                        </Panel>
+                        <Panel class="PuTransfer__Field PuSetStepVis">
+                            <Panel class="PuTransfer__FieldIn"><Label class="PuTransfer__FieldText" text="settings" /></Panel>
+                            <Panel class="PuTransfer__Save"><Label class="PuTransfer__SaveText" text="SAVE" /></Panel>
+                        </Panel>
+                        <Label class="PuSetFieldNote" text="CS2 adds .log. Replace the old file." />
+                    </Panel>
+                    <Panel class="PuSetStepSep" />
+                    <Panel class="PuSetStep PuSetStep--4">
+                        <Panel class="PuSetStepCap">
+                            <Panel class="PuTransfer__Badge"><Label class="PuTransfer__BadgeNum" text="4" /></Panel>
+                            <Label class="PuTransfer__CapText" text="Close the console, then test it:" />
+                            <Label class="PuSetOptional" text="OPTIONAL" />
+                        </Panel>
+                        <Panel class="PuSetTestRow">
+                            <Button id="pu_set_test" class="PuSetButton PuSetButton--primary PuSetButton--test">
+                                <Label class="PuSetButtonLabel" text="TEST" />
+                            </Button>
+                            <Label class="PuSetTestResult" text="{s:test_result}" />
+                        </Panel>
+                    </Panel>
+                </Panel>
             </Panel>
         </Panel>
 
@@ -786,7 +1530,7 @@
                                     <Label class="PuToolButtonLabel" text="Duck" />
                                 </Button>
                                 <Panel class="PuToolbar__Spacer" />
-                                <Button id="pu_toggle_bot_mimic_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                <Button id="pu_btn_bot_mimic_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
                                     <Label class="PuToolButtonLabel PuToolbar__GhostLabel" text="Mimic · OFF" />
                                     <Label class="PuToolButtonLabel" text="Mimic · {s:bot_mimic_value_tb}" />
                                 </Button>
@@ -1045,6 +1789,8 @@
 
         <!-- ============================ TELEPORT MENU ============================ -->
         <Panel id="pu_teleport" class="PuTeleport">
+            <!-- What [USE] does in the end: TELEPORT, the player, an arrow, the target. -->
+            <Label id="pu_tp_topinfo" class="PuLineup__TopInfo" text="{s:tp_topinfo}" />
             <Panel class="PuTeleport__Body">
                 <Panel id="pu_tp_row_0" class="PuTeleport__Row Focused">
                     <Panel class="PuTeleport__Viewport">
@@ -1281,6 +2027,10 @@
         </Panel>
 
         <!-- ============================ RETHROW: HISTORY MENU ============================ -->
+        <!-- Top row, every part in a box of its own width so only the name changes: the arrows, the grenade (icon and name in its
+             trail colour, centred in its box; class NadeSmoke and so on on pu_rh_nade) and the index; one dot per grenade in the history under it
+             (pu_rh_dot_0..29, the selected one Current).
+             Below: AIRTIME, THROWER, YAW, PITCH. -->
         <Panel id="pu_rethrow_history" class="PuLineup PuLineup--rethrow">
             <Label id="pu_rh_topinfo" class="PuLineup__TopInfo" text="{s:rh_topinfo}" />
             <Panel class="PuLineup__Stack">
@@ -1292,24 +2042,60 @@
                 </Panel>
                 <Panel class="PuLineup__Content">
                     <Panel id="pu_rh_row_0" class="PuLineup__Row Focused">
-                        <Panel class="PuLineup__ValueCarousel">
+                        <Panel class="PuHist__Top">
                             <Label id="pu_rh_left" class="PuLineup__Arrow" text="◄" />
-                            <Label class="PuLineup__Value" text="{s:rh_index}" />
+                            <Panel id="pu_rh_nade" class="PuHist__Nade">
+                                <Panel class="PuHist__NadeIn">
+                                    <Panel class="PuHist__Icon" />
+                                    <Label class="PuHist__Name" text="{s:rh_nade}" />
+                                </Panel>
+                            </Panel>
+                            <Label class="PuHist__Index" text="{s:rh_index}" />
                             <Label id="pu_rh_right" class="PuLineup__Arrow" text="►" />
+                        </Panel>
+                        <Panel class="PuHist__Dots">
+                            <Panel id="pu_rh_dot_0" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_1" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_2" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_3" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_4" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_5" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_6" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_7" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_8" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_9" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_10" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_11" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_12" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_13" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_14" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_15" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_16" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_17" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_18" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_19" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_20" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_21" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_22" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_23" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_24" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_25" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_26" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_27" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_28" class="PuHist__Dot Hidden" />
+                            <Panel id="pu_rh_dot_29" class="PuHist__Dot Hidden" />
                         </Panel>
                     </Panel>
                     <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
                     <Panel id="pu_rh_row_1" class="PuLineup__Row PuLineup__Row--cols">
-                        <Label class="PuLineup__ColLabel PuLineup__Col--airtime" text="AIRTIME" />
-                        <Label class="PuLineup__ColLabel PuLineup__Col--nade" text="GRENADE" />
-                        <Label class="PuLineup__ColLabel PuLineup__Col--thrower" text="THROWER" />
+                        <Label class="PuLineup__ColLabel" text="AIRTIME" />
+                        <Label class="PuLineup__ColLabel" text="THROWER" />
                         <Label class="PuLineup__ColLabel" text="YAW" />
                         <Label class="PuLineup__ColLabel" text="PITCH" />
                     </Panel>
                     <Panel id="pu_rh_row_2" class="PuLineup__Row PuLineup__Row--cols PuLineup__Row--vals">
-                        <Label class="PuLineup__ColValue PuLineup__Col--airtime" text="{s:rh_time}" />
-                        <Label id="pu_rh_nade" class="PuLineup__ColValue PuLineup__Col--nade" text="{s:rh_nade}" />
-                        <Label class="PuLineup__ColValue PuLineup__Col--thrower" text="{s:rh_thrower}" />
+                        <Label class="PuLineup__ColValue" text="{s:rh_time}" />
+                        <Label class="PuLineup__ColValue" text="{s:rh_thrower}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_yaw}" />
                         <Label class="PuLineup__ColValue" text="{s:rh_pitch}" />
                     </Panel>
@@ -1350,11 +2136,13 @@
         </Panel>
 
         <!-- ============================ REPLAY: MANAGE MENU ============================ -->
-        <!-- One row per recorded player (slot P1..P10, rows of empty slots stay Hidden), its grenades listed in the order they were
-             thrown (pu_rm_nade_<row>_0..5). The swatch is the colour of the player's path. The selected row is Focused: a highlight
-             that fades out at the edges like the background.
-             Background rows (Body) and content rows (Content) lie on top of each other and have the same heights. -->
-        <Panel id="pu_replay_manage" class="PuLineup PuLineup--manage">
+        <!-- One row per recorded player (slot P1..P10, rows of empty slots stay Hidden): swatch, player, team, status and the
+             timeline: a line in the row's colour as long as the recording with an icon on every spot in time a grenade was
+             thrown (pu_rm_mark_ROW_0..11), and the length. The header has the time ticks (pu_rm_ticks: at 0, 1/4, 1/2, 3/4 and
+             the end of the column). Lengths and spots are PuPct classes (P0..P100, percent of the column), set by the script.
+             The swatch is the colour of the player's path. The selected row is Focused: a highlight that fades out at the edges
+             like the background. Background rows (Body) and content rows (Content) lie on top of each other and have the same heights. -->
+        <Panel id="pu_replay_manage" class="PuLineup PuLineup--manage PuLineup--replaymanage">
             <Label id="pu_rm_topinfo" class="PuLineup__TopInfo" text="{s:rm_topinfo}" />
             <Panel class="PuLineup__Stack">
                 <Panel class="PuLineup__Body">
@@ -1377,9 +2165,15 @@
                             <Panel class="PuManage__SwatchSlot" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="PLAYER" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="TEAM" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="DURATION" />
                             <Label class="PuManage__Cell PuManage__Cell--status" text="STATUS" />
-                            <Label class="PuManage__Cell PuManage__Cell--nades" text="GRENADES (IN THROW ORDER)" />
+                            <Panel id="pu_rm_ticks" class="PuTimeline PuTimeline--head">
+                                <Label class="PuTimeline__TickText PuTimeline__TickText--0" text="{s:rm_tick_0}" />
+                                <Label class="PuTimeline__TickText PuTimeline__TickText--1" text="{s:rm_tick_1}" />
+                                <Label class="PuTimeline__TickText PuTimeline__TickText--2" text="{s:rm_tick_2}" />
+                                <Label class="PuTimeline__TickText PuTimeline__TickText--3" text="{s:rm_tick_3}" />
+                                <Label class="PuTimeline__TickText PuTimeline__TickText--4" text="{s:rm_tick_4}" />
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="LENGTH" />
                         </Panel>
                     </Panel>
                     <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
@@ -1389,16 +2183,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--1" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P1" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_0}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_0}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_0}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_0_0" class="PuManage__Nade Hidden" text="{s:rm_nade_0_0}" />
-                                <Label id="pu_rm_nade_0_1" class="PuManage__Nade Hidden" text="{s:rm_nade_0_1}" />
-                                <Label id="pu_rm_nade_0_2" class="PuManage__Nade Hidden" text="{s:rm_nade_0_2}" />
-                                <Label id="pu_rm_nade_0_3" class="PuManage__Nade Hidden" text="{s:rm_nade_0_3}" />
-                                <Label id="pu_rm_nade_0_4" class="PuManage__Nade Hidden" text="{s:rm_nade_0_4}" />
-                                <Label id="pu_rm_nade_0_5" class="PuManage__Nade Hidden" text="{s:rm_nade_0_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_0}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_0" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--1" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--1" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_0_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_0_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_0}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_1" class="PuManage__Row Hidden">
@@ -1407,16 +2216,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--2" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P2" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_1}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_1}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_1}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_1_0" class="PuManage__Nade Hidden" text="{s:rm_nade_1_0}" />
-                                <Label id="pu_rm_nade_1_1" class="PuManage__Nade Hidden" text="{s:rm_nade_1_1}" />
-                                <Label id="pu_rm_nade_1_2" class="PuManage__Nade Hidden" text="{s:rm_nade_1_2}" />
-                                <Label id="pu_rm_nade_1_3" class="PuManage__Nade Hidden" text="{s:rm_nade_1_3}" />
-                                <Label id="pu_rm_nade_1_4" class="PuManage__Nade Hidden" text="{s:rm_nade_1_4}" />
-                                <Label id="pu_rm_nade_1_5" class="PuManage__Nade Hidden" text="{s:rm_nade_1_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_1}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_1" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--2" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--2" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_1_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_1_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_1}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_2" class="PuManage__Row Hidden">
@@ -1425,16 +2249,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--3" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P3" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_2}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_2}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_2}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_2_0" class="PuManage__Nade Hidden" text="{s:rm_nade_2_0}" />
-                                <Label id="pu_rm_nade_2_1" class="PuManage__Nade Hidden" text="{s:rm_nade_2_1}" />
-                                <Label id="pu_rm_nade_2_2" class="PuManage__Nade Hidden" text="{s:rm_nade_2_2}" />
-                                <Label id="pu_rm_nade_2_3" class="PuManage__Nade Hidden" text="{s:rm_nade_2_3}" />
-                                <Label id="pu_rm_nade_2_4" class="PuManage__Nade Hidden" text="{s:rm_nade_2_4}" />
-                                <Label id="pu_rm_nade_2_5" class="PuManage__Nade Hidden" text="{s:rm_nade_2_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_2}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_2" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--3" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--3" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_2_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_2_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_2}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_3" class="PuManage__Row Hidden">
@@ -1443,16 +2282,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--4" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P4" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_3}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_3}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_3}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_3_0" class="PuManage__Nade Hidden" text="{s:rm_nade_3_0}" />
-                                <Label id="pu_rm_nade_3_1" class="PuManage__Nade Hidden" text="{s:rm_nade_3_1}" />
-                                <Label id="pu_rm_nade_3_2" class="PuManage__Nade Hidden" text="{s:rm_nade_3_2}" />
-                                <Label id="pu_rm_nade_3_3" class="PuManage__Nade Hidden" text="{s:rm_nade_3_3}" />
-                                <Label id="pu_rm_nade_3_4" class="PuManage__Nade Hidden" text="{s:rm_nade_3_4}" />
-                                <Label id="pu_rm_nade_3_5" class="PuManage__Nade Hidden" text="{s:rm_nade_3_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_3}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_3" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--4" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--4" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_3_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_3_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_3}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_4" class="PuManage__Row Hidden">
@@ -1461,16 +2315,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--5" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P5" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_4}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_4}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_4}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_4_0" class="PuManage__Nade Hidden" text="{s:rm_nade_4_0}" />
-                                <Label id="pu_rm_nade_4_1" class="PuManage__Nade Hidden" text="{s:rm_nade_4_1}" />
-                                <Label id="pu_rm_nade_4_2" class="PuManage__Nade Hidden" text="{s:rm_nade_4_2}" />
-                                <Label id="pu_rm_nade_4_3" class="PuManage__Nade Hidden" text="{s:rm_nade_4_3}" />
-                                <Label id="pu_rm_nade_4_4" class="PuManage__Nade Hidden" text="{s:rm_nade_4_4}" />
-                                <Label id="pu_rm_nade_4_5" class="PuManage__Nade Hidden" text="{s:rm_nade_4_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_4}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_4" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--5" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--5" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_4_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_4_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_4}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_5" class="PuManage__Row Hidden">
@@ -1479,16 +2348,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--6" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P6" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_5}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_5}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_5}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_5_0" class="PuManage__Nade Hidden" text="{s:rm_nade_5_0}" />
-                                <Label id="pu_rm_nade_5_1" class="PuManage__Nade Hidden" text="{s:rm_nade_5_1}" />
-                                <Label id="pu_rm_nade_5_2" class="PuManage__Nade Hidden" text="{s:rm_nade_5_2}" />
-                                <Label id="pu_rm_nade_5_3" class="PuManage__Nade Hidden" text="{s:rm_nade_5_3}" />
-                                <Label id="pu_rm_nade_5_4" class="PuManage__Nade Hidden" text="{s:rm_nade_5_4}" />
-                                <Label id="pu_rm_nade_5_5" class="PuManage__Nade Hidden" text="{s:rm_nade_5_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_5}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_5" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--6" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--6" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_5_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_5_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_5}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_6" class="PuManage__Row Hidden">
@@ -1497,16 +2381,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--7" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P7" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_6}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_6}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_6}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_6_0" class="PuManage__Nade Hidden" text="{s:rm_nade_6_0}" />
-                                <Label id="pu_rm_nade_6_1" class="PuManage__Nade Hidden" text="{s:rm_nade_6_1}" />
-                                <Label id="pu_rm_nade_6_2" class="PuManage__Nade Hidden" text="{s:rm_nade_6_2}" />
-                                <Label id="pu_rm_nade_6_3" class="PuManage__Nade Hidden" text="{s:rm_nade_6_3}" />
-                                <Label id="pu_rm_nade_6_4" class="PuManage__Nade Hidden" text="{s:rm_nade_6_4}" />
-                                <Label id="pu_rm_nade_6_5" class="PuManage__Nade Hidden" text="{s:rm_nade_6_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_6}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_6" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--7" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--7" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_6_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_6_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_6}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_7" class="PuManage__Row Hidden">
@@ -1515,16 +2414,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--8" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P8" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_7}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_7}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_7}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_7_0" class="PuManage__Nade Hidden" text="{s:rm_nade_7_0}" />
-                                <Label id="pu_rm_nade_7_1" class="PuManage__Nade Hidden" text="{s:rm_nade_7_1}" />
-                                <Label id="pu_rm_nade_7_2" class="PuManage__Nade Hidden" text="{s:rm_nade_7_2}" />
-                                <Label id="pu_rm_nade_7_3" class="PuManage__Nade Hidden" text="{s:rm_nade_7_3}" />
-                                <Label id="pu_rm_nade_7_4" class="PuManage__Nade Hidden" text="{s:rm_nade_7_4}" />
-                                <Label id="pu_rm_nade_7_5" class="PuManage__Nade Hidden" text="{s:rm_nade_7_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_7}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_7" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--8" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--8" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_7_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_7_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_7}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_8" class="PuManage__Row Hidden">
@@ -1533,16 +2447,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--9" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P9" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_8}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_8}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_8}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_8_0" class="PuManage__Nade Hidden" text="{s:rm_nade_8_0}" />
-                                <Label id="pu_rm_nade_8_1" class="PuManage__Nade Hidden" text="{s:rm_nade_8_1}" />
-                                <Label id="pu_rm_nade_8_2" class="PuManage__Nade Hidden" text="{s:rm_nade_8_2}" />
-                                <Label id="pu_rm_nade_8_3" class="PuManage__Nade Hidden" text="{s:rm_nade_8_3}" />
-                                <Label id="pu_rm_nade_8_4" class="PuManage__Nade Hidden" text="{s:rm_nade_8_4}" />
-                                <Label id="pu_rm_nade_8_5" class="PuManage__Nade Hidden" text="{s:rm_nade_8_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_8}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_8" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--9" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--9" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_8_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_8_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_8}" />
                         </Panel>
                     </Panel>
                     <Panel id="pu_rm_row_9" class="PuManage__Row Hidden">
@@ -1551,16 +2480,31 @@
                             <Panel class="PuManage__Swatch PuManage__Swatch--10" />
                             <Label class="PuManage__Cell PuManage__Cell--player" text="P10" />
                             <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_9}" />
-                            <Label class="PuManage__Cell PuManage__Cell--duration" text="{s:rm_len_9}" />
-                            <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_9}" />
-                            <Panel class="PuManage__Nades">
-                                <Label id="pu_rm_nade_9_0" class="PuManage__Nade Hidden" text="{s:rm_nade_9_0}" />
-                                <Label id="pu_rm_nade_9_1" class="PuManage__Nade Hidden" text="{s:rm_nade_9_1}" />
-                                <Label id="pu_rm_nade_9_2" class="PuManage__Nade Hidden" text="{s:rm_nade_9_2}" />
-                                <Label id="pu_rm_nade_9_3" class="PuManage__Nade Hidden" text="{s:rm_nade_9_3}" />
-                                <Label id="pu_rm_nade_9_4" class="PuManage__Nade Hidden" text="{s:rm_nade_9_4}" />
-                                <Label id="pu_rm_nade_9_5" class="PuManage__Nade Hidden" text="{s:rm_nade_9_5}" />
+                            <Panel class="PuManage__Status">
+                                <Panel class="PuManage__StatusIn">
+                                    <Panel class="PuManage__StatusDot" />
+                                    <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_9}" />
+                                </Panel>
                             </Panel>
+                            <Panel class="PuTimeline">
+                                <Panel id="pu_rm_span_9" class="PuTimeline__Span PuPct">
+                                    <Panel class="PuTimeline__Line PuManage__Swatch--10" />
+                                    <Panel class="PuTimeline__End PuManage__Swatch--10" />
+                                </Panel>
+                                <Panel id="pu_rm_mark_9_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_2" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_3" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_4" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_5" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_6" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_7" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_8" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_9" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                                <Panel id="pu_rm_mark_9_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
+                            </Panel>
+                            <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_9}" />
                         </Panel>
                     </Panel>
                 </Panel>
@@ -1569,7 +2513,7 @@
 
         <!-- ============================ POS UTIL: MANAGE MENU ============================ -->
         <!-- One row per saved position (Position 1 = the newest; rows of empty slots stay Hidden): a number badge in the row's colour
-             (the colour of its triangle in the world), team, stance, weapon, X / Y / Z and yaw / pitch. Same look as the REPLAY MANAGE
+             (the colour of its triangle in the world), team, stance, weapon (its icon; its name if there is no icon), X / Y / Z and yaw / pitch. Same look as the REPLAY MANAGE
              menu (PuManage__ classes), with its own column classes (PuPosCell, css section 7h). -->
         <Panel id="pu_pos_manage" class="PuLineup PuLineup--manage PuLineup--posmanage">
             <Label id="pu_pm_topinfo" class="PuLineup__TopInfo" text="{s:pm_topinfo}" />
@@ -1609,7 +2553,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--1"><Label class="PuPosBadge__Num" text="1" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_0}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_0}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_0}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_0" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_0}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_0}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_0}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_0}" />
@@ -1623,7 +2567,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--2"><Label class="PuPosBadge__Num" text="2" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_1}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_1}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_1}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_1" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_1}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_1}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_1}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_1}" />
@@ -1637,7 +2581,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--3"><Label class="PuPosBadge__Num" text="3" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_2}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_2}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_2}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_2" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_2}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_2}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_2}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_2}" />
@@ -1651,7 +2595,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--4"><Label class="PuPosBadge__Num" text="4" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_3}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_3}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_3}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_3" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_3}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_3}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_3}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_3}" />
@@ -1665,7 +2609,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--5"><Label class="PuPosBadge__Num" text="5" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_4}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_4}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_4}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_4" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_4}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_4}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_4}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_4}" />
@@ -1679,7 +2623,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--6"><Label class="PuPosBadge__Num" text="6" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_5}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_5}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_5}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_5" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_5}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_5}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_5}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_5}" />
@@ -1693,7 +2637,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--7"><Label class="PuPosBadge__Num" text="7" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_6}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_6}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_6}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_6" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_6}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_6}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_6}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_6}" />
@@ -1707,7 +2651,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--8"><Label class="PuPosBadge__Num" text="8" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_7}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_7}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_7}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_7" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_7}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_7}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_7}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_7}" />
@@ -1721,7 +2665,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--9"><Label class="PuPosBadge__Num" text="9" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_8}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_8}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_8}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_8" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_8}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_8}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_8}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_8}" />
@@ -1735,7 +2679,7 @@
                             <Panel class="PuPosBadge PuManage__Swatch--10"><Label class="PuPosBadge__Num" text="10" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_9}" />
                             <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_9}" />
-                            <Label class="PuManage__Cell PuPosCell--weapon" text="{s:pm_weapon_9}" />
+                            <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_9" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_9}" /></Panel>
                             <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_9}" />
                             <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_9}" />
                             <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_9}" />
@@ -1775,7 +2719,7 @@
                 <Panel class="PuLineup__Content">
                     <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
                         <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
-                            <Panel id="pu_rx_fill" class="PuTransfer__BarFill P0" />
+                            <Panel id="pu_rx_fill" class="PuTransfer__BarFill PuPct P0" />
                         </Panel>
                     </Panel>
                 </Panel>
@@ -1919,7 +2863,7 @@
                 <Panel class="PuLineup__Content">
                     <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
                         <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
-                            <Panel id="pu_ri_fill" class="PuTransfer__BarFill P0" />
+                            <Panel id="pu_ri_fill" class="PuTransfer__BarFill PuPct P0" />
                         </Panel>
                     </Panel>
                 </Panel>
@@ -1941,7 +2885,7 @@
         <Label id="pu_hint_host" class="PuOpenHint" text="{s:hint_text}" />
 
         <Panel id="pu_target_hint" class="PuTargetHint" hittest="false">
-            <Label class="PuTargetHint__Line" text="[TAB] Spectate" />
+            <Label class="PuTargetHint__Line SpectateOnly" text="[TAB] Spectate" />
             <Label class="PuTargetHint__Line BotOnly" text="[USE] Equip Weapon" />
         </Panel>
 
@@ -2526,7 +3470,7 @@
         <Panel id="pu_rec_status" class="PuRecStatus Hidden">
             <Panel class="PuRecRow">
                 <Panel class="PuRecLeft">
-                    <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/camera.vsvg" />
+                    <Panel class="PuRecDot" />
                     <Label class="PuRecTitle" text="REC" />
                 </Panel>
                 <Panel class="PuRecRight">
