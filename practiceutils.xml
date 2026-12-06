@@ -57,9 +57,9 @@
             </Panel>
 
             <Panel class="PuSetMain">
-                <!-- HOME: HOME_INTRO, HOME_LINKS (pu_home_link_N), HOME_SHOUTOUTS (pu_home_shout_N) -->
+                <!-- HOME: HOME_INTRO, HOME_ABOUT, HOME_TIPS, HOME_LINKS (pu_home_link_N), HOME_SHOUTOUTS (pu_home_shout_N) -->
                 <Panel id="pu_set_page_home" class="PuSetPage PuSetHome">
-                    <!-- Top: title, author and version, introduction, links. -->
+                    <!-- Top: title, author and version. -->
                     <Panel class="PuHomeTop">
                         <Label class="PuHomeTitle" text="PRACTICEUTILS" />
                         <Panel class="PuHomeBy">
@@ -68,7 +68,22 @@
                                 <Label class="PuSetVersion" text="{s:pu_version}" />
                             </Button>
                         </Panel>
-                        <Label class="PuHomeIntro" text="{s:home_intro}" />
+                    </Panel>
+                    <!-- Middle, centred in the space between top and bottom: the welcome line as a headline, the text about
+                         the script and the tip of the day. An empty text hides its line. -->
+                    <Panel class="PuHomeMiddle">
+                        <Panel class="PuHomeMiddleBlock">
+                            <Label class="PuHomeHeadline" text="{s:home_intro}" />
+                            <Label id="pu_home_about" class="PuHomeAbout Hidden" text="{s:home_about}" />
+                            <Panel id="pu_home_tip" class="PuHomeTip Hidden">
+                                <Label class="PuHomeTipHead" text="TIP OF THE DAY" />
+                                <Label class="PuHomeTipText" text="{s:home_tip}" />
+                            </Panel>
+                        </Panel>
+                    </Panel>
+                    <!-- Bottom: the links, right above the shoutouts (HOME_SHOUTOUTS, up to 6) under their heading: stops on one line,
+                         the name above, the text below. -->
+                    <Panel class="PuHomeBottom">
                         <!-- Links (HOME_LINKS): pills, two per row; a click prints the link to the console. -->
                         <Panel class="PuHomeLinks">
                             <Button id="pu_home_link_0" class="PuHomeLink Hidden">
@@ -102,9 +117,6 @@
                                 </Panel>
                             </Button>
                         </Panel>
-                    </Panel>
-                    <!-- Bottom: the shoutouts (HOME_SHOUTOUTS, up to 6) under their heading: stops on one line, the name above, the text below. -->
-                    <Panel class="PuHomeBottom">
                         <Panel class="PuHomeShoutHead">
                             <Panel class="PuHomeShoutRule" />
                             <Label class="PuHomeShoutTitle" text="Shoutouts" />
@@ -151,7 +163,8 @@
                 <!-- SETTING PAGES: one row per section heading (class Head) or setting, filled from SETTINGS.
                      A setting row shows OFF / ON or its choices (KindChoice) or - value + (KindStep), MOVE (HasMove),
                      colour swatches (HasSwatches) and its default; while it differs from the default (Modified) the default
-                     is a reset button. -->
+                     is a reset button. A row with swatches or MOVE ends its DEFAULT column in a second one for the colour / the
+                     position while it differs (Modified2): a reset arrow and the default colour (pu_set_N_chip) or a little screen. -->
                 <Panel id="pu_set_page_list" class="PuSetPage PuSetList">
                     <Panel id="pu_set_slot_0" class="PuSetSlot Hidden">
                         <Panel class="PuSetHead">
@@ -167,12 +180,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_0_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_0_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_0_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_0_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_0_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_0_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_0_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_0_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_0_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_0_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_0_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_0_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_0_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_0_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -197,6 +210,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_0_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_0_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -214,12 +232,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_1_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_1_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_1_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_1_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_1_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_1_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_1_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_1_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_1_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_1_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_1_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_1_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_1_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_1_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -244,6 +262,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_1_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_1_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -261,12 +284,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_2_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_2_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_2_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_2_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_2_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_2_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_2_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_2_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_2_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_2_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_2_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_2_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_2_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_2_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -291,6 +314,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_2_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_2_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -308,12 +336,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_3_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_3_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_3_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_3_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_3_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_3_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_3_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_3_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_3_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_3_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_3_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_3_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_3_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_3_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -338,6 +366,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_3_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_3_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -355,12 +388,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_4_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_4_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_4_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_4_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_4_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_4_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_4_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_4_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_4_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_4_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_4_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_4_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_4_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_4_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -385,6 +418,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_4_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_4_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -402,12 +440,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_5_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_5_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_5_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_5_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_5_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_5_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_5_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_5_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_5_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_5_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_5_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_5_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_5_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_5_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -432,6 +470,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_5_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_5_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -449,12 +492,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_6_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_6_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_6_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_6_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_6_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_6_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_6_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_6_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_6_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_6_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_6_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_6_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_6_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_6_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -479,6 +522,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_6_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_6_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -496,12 +544,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_7_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_7_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_7_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_7_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_7_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_7_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_7_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_7_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_7_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_7_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_7_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_7_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_7_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_7_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -526,6 +574,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_7_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_7_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -543,12 +596,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_8_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_8_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_8_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_8_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_8_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_8_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_8_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_8_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_8_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_8_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_8_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_8_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_8_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_8_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -573,6 +626,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_8_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_8_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -590,12 +648,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_9_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_9_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_9_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_9_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_9_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_9_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_9_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_9_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_9_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_9_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_9_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_9_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_9_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_9_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -620,6 +678,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_9_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_9_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -637,12 +700,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_10_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_10_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_10_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_10_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_10_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_10_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_10_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_10_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_10_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_10_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_10_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_10_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_10_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_10_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -667,6 +730,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_10_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_10_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -684,12 +752,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_11_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_11_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_11_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_11_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_11_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_11_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_11_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_11_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_11_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_11_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_11_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_11_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_11_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_11_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -714,6 +782,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_11_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_11_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -731,12 +804,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_12_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_12_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_12_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_12_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_12_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_12_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_12_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_12_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_12_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_12_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_12_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_12_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_12_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_12_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -761,6 +834,11 @@
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
                                 </Button>
+                                <Button id="pu_set_12_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_12_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
+                                </Button>
                             </Panel>
                         </Panel>
                     </Panel>
@@ -778,12 +856,12 @@
                                 <Panel class="PuSetControlIn">
                                     <Button id="pu_set_13_move" class="PuSetSmallBtn PuSetMove"><Label class="PuSetSmallBtnLabel" text="MOVE" /></Button>
                                     <Panel class="PuSetSwatches">
-                                        <Button id="pu_set_13_sw0" class="PuSetSwatch PuSetSwatch--0"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_13_sw1" class="PuSetSwatch PuSetSwatch--1"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_13_sw2" class="PuSetSwatch PuSetSwatch--2"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_13_sw3" class="PuSetSwatch PuSetSwatch--3"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_13_sw4" class="PuSetSwatch PuSetSwatch--4"><Panel class="PuSetSwatchColor" /></Button>
-                                        <Button id="pu_set_13_sw5" class="PuSetSwatch PuSetSwatch--5"><Panel class="PuSetSwatchColor" /></Button>
+                                        <Button id="pu_set_13_sw0" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor0" /></Button>
+                                        <Button id="pu_set_13_sw1" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor1" /></Button>
+                                        <Button id="pu_set_13_sw2" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor2" /></Button>
+                                        <Button id="pu_set_13_sw3" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor3" /></Button>
+                                        <Button id="pu_set_13_sw4" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor4" /></Button>
+                                        <Button id="pu_set_13_sw5" class="PuSetSwatch"><Panel class="PuSetSwatchColor PuSetColor5" /></Button>
                                     </Panel>
                                     <Panel class="PuSetChoices">
                                         <Button id="pu_set_13_c0" class="PuSetChoice"><Label class="PuSetChoiceLabel" text="{s:set_c0}" /></Button>
@@ -807,6 +885,11 @@
                                 <Button id="pu_set_13_reset" class="PuSetReset">
                                     <Image class="PuSetResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
                                     <Label class="PuSetResetText" text="{s:set_default}" />
+                                </Button>
+                                <Button id="pu_set_13_reset2" class="PuSetReset2">
+                                    <Image class="PuSetReset2Icon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                    <Panel id="pu_set_13_chip" class="PuSetReset2Chip" />
+                                    <Panel class="PuSetReset2Screen"><Panel class="PuSetReset2Spot" /></Panel>
                                 </Button>
                             </Panel>
                         </Panel>
@@ -1416,6 +1499,8 @@
 
         <!-- ============================ TOOLBAR ============================ -->
         <Panel id="pu_toolbar" class="PuToolbar Hidden">
+            <!-- What the selected category / button does (TOOLBAR_HELP); Hidden while its text is empty -->
+            <Label id="pu_toolbar_help" class="PuToolbar__Help Hidden" text="{s:toolbar_help}" />
             <Panel class="PuToolbar__Body">
                 <Panel class="PuToolbar__Content">
                     <Panel id="pu_row_categories" class="PuToolbar__Categories Focused">
@@ -2870,7 +2955,34 @@
             </Panel>
         </Panel>
 
-        <Label id="pu_countdown" class="PuCountdown" text="{s:countdown_text}" />
+        <!-- Countdown: the number in a ring of 24 segments, clockwise from the top, that go out as the time runs down -->
+        <Panel id="pu_countdown" class="PuCountdown">
+            <Panel id="pu_cd_seg_0" class="PuCountdown__Seg PuCountdown__Seg--0" />
+            <Panel id="pu_cd_seg_1" class="PuCountdown__Seg PuCountdown__Seg--1" />
+            <Panel id="pu_cd_seg_2" class="PuCountdown__Seg PuCountdown__Seg--2" />
+            <Panel id="pu_cd_seg_3" class="PuCountdown__Seg PuCountdown__Seg--3" />
+            <Panel id="pu_cd_seg_4" class="PuCountdown__Seg PuCountdown__Seg--4" />
+            <Panel id="pu_cd_seg_5" class="PuCountdown__Seg PuCountdown__Seg--5" />
+            <Panel id="pu_cd_seg_6" class="PuCountdown__Seg PuCountdown__Seg--6" />
+            <Panel id="pu_cd_seg_7" class="PuCountdown__Seg PuCountdown__Seg--7" />
+            <Panel id="pu_cd_seg_8" class="PuCountdown__Seg PuCountdown__Seg--8" />
+            <Panel id="pu_cd_seg_9" class="PuCountdown__Seg PuCountdown__Seg--9" />
+            <Panel id="pu_cd_seg_10" class="PuCountdown__Seg PuCountdown__Seg--10" />
+            <Panel id="pu_cd_seg_11" class="PuCountdown__Seg PuCountdown__Seg--11" />
+            <Panel id="pu_cd_seg_12" class="PuCountdown__Seg PuCountdown__Seg--12" />
+            <Panel id="pu_cd_seg_13" class="PuCountdown__Seg PuCountdown__Seg--13" />
+            <Panel id="pu_cd_seg_14" class="PuCountdown__Seg PuCountdown__Seg--14" />
+            <Panel id="pu_cd_seg_15" class="PuCountdown__Seg PuCountdown__Seg--15" />
+            <Panel id="pu_cd_seg_16" class="PuCountdown__Seg PuCountdown__Seg--16" />
+            <Panel id="pu_cd_seg_17" class="PuCountdown__Seg PuCountdown__Seg--17" />
+            <Panel id="pu_cd_seg_18" class="PuCountdown__Seg PuCountdown__Seg--18" />
+            <Panel id="pu_cd_seg_19" class="PuCountdown__Seg PuCountdown__Seg--19" />
+            <Panel id="pu_cd_seg_20" class="PuCountdown__Seg PuCountdown__Seg--20" />
+            <Panel id="pu_cd_seg_21" class="PuCountdown__Seg PuCountdown__Seg--21" />
+            <Panel id="pu_cd_seg_22" class="PuCountdown__Seg PuCountdown__Seg--22" />
+            <Panel id="pu_cd_seg_23" class="PuCountdown__Seg PuCountdown__Seg--23" />
+            <Label class="PuCountdown__Num" text="{s:countdown_text}" />
+        </Panel>
 
         <Panel id="pu_watermark" class="PuWatermark">
             <Label class="PuWatermarkTitle" text="PracticeUtils" />

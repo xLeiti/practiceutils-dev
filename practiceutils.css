@@ -278,20 +278,68 @@
     transition-duration: 0.5s;
 }
 
+/* Countdown before a recording / replay: the number in a ring of 24 segments that go out one by one during each second and
+   are all back with the next number (the script gives the spent ones Off). A segment is an 8 x 18 panel at the top of the 150px ring, turned around the ring's
+   middle: seen from the segment that is 4px across and 75 - 4 = 71px down. Below the crosshair: centred with the 220px margin,
+   the ring's top edge is 35px under the middle of the screen. */
 .PuCountdown
 {
+    width: 150px;
+    height: 150px;
     horizontal-align: center;
     vertical-align: center;
-    margin-top: 100px;
-    font-size: 100px;
-    font-family: Stratum2, 'Arial Unicode MS';
-    font-weight: bold;
-    color: pu-red;
-    text-shadow: 1px 1px 1px 1 pu-shadow;
+    margin-top: 220px;
     opacity: 0;
     transform: scale3d(1.15, 1.15, 1);
     transition-property: opacity, transform;
     transition-duration: pu-t-fast;
+}
+.PuCountdown__Seg
+{
+    width: 8px;
+    height: 18px;
+    horizontal-align: center;
+    margin-top: 4px;
+    border-radius: 2px;
+    background-color: pu-red;
+    transform-origin: 4px 71px;
+    transition-property: background-color;
+    transition-duration: 0.1s;
+}
+.PuCountdown__Seg.Off { background-color: #ffffff24; }
+.PuCountdown__Seg--1 { transform: rotate3d( 0, 0, 1, 15deg ); }
+.PuCountdown__Seg--2 { transform: rotate3d( 0, 0, 1, 30deg ); }
+.PuCountdown__Seg--3 { transform: rotate3d( 0, 0, 1, 45deg ); }
+.PuCountdown__Seg--4 { transform: rotate3d( 0, 0, 1, 60deg ); }
+.PuCountdown__Seg--5 { transform: rotate3d( 0, 0, 1, 75deg ); }
+.PuCountdown__Seg--6 { transform: rotate3d( 0, 0, 1, 90deg ); }
+.PuCountdown__Seg--7 { transform: rotate3d( 0, 0, 1, 105deg ); }
+.PuCountdown__Seg--8 { transform: rotate3d( 0, 0, 1, 120deg ); }
+.PuCountdown__Seg--9 { transform: rotate3d( 0, 0, 1, 135deg ); }
+.PuCountdown__Seg--10 { transform: rotate3d( 0, 0, 1, 150deg ); }
+.PuCountdown__Seg--11 { transform: rotate3d( 0, 0, 1, 165deg ); }
+.PuCountdown__Seg--12 { transform: rotate3d( 0, 0, 1, 180deg ); }
+.PuCountdown__Seg--13 { transform: rotate3d( 0, 0, 1, 195deg ); }
+.PuCountdown__Seg--14 { transform: rotate3d( 0, 0, 1, 210deg ); }
+.PuCountdown__Seg--15 { transform: rotate3d( 0, 0, 1, 225deg ); }
+.PuCountdown__Seg--16 { transform: rotate3d( 0, 0, 1, 240deg ); }
+.PuCountdown__Seg--17 { transform: rotate3d( 0, 0, 1, 255deg ); }
+.PuCountdown__Seg--18 { transform: rotate3d( 0, 0, 1, 270deg ); }
+.PuCountdown__Seg--19 { transform: rotate3d( 0, 0, 1, 285deg ); }
+.PuCountdown__Seg--20 { transform: rotate3d( 0, 0, 1, 300deg ); }
+.PuCountdown__Seg--21 { transform: rotate3d( 0, 0, 1, 315deg ); }
+.PuCountdown__Seg--22 { transform: rotate3d( 0, 0, 1, 330deg ); }
+.PuCountdown__Seg--23 { transform: rotate3d( 0, 0, 1, 345deg ); }
+/* 88px: "10" (a 10 s countdown) still fits inside the ring's 106px. */
+.PuCountdown__Num
+{
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 88px;
+    font-family: Stratum2, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-red;
+    text-shadow: 1px 1px 1px 1 pu-shadow;
 }
 
 .PuWelcomeText.Show,
@@ -464,6 +512,11 @@
 .IconIncgrenade       { background-image: url("s2r://panorama/images/icons/equipment/incgrenade.vsvg"); }
 .IconC4               { background-image: url("s2r://panorama/images/icons/equipment/c4.vsvg"); }
 .IconHealthshot       { background-image: url("s2r://panorama/images/icons/equipment/healthshot.vsvg"); }
+
+/* Every knife has the one knife icon (TextUtil.weaponIconClass). It points up-left: turned so it points right, like the guns,
+   in the damage messages (an 18px "Short" box, so the turned blade fits) and in POS UTIL > MANAGE. */
+.PuMessageInlineIcon.IconMelee,
+.PuPosWeapon__Icon.IconMelee { transform: rotate3d( 0, 0, 1, 135deg ); }
 
 .IconHealth           { background-image: url("s2r://panorama/images/icons/ui/health.vsvg"); }
 .IconInferno          { background-image: url("s2r://panorama/images/icons/ui/pet_effect_fire.vsvg"); }
@@ -1010,12 +1063,13 @@
     border: 1px solid #00000080;
     border-radius: 3px;
 }
-.PuSetSwatch--0 .PuSetSwatchColor { background-color: #ff0045; }
-.PuSetSwatch--1 .PuSetSwatchColor { background-color: #ffffff; }
-.PuSetSwatch--2 .PuSetSwatchColor { background-color: #ffe600; }
-.PuSetSwatch--3 .PuSetSwatchColor { background-color: #ff8a00; }
-.PuSetSwatch--4 .PuSetSwatchColor { background-color: #7dff3a; }
-.PuSetSwatch--5 .PuSetSwatchColor { background-color: #00e5ff; }
+/* the colours, for the swatches and the default colour in the DEFAULT column (.PuSetReset2Chip) */
+.PuSetColor0 { background-color: #ff0045; }
+.PuSetColor1 { background-color: #ffffff; }
+.PuSetColor2 { background-color: #ffe600; }
+.PuSetColor3 { background-color: #ff8a00; }
+.PuSetColor4 { background-color: #7dff3a; }
+.PuSetColor5 { background-color: #00e5ff; }
 
 /* - value + */
 .PuSetStepper { height: 34px; flow-children: right; visibility: collapse; }
@@ -1107,14 +1161,66 @@
 .PuSetReset:hover .PuSetResetText { color: pu-gold-light; }
 .PuSetReset:hover .PuSetResetIcon { wash-color: pu-gold-light; }
 
+/* At the end of the DEFAULT column of a row with swatches or MOVE, while the colour / position differs (Modified2): a reset
+   arrow and the default colour (a square) or the default position (a little screen with the overlay in its corner), in gold;
+   a click puts the colour / position back. Arrow 14 + 4 + screen 18 = 36px: with "↺ SPEC" in front it still fits the
+   column's 88px. */
+.PuSetReset2 { height: 34px; horizontal-align: right; flow-children: right; visibility: collapse; }
+.PuSetSlot.Modified2 .PuSetReset2 { visibility: visible; }
+.PuSetReset2:active { sound: "UIPanorama.submenu_select"; }
+.PuSetReset2Icon
+{
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+    vertical-align: center;
+    wash-color: pu-gold;
+}
+.PuSetReset2Chip
+{
+    width: 14px;
+    height: 14px;
+    vertical-align: center;
+    border: 1px solid pu-gold;
+    border-radius: 3px;
+    visibility: collapse;
+}
+.PuSetSlot.HasSwatches .PuSetReset2Chip { visibility: visible; }
+.PuSetReset2Screen
+{
+    width: 18px;
+    height: 14px;
+    vertical-align: center;
+    border: 2px solid pu-gold;
+    border-radius: 2px;
+    visibility: collapse;
+}
+.PuSetSlot.HasMove .PuSetReset2Screen { visibility: visible; }
+.PuSetReset2Spot
+{
+    width: 6px;
+    height: 4px;
+    margin: 0px 0px 1px 1px;
+    horizontal-align: left;
+    vertical-align: bottom;
+    background-color: pu-gold;
+}
+.PuSetReset2:hover .PuSetReset2Icon { wash-color: pu-gold-light; }
+.PuSetReset2:hover .PuSetReset2Chip { border: 1px solid pu-gold-light; }
+.PuSetReset2:hover .PuSetReset2Screen { border: 2px solid pu-gold-light; }
+.PuSetReset2:hover .PuSetReset2Spot { background-color: pu-gold-light; }
+
 /* ---- HOME ---- */
-/* Design R, version 1: a centred column at the top (title, author, introduction, the links as two-line pills); the shoutouts
-   at the bottom of the page under their heading, stops on one line, the name above, the text below. The page does not flow:
-   the top block sticks to the top, the bottom block to the bottom (the page's 40px padding below it). Panorama only draws
-   solid borders, so the line is a thin solid one. */
-.PuSetPage.PuSetHome { width: 1240px; flow-children: none; overflow: noclip; }
-.PuHomeTop { width: 100%; padding-top: 64px; flow-children: down; }
-.PuHomeBottom { width: 100%; vertical-align: bottom; flow-children: down; }
+/* Design R21-1 (no line): at the top the title with the author and version right under it; in the middle the welcome
+   line as a headline, the text about the script and the tip of the day; at the bottom the links as two-line pills, right
+   above the shoutouts under their heading, stops on one line, the name above, the text below. The page flows down: the
+   middle takes the height that is left and centres its block in it (the page's 40px padding below the bottom). Panorama
+   only draws solid borders, so the line is a thin solid one. */
+.PuSetPage.PuSetHome { width: 1240px; overflow: noclip; }
+.PuHomeTop { width: 100%; padding-top: 52px; flow-children: down; }
+.PuHomeMiddle { width: 100%; height: fill-parent-flow( 1.0 ); }
+.PuHomeMiddleBlock { width: 100%; vertical-align: center; flow-children: down; }
+.PuHomeBottom { width: 100%; flow-children: down; }
 .PuHomeTitle
 {
     horizontal-align: center;
@@ -1124,7 +1230,8 @@
     letter-spacing: 16px;
     color: #f2f2f2;
 }
-.PuHomeBy { horizontal-align: center; flow-children: right; margin-top: 16px; }
+/* The title's label reaches about 30px below its letters: -10px puts BY LEITI close under them. */
+.PuHomeBy { horizontal-align: center; flow-children: right; margin-top: -10px; }
 .PuHomeByText
 {
     vertical-align: center;
@@ -1135,10 +1242,48 @@
 }
 .PuSetVersionBtn { margin-left: 12px; vertical-align: center; }
 .PuSetVersionBtn:hover .PuSetVersion { border: 1px solid #ffffff80; color: pu-white; }
-.PuHomeIntro { horizontal-align: center; text-align: center; margin-top: 22px; font-size: 20px; color: #ffffffcc; }
+.PuHomeHeadline
+{
+    horizontal-align: center;
+    text-align: center;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #f2f2f2;
+}
+.PuHomeAbout
+{
+    width: 920px;
+    horizontal-align: center;
+    margin-top: 12px;
+    text-align: center;
+    font-size: 17px;
+    line-height: 27px;
+    color: #ffffffbd;
+}
+.PuHomeAbout.Hidden { visibility: collapse; }
+.PuHomeTip { horizontal-align: center; margin-top: 24px; flow-children: right; }
+.PuHomeTip.Hidden { visibility: collapse; }
+/* TIP OF THE DAY and the tip: one font, one size and one line height, so both labels have the same line box and the same
+   baseline at every resolution (like the watermark, section 3). Aligned at the top: a tip that wraps keeps the label on its
+   first line. */
+.PuHomeTipHead,
+.PuHomeTipText
+{
+    vertical-align: top;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 18px;
+    line-height: 24px;
+}
+.PuHomeTipHead { font-weight: bold; letter-spacing: 2px; color: pu-gold; }
+/* Letter-spaced like the headline: without it the condensed lower case letters nearly touch. */
+.PuHomeTipText { max-width: 1000px; margin-left: 14px; letter-spacing: 1px; color: #ffffffd1; }
 
-.PuHomeLinks { horizontal-align: center; flow-children: right; margin-top: 36px; }
-.PuHomeLinks--second { margin-top: 12px; }
+.PuHomeLinks { horizontal-align: center; flow-children: right; }
+/* On the links of the second row, not the row: hidden links (collapse) take their margin with them, so an empty second
+   row adds no space. */
+.PuHomeLinks--second .PuHomeLink { margin-top: 12px; }
 /* One width for every pill: the name on the left, the text (up to two lines) and the address under it. */
 .PuHomeLink
 {
@@ -1175,7 +1320,7 @@
 }
 
 /* "Shoutouts" in the middle of a thin line, like the settings pages' italic headings. */
-.PuHomeShoutHead { width: 100%; margin-bottom: 18px; flow-children: right; }
+.PuHomeShoutHead { width: 100%; margin-top: 40px; margin-bottom: 18px; flow-children: right; }
 .PuHomeShoutRule { width: fill-parent-flow( 1.0 ); height: 1px; vertical-align: center; background-color: #ffffff29; }
 .PuHomeShoutTitle
 {
@@ -1764,6 +1909,26 @@
     flow-children: right;
     opacity-mask: url("s2r://panorama/images/masks/mvp_banner_fade-both-right-left_png.vtex");
 }
+
+/* Above the toolbar: what the selected category / button does (TOOLBAR_HELP in practiceutils.ts), in the gold caps of the
+   menus' titles. As wide as the toolbar at its narrowest (810px), so a long text wraps onto a second line instead of
+   making the toolbar wider. 1px above the toolbar, the letters sit in the middle of the 20px between the game's hint box
+   (its bottom edge is 21px above the toolbar at 1080p) and the toolbar. */
+.PuToolbar__Help
+{
+    width: 810px;
+    horizontal-align: center;
+    margin-bottom: 1px;
+    text-align: center;
+    font-size: 14px;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: pu-gold;
+    text-shadow: 0px 0px 1px pu-shadow-soft;
+}
+.PuToolbar__Help.Hidden { visibility: collapse; }
 
 .PuToolbar__Content
 {
@@ -2475,7 +2640,7 @@
 .PuLineup--result #pu_lr_row_0 .PuLineup__Arrow { margin: 0px 12px; }
 
 /* RETHROW HISTORY top row (36px, like before). Every part has a box of its own width, so the arrows and the index stay where
-   they are and only the name changes: arrow 14 + 6 + grenade 100 (icon 16 + 4 + name centred in it, room for INCENDIARY) + 4 + index 46
+   they are and only the name changes: arrow 14 + 6 + grenade 100 (icon 16 + 4 + name centred in it, room for INCENDIARY and HE GRENADE) + 4 + index 46
    (right-aligned) + 6 + arrow 14 = 190px. Under it one dot per grenade in the history (MAX_GRENADE_HISTORY = 30: 30 x 5px),
    the selected one a gold dash. */
 .PuHist__Top
@@ -3049,8 +3214,6 @@
     visibility: collapse;
 }
 .PuPosWeapon__Text { width: 100%; }
-/* The knife icon points up-left: turned so it points right, like the guns. */
-.PuPosWeapon__Icon.IconMelee { transform: rotate3d( 0, 0, 1, 135deg ); }
 .PuManage__Row.HasIcon .PuPosWeapon__Icon { visibility: visible; }
 .PuManage__Row.HasIcon .PuPosWeapon__Text { visibility: collapse; }
 .PuPosCell--num

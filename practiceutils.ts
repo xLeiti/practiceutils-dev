@@ -17,8 +17,11 @@ type HudLayout = Entity & {
     SetDialogVariableStringForPlayer(slot: number, panelId: string, varName: string, value?: string): void,
     SetInputCaptureEnabled(slot: number, enabled: boolean): void,
 };
-/** `fuseTicks`: only for grenades a fuse can end in mid-air (see `GrenadeCatalog.spawnProjectile`). */
-type GrenadeDef = { cls: string, match: string, typeName: string, key: string, voice: string, trail: [r: number, g: number, b: number], fuseTicks?: number };
+/**
+ * `fuseTicks`: only for grenades a fuse can end in mid-air (see `GrenadeCatalog.spawnProjectile`). `name`: the name in the
+ * RETHROW HISTORY when it is not `typeName` (that one is the CSGrenadeType key).
+ */
+type GrenadeDef = { cls: string, match: string, typeName: string, name?: string, key: string, voice: string, trail: [r: number, g: number, b: number], fuseTicks?: number };
 type NadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
 type RecordedGrenade = NadeData & { time: number };
 type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean, team: number };
@@ -48,7 +51,23 @@ type RefThrow = {
     throwType: string | null,
     throwClick: string | null,
 };
-type ThrowInputState = { leftclick: boolean, rightclick: boolean, forward: boolean, backward: boolean, left: boolean, right: boolean, duck: boolean, jump: boolean };
+/**
+ * One throw of a player (ThrowTracker.pawnThrowInputTracker): the mouse buttons pressed while the pin was pulled, and
+ * `release`, the tick they were let go (null while the pin is still pulled): the W / A / S / D held then (THROW_TYPE_RE's
+ * direction, "" for none), the horizontal speed, whether the pawn was in the air and going up, and crouched.
+ */
+type ThrowRecord = {
+    leftclick: boolean, rightclick: boolean, pinPulled: boolean,
+    release: { move: string, speed: number, inAir: boolean, rising: boolean, duck: boolean } | null,
+};
+/**
+ * A classified throw (ThrowTracker.classifyThrow): its type (THROW_TYPE_RE, e.g. "wjumpduck") and click ("left", "right",
+ * "middle"). "ok" is a known type; a MOVING or UNKNOWN one keeps what is known of it, and has no type at all when the
+ * script saw no keys for it.
+ */
+type ThrowClass =
+    | { status: "ok", typeStr: string, clickStr: string }
+    | { status: "moving" | "unknown", typeStr: string | null, clickStr: string | null };
 type GrenadeHistoryEntry = {
     type: GrenadeType,
     nadeKey: string,
@@ -176,11 +195,11 @@ type SettingUi = {
     step?: number,
     /** A number setting with named values (the value is the index): shown as one button per name instead of - / +. */
     choices?: readonly string[],
-    /** The keypress overlay: a MOVE button in front of the choices. */
-    move?: boolean,
+    /** The keypress overlay: a MOVE button in front of the choices, which sets these x / y settings (keypresses_x / _y). */
+    move?: readonly [x: string, y: string],
     /**
      * A second (number) setting shown in this row as colour swatches in front of the choices, its value the index of the
-     * colour (floating_damage_color, DAMAGE_COLORS). The row's reset button resets both.
+     * colour (floating_damage_color, DAMAGE_COLORS).
      */
     swatches?: string,
 };
@@ -197,7 +216,7 @@ const KEYPRESS_DEFAULT_X = 5;
 const KEYPRESS_DEFAULT_Y = 690;
 /**
  * The colours of the floating damage numbers (setting floating_damage_color is the index; red is what they always were).
- * The settings window shows one swatch per colour in the Floating damage row: css .PuSetSwatch--0..5 have the same colours.
+ * The settings window shows one swatch per colour in the Floating damage row: css .PuSetColor0..5 have the same colours.
  */
 const DAMAGE_COLORS: readonly { name: string, rgb: string }[] = [
     { name: "red",    rgb: "255 0 69" },
@@ -237,6 +256,8 @@ const SETTINGS = {
         { page: "misc", section: "Map props", label: "Autorepair props" }),
     autorepair_delay:       numberSetting("int", 1, 0, 640, "Ticks between a prop breaking and its copy being spawned (0 = right away, 64 = 1 second).",
         { page: "misc", section: "Map props", label: "Repair delay", unit: "ticks" }),
+    toolbar_help:           boolSetting(true, "Show a line above the toolbar about the selected category or button.",
+        { page: "misc", section: "Toolbar", label: "Help line" }),
     play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.).",
         { page: "misc", section: "Sound", label: "UI sounds" }),
     debugmode:              boolSetting(false, "Development Debug Mode",
@@ -278,7 +299,7 @@ const SETTINGS = {
     follow_nades:           boolSetting(false, "Fullscreen Camera follows the grenade throw.",
         { page: "visuals", section: "Grenades", label: "Follow nades" }),
     keypresses:             numberSetting("int", KEYPRESS_SPEC_ONLY, KEYPRESS_OFF, KEYPRESS_ON, "Keypress/Speed/Pos overlay: off, spec-only or on.",
-        { page: "visuals", section: "HUD", label: "Keypress overlay", choices: ["OFF", "SPEC", "ON"], move: true }),
+        { page: "visuals", section: "HUD", label: "Keypress overlay", choices: ["OFF", "SPEC", "ON"], move: ["keypresses_x", "keypresses_y"] }),
     keypresses_x:           numberSetting("int", KEYPRESS_DEFAULT_X, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
     keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
     // ---- LOGGING ----
@@ -351,23 +372,48 @@ const CHANGELOG: readonly ChangelogEntry[] = [
 const PU_VERSION = CHANGELOG[0].version;
 const CHANGELOG_MAX_VERSIONS = 10;
 const CHANGELOG_MAX_LINES = 40;
-/** HOME page: the introduction under the title. */
+/** HOME page: the welcome line, the headline in the middle of the page. */
 const HOME_INTRO = "Welcome to PracticeUtils - the only practice sandbox you need.";
+/** HOME page: the text about the script under the welcome line (it wraps). Empty: no text. */
+const HOME_ABOUT = "PracticeUtils turns any map into your own practice server. Save positions and jump between them, place and control bots, rethrow every grenade from a rolling grenade history, record whole executes with up to ten players and play them back, or let LineupFinder search for throws that land exactly where you want them to land. Further QoL improvements include NoBlind, QuickSpectate, QuickTeamSwitsch, RestoreProps, a Keypress-Overlay and an extensive grenade and damage logging.";
+/**
+ * HOME page > Tip of the day, under the text: one tip per day, in this order, changing at midnight (UTC if the game does
+ * not tell the script its time zone). 
+ */
+const HOME_TIPS: readonly string[] = ["Quick-Spectate a pawn by pressing [TAB] while looking at it.",
+"Leave spectator mode quickly by pressing [SPACE].",
+"Give a bot a weapon by pressing [USE] while looking at it.",
+"Replays can be used to test timings.",
+"In MANAGE REPLAYS you can see the paths the roles take.",
+"You can change the position of the keypress overlay in the settings.",
+"Equip any knife via the Weapons Menu.",
+"Make a bot SHOOT, SCOPE, DUCK or PLANT with the help of BOT UTILS.",
+"Restore broken windows with the FIX PROPS button.",
+"SAVE POS & PLACEBOTS in combination with PRINTFLASH is great for finding good flashbangs.",
+"Type 'practiceutils' into the console to see all aviliable commands, which you can directly bind to keys.",
+"'get_pos2' fixes the wrong height of 'get_pos' and the wrong angle from 'getpos_exact'.",
+"In multiplayer multiple roles can be recorded at the same time. Ony player that is not nocliping gets recorded.",
+"Invite friends and enable PositionTriangles to teach them lineups.",
+"You can export a replay the save it for future sessions or to share the file.",
+"Share your favorite lineups on CSAFAP HUB.",
+"Enable SPOTTED to see how map geometry and clever positioning affects peeking."
+];
 /**
  * HOME page > Links (up to 4, two per row). Each is a pill: the name, `text` (a line or two about it) and under it the
  * address, which is `url` without "https://" and "www.". Clicking prints `url` to the console.
  */
 const HOME_LINKS: readonly { name: string, text: string, url: string }[] = [
-    { name: "DISCORD", text: "For discussions and questions about PracticeUtils join the CSAFAP discord. Behave otherwise .Fnscence won't tollerate us anymore!", url: "https://discord.com/invite/FdRTp3XaCG" },
-    { name: "YOUTUBE", text: "Here you can see new WIP features the first.",                                    url: "https://www.youtube.com/@xLeiti" },
+    { name: "DISCORD", text: "For discussions and questions about PracticeUtils join the CSAFAP discord server. Read the rules and behave.", url: "https://discord.com/invite/FdRTp3XaCG" },
+    { name: "YOUTUBE", text: "Here you can see new WIP features before they get officially released to PracticeUtils.",                                    url: "https://www.youtube.com/@xLeiti" },
+    { name: "CSAFAP HUB", text: "The all-in-one CS2 library for meta nades, strategies, instant cheat sheets, gameplay guides and much more.",                                    url: "https://csafap.com" },
 ];
 /** HOME page > Shoutouts (up to 6): at the bottom of the page under their heading, stops on one line, the name above, the text below. */
 const HOME_SHOUTOUTS: readonly { name: string, text: string }[] = [
-    { name: ".FNScence", text: "Check out the CSAFAP website and youtube channel for hundreds of grenade lineups and advanced strats! His work brought me into cs2 configs." },
+    { name: ".FNScence", text: "Check out the 'CSAFAP HUB' website and his youtube channel for hundreds of grenade lineups and advanced strategies! His work brought me into cs2 configs." },
     { name: "SneakyBikiMeh", text: "Helped a lot with feedback, ideas and styling. Watch out for 'Pragwee' - another cfg + cs_script project pushing the limits of what's possible." },
-    { name: "Mii Fanboy", text: "Check out his cs_script tutorial series on github. Episode 10 'Run your scripts in any map easily' inspired me to create PracticeUtils." },
+    { name: "Mii Fanboy", text: "Check out his cs_script tutorial series on youtube. Episode 10 'Run your scripts in any map easily' inspired me to create PracticeUtils." },
     { name: "ValveResourceFormat", text: "Thanks to all the people working on the 'Source 2 Viewer'. Developing this script wouldn't be possible without their amazing work." },
-    { name: "Aveyo", text: "I learned some advanced console tech from his cfgs. The logflag toggle is stolen from his benchmark config. One of the very few people who actually know what they are talking about." },
+    { name: "Aveyo", text: "I learned some advanced console tech from his cfgs. The logflag toggle is stolen from his benchmark config." },
     { name: "LLMs", text: "Deepseek and Claude were used to speed up the Development. Kokoro was used to generate the AI voices." },
 ];
 const HOME_MAX_LINKS = 4;
@@ -383,7 +429,7 @@ const KEYPRESS_MODE_WORDS: Record<string, number> = {
 // fuse. The HE projectile lingers 425 ticks = 105 + 320 (5 s) after its blast, so its fuse is taken to equal the flash's.
 const GRENADE_DEFS: GrenadeDef[] = [
     { cls: "smokegrenade_projectile", match: "smoke",      typeName: "SMOKE",      key: "smoke",   voice: "vo_smoke", trail: [205, 210, 215] },
-    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE",         key: "he",      voice: "vo_he", trail: [150, 188, 115], fuseTicks: 105 },
+    { cls: "hegrenade_projectile",    match: "hegrenade",  typeName: "HE", name: "HE GRENADE", key: "he",      voice: "vo_he", trail: [150, 188, 115], fuseTicks: 105 },
     { cls: "decoy_projectile",        match: "decoy",      typeName: "DECOY",      key: "decoy",   voice: "vo_decoy", trail: [225, 210, 130] },
     { cls: "flashbang_projectile",    match: "flash",      typeName: "FLASHBANG",  key: "flash",   voice: "vo_flash", trail: [125, 165, 215], fuseTicks: 105 },
     { cls: "molotov_projectile",      match: "molotov",    typeName: "MOLOTOV",    key: "molotov", voice: "vo_molotov", trail: [226, 128, 96], fuseTicks: 130 },
@@ -401,7 +447,7 @@ const MEDIUM_WEAPONS = new Set([
 ]);
 const SHORT_WEAPONS = new Set([
     "IconGlock", "IconUspSilencer", "IconUspSilencerOff", "IconHkp2000", "IconP250", "IconDeagle",
-    "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconFall",
+    "IconRevolver", "IconElite", "IconFiveseven", "IconTec9", "IconCz75a", "IconFall", "IconMelee",
 ]);
 const KILL_ALL_GRENADES_CMD = [...GRENADE_CLASSES, "inferno"].map(cls => `ent_fire ${cls} kill;`).join("");
 const THROW_TYPE_RE = /^(w|a|s|d|wa|aw|wd|dw|sa|as|sd|ds)?(stand|jump)(duck)?$/;
@@ -590,6 +636,10 @@ const MOLOTOV_NAMES = new Set(["weapon_molotov", "weapon_incgrenade"]);
 const THROW_SPEED_LEFT = 675.0;
 const THROW_SPEED_RIGHT = 202.5;
 const THROW_SPEED_BOTH = 438.75;
+/** The horizontal speed (units / s) of a W / A / S / D jump throw when the click is let go: the first tick of the key. */
+const THROW_WASD_RELEASE_SPEED = 30;
+/** How far the horizontal speed when the click is let go may be off 0 (standing) or THROW_WASD_RELEASE_SPEED. */
+const THROW_RELEASE_SPEED_TOLERANCE = 0.1;
 const JUMP_HEIGHT = 25.90625;
 const JUMP_HEIGHT_DUCK = 26.21875;
 const JUMP_VEL_Z = 273.48783;
@@ -747,6 +797,92 @@ const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_weaponmenu", group: "pu_group_weaponmenu", buttons: [] },
     { id: "cat_settings", group: "pu_group_settings", buttons: [] },
 ];
+/**
+ * The line above the toolbar about the selected category (while the category row has the focus) or button: one entry per
+ * id in PU_TOOLBAR_CATEGORIES, with the toolbar's label in the comment. An empty text shows no line, and the setting
+ * toolbar_help switches the line off.
+ */
+const TOOLBAR_HELP: Readonly<Record<string, string>> = {
+    // categories
+    cat_pos:                       "MANIPULATE PAWN POSITIONS",   // POS UTIL
+    cat_bots:                      "MANIPULATE BOTS",   // BOTS UTIL
+    cat_misc:                      "MISCELLANEOUS FEATURES",   // MISC
+    cat_rethrow:                   "RETHROW GRENADES",   // RETHROW
+    cat_execute:                   "RECORD AND EXECUTE REPLAYS",   // REPLAY
+    cat_lineup:                    "AUTOMATICALLY FIND LINEUPS",   // LINEUPFINDER
+    cat_visuals:                   "CHANGE VISUALS",   // VISUALS
+    cat_logging:                   "CHANGE LOGGING IN THE MESSAGE FEED",   // LOGGING
+    cat_team:                      "QUICKSWITCH TEAMS",   // CT / T (switch team)
+    cat_weaponmenu:                "OPEN WEAPONS MENU",   // weapon menu (shop icon)
+    cat_settings:                  "OPEN ADVANCED SETTINGS",   // settings (gear icon)
+    // POS UTIL
+    pu_btn_savepos:                "SAVE YOUR CURRENT POSITION",   // Save Pos
+    pu_btn_loadpos:                "LOAD YOUR LAST SAVED POSITION",   // Load Pos
+    pu_btn_pos_manage:             "MANAGE ALL SAVED POSTIONS",   // Manage
+    pu_btn_clear_all:              "CLEAR ALL SAVED POSITIONS",   // Clear All
+    pu_btn_tp:                     "TELEPORT ANY PAWN TO ANY PAWN OR POSITION",   // TP
+    pu_btn_swap:                   "SWAP YOUR POSITION WITH THE PAWN YOU ARE LOOKING AT",   // Swap
+    pu_btn_banish:                 "BANISH THE PAWN YOU ARE LOOKING",   // Banish
+    pu_btn_placebots:              "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
+    pu_btn_kickbots:               "KICK ALL BOTS",   // Kick Bots
+    // BOTS UTIL
+    pu_btn_attack:                 "TOGGLE ATTACK FOR THE BOT YOU ARE LOOKING AT",   // Attack
+    pu_btn_attack2:                "TAP ATTACK2 FOR THE BOT YOU ARE LOOKING AT",   // Attack2
+    pu_btn_use:                    "TOGGLE USE FOR THE BOT YOU ARE LOOKING AT",   // Use
+    pu_btn_duck:                   "TOGGLE DUCK FOR THE BOT YOU ARE LOOKING AT",   // Duck
+    pu_btn_bot_mimic_tb:           "TOGGLE BOT MIMIC",   // Mimic
+    pu_btn_mimic_yaw_tb:           "TOGGLE BETWEEN A YAW MIMI OFFSET OF '0' AND '180'",   // Mimic Yaw
+    pu_btn_place:                  "ADD AND PLACE A BOT WHERE YOU ARE LOOKING AT",   // Place
+    pu_btn_banish_b:               "BANISH THE PAWN YOU ARE LOOKING",   // Banish
+    pu_btn_placebots_b:            "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
+    pu_btn_kickbots_b:             "KICK ALL BOTS",   // Kick Bots
+    // MISC
+    pu_btn_noclip:                 "TOGGLE NOCLIP",   // NoClip
+    pu_btn_clear_nades:            "CLEAR ALL GRENADES",   // Clear Nades
+    pu_toggle_godmode_tb:          "TOGGLE GODMODE",   // God
+    pu_toggle_autoregen_tb:        "TOGGLE AUTOREGEN",   // Regen
+    pu_toggle_mending_tb:          "TOGGLE KEVLAR-MENDING",   // Mending
+    pu_btn_repair_props:           "RESTORE ALL BROKEN PROP_DYNAMIC ABD PROP_DOOR_ROTATING",   // Repair Props
+    pu_toggle_autorepair_props_tb: "AUTORESTORE PROPS WHEN THEY BREAK",   // Autorepair Props
+    // RETHROW
+    pu_btn_rethrow_last:           "RETHROW YOUR LAST THROWN GRENADE",   // Last
+    pu_btn_rethrow_smoke:          "RETHROW YOUR LAST THROWN SMOKE",   // Smoke
+    pu_btn_rethrow_flash:          "RETHROW YOUR LAST THROWN FLASHBANG",   // Flash
+    pu_btn_rethrow_he:             "RETHROW YOUR LAST THROWN HE-GRENADE",   // HE
+    pu_btn_rethrow_molotov:        "RETHROW YOUR LAST THROWN MOLOTOV OR INCENDIARY",   // Molotov
+    pu_btn_rethrow_decoy:          "RETHROW YOUR LAST THROWN DECOY",   // Decoy
+    pu_btn_rethrow_history:        "HISTORY OF THE LAST 30 GRENADES THROWN BY ANY PLAYER",   // History
+    // REPLAY
+    pu_btn_exec_record:            "RECORD A NEW ROLE",   // Record
+    pu_btn_exec_replay:            "START / ABORT A REPLAY",   // Replay
+    pu_btn_exec_pause:             "PAUSE / UNPAUSE A REPLAY",   // Pause
+    pu_btn_exec_loop:              "TOGGLE LOOP",   // Loop
+    pu_btn_exec_manage:            "MANAGE ALL RECORDED ROLES",   // Manage
+    pu_btn_exec_clear_all:         "CLEAR ALL RECORDED ROLES",   // Clear All
+    pu_toggle_exec_countdown_tb:   "TOGGLE COUNTDOWN",   // Countdown
+    pu_btn_exec_import:            "IMPORT A REPLAY",   // IMPORT
+    pu_btn_exec_export:            "EXPORT A REPLAY",   // EXPORT
+    // LINEUPFINDER
+    pu_btn_lineup_target:          "DEFINE THE TARTGET ZONES",   // Target
+    pu_btn_lineup_scan:            "START A SCAN",   // Scan
+    pu_btn_lineup_menu:            "SCAN RESULTS",   // Results
+    pu_btn_lineup_dump:            "DUMP SCAN RESULTS TO CONSOLE",   // Dump
+    pu_btn_lineup_clear:           "CLEAR ALL ZONES AND SCAN RESULTS",   // Clear
+    // VISUALS
+    pu_btn_zoom:                   "TOGGLE ZOOM",   // Zoom
+    pu_toggle_xray_tb:             "TOGGLE XRAY (SEE PAWNS THROUGH WALLS)",   // X-Ray
+    pu_toggle_spawnsquares_tb:     "TOGGLE INTERACTABLE SPAWN-SQUARES",   // Spawns
+    pu_toggle_postriangles_tb:     "TOGGLE INTERACTABLE POSITION-TRIANGLES",   // Pos
+    pu_toggle_noblind_tb:          "TOGGLE NOBLIND (PREVENT FLASHBANHGS FROM BLINDING ANYONE)",   // NoBlind
+    pu_btn_grenades:               "GRENADE VISUALS",   // Grenades
+    pu_btn_impact_tb:              "TOGGLE WALLBANG IMPACT INFORMATION",   // Impact
+    pu_btn_c4_dmg_tb:              "TOGGLE C4 DAMAGE PREVIEW",   // C4 DMG
+    // LOGGING
+    pu_toggle_print_damage_tb:     "TOGGLE DAMAGE LOGGING",   // Damage
+    pu_toggle_print_flash_tb:      "TOGGLE FLASH DURATION LOGGING",   // Flash
+    pu_toggle_print_nade_tb:       "TOGGLE GRENADE AIRTIME LOGGING",   // Throw
+    pu_toggle_print_spotted_tb:    "TOGGLE SPOTTED LOGGING (SEE WHO SAW WHO FIRST)",   // Spotted
+};
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
     "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
     "print_spotted", "godmode", "autoregen", "mending", "autorepair_props", "pip_preview", "grenade_trails", "follow_nades", "exec_countdown",
@@ -967,16 +1103,19 @@ class GrenadeCatalog {
         };
     }
 
+    /** A throw type as shown: "LEFT-CLICK THROW", "RIGHT-CLICK DUCK S-A-JUMPTHROW", "LEFT+RIGHT-CLICK W-JUMPTHROW". */
     static formatThrowName(typeStr: string | null, clickStr: string | null): string {
         const info = GrenadeCatalog.parseThrowType(typeStr);
-        if (!info.valid) return "Throw";
-        const parts = [];
-        if (info.moveDir) parts.push(info.moveDir.toUpperCase());
-        if (info.isDuck) parts.push("Duck");
-        if (info.isJump) parts.push("Jump");
-        if (info.isStand && parts.length === 0) parts.push("Stand");
-        const clickPart = (clickStr || "").charAt(0).toUpperCase() + (clickStr || "").slice(1).toLowerCase() + "Click";
-        return `${clickPart} ${parts.join("")}Throw`;
+        if (!info.valid) return "THROW";
+        const click = clickStr === "middle" ? "LEFT+RIGHT-CLICK" : clickStr === "right" ? "RIGHT-CLICK" : "LEFT-CLICK";
+        const dir   = [...info.moveDir.toUpperCase()].map(key => `${key}-`).join("");
+        return `${click}${info.isDuck ? " DUCK" : ""} ${dir}${info.isJump ? "JUMPTHROW" : "THROW"}`;
+    }
+
+    /** A classified throw as shown: its type, after MOVING or UNKNOWN when it is no known type ("UNKNOWN THROW": no keys seen). */
+    static formatThrow(t: ThrowClass): string {
+        const prefix = t.status === "moving" ? "MOVING " : t.status === "unknown" ? "UNKNOWN " : "";
+        return prefix + GrenadeCatalog.formatThrowName(t.typeStr, t.clickStr);
     }
 
     // LINEUP: GRENADE HELPERS
@@ -1119,8 +1258,9 @@ class TextUtil {
         return `${String(n).padStart(String(total).length, "\u00a0")} / ${total}`;
     }
 
-    /** The css icon class of a weapon class name: weapon_m4a1_silencer -> IconM4a1Silencer (css section 3). */
+    /** The css icon class of a weapon class name (css section 4): weapon_m4a1_silencer -> IconM4a1Silencer, every knife -> IconMelee. */
     static weaponIconClass(weaponClass: string): string {
+        if (WeaponService.isKnifeName(weaponClass)) return "IconMelee";
         const pascal = weaponClass.replace(/^weapon_/, "").split('_').filter(p => p.length > 0)
             .map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('');
         return `Icon${pascal}`;
@@ -1729,6 +1869,7 @@ class Menus {
 /** Side effects of changing a boolean setting. Keys are checked against the settings table by the compiler. */
 const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>> = {
     xray:                  () => glow.updateAllGlows(),
+    toolbar_help:          () => toolbar.updateToolbarSelection(),
     postriangles:          () => markers.applyPosTriangleVisibility(),
     spawnsquares:          () => markers.applySpawnSquareVisibility(),
     noblind:               () => flashbangs.resetNoblindBalloons(),
@@ -1833,10 +1974,18 @@ class SettingsService {
 
     /** Sets a setting from a click (settings window, toolbar): stores it, runs its side effect, refreshes the HUD. */
     changeSetting(name: SettingKey, value: boolean | number) {
-        if (SETTINGS[name].value === value) return;
-        this.assignSetting(name, value);
-        TextUtil.printToConsole(`> ✓ ${name} = ${value}`);
-        if (isBoolSettingKey(name) && typeof value === "boolean") this.applySettingEffect(name, value);
+        this.changeSettings([[name, value]]);
+    }
+
+    /** Like changeSetting for several settings at once (the keypress overlay's x and y): one refresh and one click for all. */
+    changeSettings(changes: readonly (readonly [SettingKey, boolean | number])[]) {
+        const todo = changes.filter(([name, value]) => SETTINGS[name].value !== value);
+        if (todo.length === 0) return;
+        for (const [name, value] of todo) {
+            this.assignSetting(name, value);
+            TextUtil.printToConsole(`> ✓ ${name} = ${value}`);
+            if (isBoolSettingKey(name) && typeof value === "boolean") this.applySettingEffect(name, value);
+        }
         this.updateSettingsLayout();
         Sounds.playSound("click");
     }
@@ -1912,8 +2061,8 @@ type SettingsWindowRow = { kind: "head", title: string } | { kind: "row", key: S
  * The settings window (`pu_settings`): HOME, one page per toolbar category, CHANGELOG, the footer with EXPORT SETTINGS
  * and the export bar (SettingsTransfer). Nothing on the pages is written in the layout: the setting pages are built from
  * SETTINGS (each setting's `ui` says page, section and label, `desc` is the grey line under it) into the generic rows
- * `pu_set_slot_<i>`, CHANGELOG from CHANGELOG into `pu_cl_ver_<i>` / `pu_cl_line_<i>`, HOME from HOME_INTRO, HOME_LINKS
- * and HOME_SHOUTOUTS.
+ * `pu_set_slot_<i>`, CHANGELOG from CHANGELOG into `pu_cl_ver_<i>` / `pu_cl_line_<i>`, HOME from HOME_INTRO, HOME_ABOUT,
+ * HOME_TIPS, HOME_LINKS and HOME_SHOUTOUTS.
  *
  * A setting row shows its value as buttons (OFF / ON, or one per `ui.choices` name) or as - value + (numbers), and on the
  * right its default; while the value differs from the default that becomes a gold "reset" button. Every setting can
@@ -1931,9 +2080,19 @@ class SettingsWindow {
         return sw !== undefined && isNumberSettingKey(sw) ? sw : null;
     }
 
-    /** The page a setting is shown on: its own row, or the row that shows it as swatches. */
+    /**
+     * The settings a row sets besides its own: its swatches' colour, its MOVE button's x / y. The second reset button at the
+     * end of its DEFAULT column puts them back to their defaults.
+     */
+    private static extrasOf(key: SettingKey): SettingKey[] {
+        const ui = SETTINGS[key].ui;
+        const names: string[] = ui?.swatches !== undefined ? [ui.swatches] : ui?.move ? [...ui.move] : [];
+        return names.filter(isSettingKey);
+    }
+
+    /** The page a setting is shown on: its own row, or the row that sets it besides its own (extrasOf). */
     private static pageOf(key: SettingKey): SettingsPageId | undefined {
-        return SETTINGS[key].ui?.page ?? SETTINGS[SETTING_KEYS.find(k => SettingsWindow.swatchesOf(k) === key) ?? key].ui?.page;
+        return SETTINGS[key].ui?.page ?? SETTINGS[SETTING_KEYS.find(k => SettingsWindow.extrasOf(k).includes(key)) ?? key].ui?.page;
     }
 
     page: SettingsWindowPage = "home";
@@ -2017,13 +2176,15 @@ class SettingsWindow {
             H.setCachedText(layout, id, "set_desc", s.desc);
             H.setCachedText(layout, id, "set_default", settings.formatValue(row.key, def));
             const sw = SettingsWindow.swatchesOf(row.key);
-            H.setCachedClass(layout, id, "Modified", s.value !== def || (sw !== null && SETTINGS[sw].value !== SETTING_DEFAULTS[sw]));
+            H.setCachedClass(layout, id, "Modified", s.value !== def);
+            H.setCachedClass(layout, id, "Modified2", SettingsWindow.extrasOf(row.key).some(k => SETTINGS[k].value !== SETTING_DEFAULTS[k]));
             H.setCachedClass(layout, id, "KindChoice", !!choices);
             H.setCachedClass(layout, id, "KindStep", !choices);
             H.setCachedClass(layout, id, "HasMove", !!ui.move);
             H.setCachedClass(layout, id, "HasSwatches", sw !== null);
             if (sw !== null) {
                 for (let c = 0; c < SettingsWindow.MAX_SWATCHES; c++) H.setCachedClass(layout, `pu_set_${i}_sw${c}`, "Selected", SETTINGS[sw].value === c);
+                H.setCachedOneOf(layout, `pu_set_${i}_chip`, "colour", `PuSetColor${SETTING_DEFAULTS[sw]}`);   // the default colour
             }
             if (choices) {
                 for (let c = 0; c < SettingsWindow.MAX_CHOICES; c++) {
@@ -2043,6 +2204,11 @@ class SettingsWindow {
     private renderHome(layout: HudLayout) {
         const H = hudLayouts;
         H.setCachedText(layout, "pu_set_page_home", "home_intro", HOME_INTRO);
+        H.setCachedText(layout, "pu_set_page_home", "home_about", HOME_ABOUT);
+        H.setCachedClass(layout, "pu_home_about", "Hidden", false);
+        const tip = SettingsWindow.tipOfTheDay();
+        H.setCachedText(layout, "pu_set_page_home", "home_tip", tip);
+        H.setCachedClass(layout, "pu_home_tip", "Hidden", tip === "");
         for (let i = 0; i < HOME_MAX_LINKS; i++) {
             const link = HOME_LINKS[i];
             H.setCachedClass(layout, `pu_home_link_${i}`, "Hidden", !link);
@@ -2058,6 +2224,14 @@ class SettingsWindow {
             H.setCachedText(layout, `pu_home_shout_${i}`, "shout_name", shout.name);
             H.setCachedText(layout, `pu_home_shout_${i}`, "shout_text", shout.text);
         }
+    }
+
+    /** One of HOME_TIPS per day, in order. The day is the local one if the game tells the script its time zone, else UTC. */
+    private static tipOfTheDay(): string {
+        if (HOME_TIPS.length === 0) return "";
+        const now = new Date();
+        const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+        return HOME_TIPS[day % HOME_TIPS.length];
     }
 
     /** The lines of a version: a NEW / CHANGED / FIXED heading before each non-empty group, then its items. */
@@ -2121,7 +2295,7 @@ class SettingsWindow {
         if (buttonId === "pu_set_export_back") { settingsTransfer.closeExport(); return true; }
         if (buttonId === "pu_set_test") { settingsTransfer.runTest(); return true; }
 
-        let m = /^pu_set_(\d+)_(c\d|sw\d|dec|inc|reset|move)$/.exec(buttonId);
+        let m = /^pu_set_(\d+)_(c\d|sw\d|dec|inc|reset2?|move)$/.exec(buttonId);
         if (m) { this.clickRow(parseInt(m[1], 10), m[2]); return true; }
         m = /^pu_cl_ver_(\d+)$/.exec(buttonId);
         if (m) {
@@ -2157,15 +2331,12 @@ class SettingsWindow {
         if (!row || row.kind !== "row") return;
         const key = row.key;
         const s: SettingDef = SETTINGS[key];
-        const sw = SettingsWindow.swatchesOf(key);
         if (action === "dec" || action === "inc") { settings.handleStepSetting(key, action === "dec" ? -1 : 1); return; }
-        if (action === "reset") {
-            settings.changeSetting(key, SETTING_DEFAULTS[key]);
-            if (sw !== null) settings.changeSetting(sw, SETTING_DEFAULTS[sw]);
-            return;
-        }
+        if (action === "reset") { settings.changeSetting(key, SETTING_DEFAULTS[key]); return; }
+        if (action === "reset2") { settings.changeSettings(SettingsWindow.extrasOf(key).map(k => [k, SETTING_DEFAULTS[k]] as const)); return; }
         if (action === "move") { keypresses.startPositioning(); return; }
         if (action.startsWith("sw")) {
+            const sw = SettingsWindow.swatchesOf(key);
             const colour = parseInt(action.substring(2), 10);
             if (sw !== null && colour <= SETTINGS[sw].max) settings.changeSetting(sw, colour);
             return;
@@ -4182,13 +4353,17 @@ class LineupScanner {
 
 /** Tracks player throw inputs and grenades, re-throws and recorded grenade spawning. */
 class ThrowTracker {
-    capturedRefState: ThrowInputState | null | undefined = null;
-
     knownProjectileEntities: Set<Entity> = new Set();
 
 
-    /** Player slot -> the inputs seen while its current grenade was being thrown. */
-    pawnThrowInputTracker = new Map<number, ThrowInputState>();
+    /**
+     * Player slot -> the keys of that player's latest throw. A record starts when ATTACK or ATTACK2 goes down with a grenade
+     * in hand (the pin is pulled; down and up again in one tick counts too), collects every key seen until both are up
+     * again (the tick they are let go included) and stays until the next throw starts, so everything that asks about one
+     * throw gets the same keys (classifyThrow). Clicks with any other weapon leave it alone. Only for human players: bot
+     * throws are never classified.
+     */
+    pawnThrowInputTracker = new Map<number, ThrowRecord>();
 
     /** Live grenade -> when it was first seen and who threw it, for the air-time message. */
     grenadeTracker = new Map<Entity, { spawnTime: number, ownerName: string, className: string, reported: boolean }>();
@@ -4204,85 +4379,131 @@ class ThrowTracker {
 
     isOwnNade(projectile: Entity): boolean { return this.spawningOwnNade || this.ownNades.has(projectile); }
 
-    // LINEUP: PREVIEW / REFERENCE
-    private newThrowInputState() {
-        return { leftclick: false, rightclick: false, forward: false, backward: false, left: false, right: false, duck: false, jump: false };
+    // THROW TYPE
+    private static holdsGrenade(pawn: CSPlayerPawn): boolean {
+        const active = pawn.GetActiveWeapon();
+        return playersService.isValidEnt(active) && active.GetData()?.GetGearSlot() === CSGearSlot.GRENADES;
     }
 
-    private DEFAULT_THROW_INPUT = Object.freeze({ ...this.newThrowInputState(), leftclick: true });
+    private static nameOf(pawn: CSPlayerPawn): string { return pawn.GetPlayerController()?.GetPlayerName() ?? "?"; }
 
-    private captureThrowInputs(pawn: CSPlayerPawn, state: ThrowInputState | null | undefined): ThrowInputState | null | undefined {
-        const throwing = pawn.WasInputJustReleased(CSInputs.ATTACK) || pawn.WasInputJustReleased(CSInputs.ATTACK2) ||
-            pawn.IsInputPressed(CSInputs.ATTACK)       || pawn.IsInputPressed(CSInputs.ATTACK2);
-        if (!throwing) return state;
-        // Only read in full while a throw is going on: this runs for every player and bot each tick.
+    /** One tick of a player's throw record (pawnThrowInputTracker); returns the record to keep. */
+    private captureThrowInputs(pawn: CSPlayerPawn, record: ThrowRecord | undefined) {
+        const held     = pawn.IsInputPressed(CSInputs.ATTACK) || pawn.IsInputPressed(CSInputs.ATTACK2);
+        const pressed  = pawn.WasInputJustPressed(CSInputs.ATTACK) || pawn.WasInputJustPressed(CSInputs.ATTACK2);
+        const released = pawn.WasInputJustReleased(CSInputs.ATTACK) || pawn.WasInputJustReleased(CSInputs.ATTACK2);
+        if (record?.pinPulled) {
+            if (!held && !released) { record.pinPulled = false; return record; }
+        } else {
+            // A click that went down: also one that is up again in the same tick (a jumpthrow bind's +attack; -attack).
+            // The weapon is only looked at then: this runs for every player each tick.
+            if (!held && !pressed) return record;
+            if (!ThrowTracker.holdsGrenade(pawn)) {
+                if (pressed) TextUtil.printToConsoleDebug(`[throw] ${ThrowTracker.nameOf(pawn)}: click with ${pawn.GetActiveWeapon()?.GetClassName() ?? "nothing"} in hand, no throw`);
+                return record;
+            }
+            record = { leftclick: false, rightclick: false, pinPulled: true, release: null };
+            TextUtil.printToConsoleDebug(`[throw] ${ThrowTracker.nameOf(pawn)}: pin pulled`);
+        }
         const inputs = readInputs(pawn);
         const down = (input: CSInputs) => (inputs & input) !== 0;
-        const s = state ?? this.newThrowInputState();
-        if (down(CSInputs.ATTACK))  s.leftclick  = true;
-        if (down(CSInputs.ATTACK2)) s.rightclick = true;
-        if (down(CSInputs.FORWARD)) s.forward    = true;
-        if (down(CSInputs.BACK))    s.backward   = true;
-        if (down(CSInputs.LEFT))    s.left       = true;
-        if (down(CSInputs.RIGHT))   s.right      = true;
-        if (down(CSInputs.DUCK))    s.duck       = true;
-        if (down(CSInputs.JUMP))    s.jump       = true;
-        return s;
+        if (down(CSInputs.ATTACK))  record.leftclick  = true;
+        if (down(CSInputs.ATTACK2)) record.rightclick = true;
+        if (!held) {   // let go: how the pawn is now completes the record of this throw
+            record.pinPulled = false;
+            const ahead = (down(CSInputs.FORWARD) ? 1 : 0) - (down(CSInputs.BACK)  ? 1 : 0);   // opposite keys cancel
+            const side  = (down(CSInputs.LEFT)    ? 1 : 0) - (down(CSInputs.RIGHT) ? 1 : 0);
+            const vel   = pawn.GetAbsVelocity();
+            const inAir = pawn.GetGroundEntity() === undefined;
+            const r = record.release = {
+                move:   (ahead === 1 ? "w" : ahead === -1 ? "s" : "") + (side === 1 ? "a" : side === -1 ? "d" : ""),
+                speed:  Math.hypot(vel.x, vel.y),
+                inAir,
+                rising: inAir && vel.z > 0,
+                duck:   playersService.isPawnDucking(pawn),
+            };
+            TextUtil.printToConsoleDebug(`[throw] ${ThrowTracker.nameOf(pawn)}: let go: keys "${r.move}", ${r.speed.toFixed(2)} u/s, ` +
+                `${inAir ? `in the air, z speed ${vel.z.toFixed(1)}` : "on the ground"}${r.duck ? ", crouched" : ""}`);
+        }
+        return record;
     }
 
-    private throwInputMoveString(s: ThrowInputState): string {
-        const yAxis = (s.forward ? 1 : 0) - (s.backward ? 1 : 0);
-        const xAxis = (s.left    ? 1 : 0) - (s.right    ? 1 : 0);
-        let moveStr = "";
-        if (yAxis ===  1) moveStr += "w"; else if (yAxis === -1) moveStr += "s";
-        if (xAxis ===  1) moveStr += "a"; else if (xAxis === -1) moveStr += "d";
-        return moveStr;
+    /**
+     * The type of the throw that player `slot` has just made, from its record: all of it as it was the moment the click was
+     * let go. The one place throws are classified (RETHROW HISTORY, the lineup finder's reference throw).
+     *   click: both buttons pressed while the pin was pulled = middle, else right or left.
+     *   jump:  in the air and going up. A jump that has landed again before, or a ceiling or slope hit after, does not
+     *          matter.
+     *   duck:  crouched (or crouching).
+     *   W / A / S / D: only on a W / A / S / D jump throw: the keys held (W / S first, opposite keys cancel).
+     * Known (ok) when the pawn stood still (0 u/s, the keys do not count then), or moved at THROW_WASD_RELEASE_SPEED with
+     * W / A / S / D held in a jump throw (both give or take THROW_RELEASE_SPEED_TOLERANCE). A jump throw without
+     * W / A / S / D held is known at any speed. Anything else: MOVING. UNKNOWN: in the air on the way down (walked off a
+     * ledge, let go late in a jump), or the click not let go yet.
+     */
+    classifyThrow(slot: number): ThrowClass {
+        const record = this.pawnThrowInputTracker.get(slot);
+        if (!record) return { status: "unknown", typeStr: null, clickStr: null };
+        const clickStr = (record.leftclick && record.rightclick) ? "middle" : (record.rightclick ? "right" : "left");
+        const r = record.release;
+        if (!r) return { status: "unknown", typeStr: "stand", clickStr };
+        const jump     = r.rising;
+        const near     = (target: number) => Math.abs(r.speed - target) <= THROW_RELEASE_SPEED_TOLERANCE;
+        const wasdJump = jump && r.move !== "" && near(THROW_WASD_RELEASE_SPEED);
+        const typeStr  = (wasdJump ? r.move : "") + (jump ? "jump" : "stand") + (r.duck ? "duck" : "");
+        if (r.inAir && !jump) return { status: "unknown", typeStr, clickStr };
+        if (near(0) || wasdJump || (jump && r.move === "")) return { status: "ok", typeStr, clickStr };
+        return { status: "moving", typeStr, clickStr };
     }
 
-    determineThrowTypeFromState(state: ThrowInputState | null | undefined): { typeStr: string, clickStr: string, valid: true } | { typeStr: null, clickStr: null, valid: false } {
-        if (!state) return { typeStr: null, clickStr: null, valid: false };
-        const moveStr = this.throwInputMoveString(state);
-        if (moveStr !== "" && !state.jump) return { typeStr: null, clickStr: null, valid: false };
-        const clickStr = (state.leftclick && state.rightclick) ? "middle" : (state.rightclick ? "right" : "left");
-        const typeStr  = moveStr + (state.jump ? "jump" : "stand") + (state.duck ? "duck" : "");
-        return { typeStr, clickStr, valid: true };
+    /** Where player `slot` (`pawn`) threw from: its state a few ticks ago (so a jump throw is saved from the ground), or now. */
+    throwAnchor(slot: number, pawn: CSPlayerPawn) {
+        return playersService.stateHistoryOf(slot)[0] ?? {
+            origin: pawn.GetAbsOrigin(),
+            eyePos: pawn.GetEyePosition(),
+            angles: pawn.GetEyeAngles(),
+            ducking: playersService.isPawnDucking(pawn),
+        };
     }
 
     updateAllPawnThrowInputs() {
         for (const ctrl of playersService.getValidPlayers()) {
+            if (ctrl.IsBot()) continue;
             const pawn = ctrl.GetPlayerPawn();
             if (!playersService.isValidEnt(pawn)) continue;
             const slot = ctrl.GetPlayerSlot();
             if (slot === -1) continue;
-            const prev = this.pawnThrowInputTracker.get(slot) || null;
+            const prev = this.pawnThrowInputTracker.get(slot);
             const updated = this.captureThrowInputs(pawn, prev);
             if (updated) this.pawnThrowInputTracker.set(slot, updated);
         }
     }
 
-    private findNewGrenadeProjectile() {
+    // LINEUP: PREVIEW / REFERENCE
+    /** A new grenade thrown by `thrower`; other new grenades (bots, replays, other players) are only remembered. */
+    private findNewGrenadeProjectile(thrower: CSPlayerPawn) {
         for (const cls of GRENADE_CLASSES) {
-            for (const ent of EntityUtil.findByClass(cls)) {
-                if (!this.knownProjectileEntities.has(ent)) return { ent, cls };
+            for (const ent of EntityUtil.findByClass(cls) as GrenadeProjectile[]) {
+                if (this.knownProjectileEntities.has(ent)) continue;
+                this.knownProjectileEntities.add(ent);
+                if (ent.GetThrower() === thrower) return { ent, cls };
             }
         }
         return null;
     }
 
+    /** The lineup finder's reference throw: the host's next grenade, if it is a known type (MOVING / UNKNOWN: an error sound, and wait on). */
     trackAndCatchReferenceThrow(pawn: CSPlayerPawn) {
-        this.capturedRefState = this.captureThrowInputs(pawn, this.capturedRefState);
-
-        const found = this.findNewGrenadeProjectile();
+        const found = this.findNewGrenadeProjectile(pawn);
         if (!found || !found.ent.IsValid()) return;
 
         const engineSpawn = found.ent.GetAbsOrigin();
         const engineVel   = found.ent.GetAbsVelocity();
         found.ent.Kill();
 
-        const thrown = this.determineThrowTypeFromState(this.capturedRefState ?? this.DEFAULT_THROW_INPUT);
-        if (!thrown.valid) {
+        const thrown = this.classifyThrow(HOST_SLOT);
+        if (thrown.status !== "ok") {
             Sounds.playSound("error");
-            this.capturedRefState = null;
             return;
         }
 
@@ -4290,11 +4511,7 @@ class ThrowTracker {
         scanner.throwClick = thrown.clickStr;
         scanner.throwType  = thrown.typeStr;
 
-        const anchor = playersService.stateHistoryOf(HOST_SLOT)[0] || {
-            eyePos: pawn.GetEyePosition(),
-            origin: pawn.GetAbsOrigin(),
-            angles: pawn.GetEyeAngles(),
-        };
+        const anchor = this.throwAnchor(HOST_SLOT, pawn);
         const currentAngles = pawn.GetEyeAngles();
         const fwdRef      = MathUtil.getAdjustedForward(currentAngles.pitch, currentAngles.yaw);
         const armSpeedRef = scanner.getThrowArmSpeed(scanner.throwClick);
@@ -5478,6 +5695,9 @@ class BotPlayback {
 
 /** Pre-recording / pre-playback countdown indicator. */
 class Countdown {
+    /** The ring around the number (pu_cd_seg_0..23, clockwise from the top): it empties once per second, with the beep. */
+    private static readonly SEGMENTS = 24;
+
     COUNTDOWN_STATE = {
         active: false,
         startTime: 0,
@@ -5541,9 +5761,11 @@ class Countdown {
             layout.SetHasClass("pu_countdown", "Show", false);
             return;
         }
-        const elapsed = Instance.GetGameTime() - this.COUNTDOWN_STATE.startTime;
-        const remaining = Math.max(0, Math.ceil(this.COUNTDOWN_STATE.duration - elapsed));
-        layout.SetDialogVariableString("pu_countdown", "countdown_text", String(remaining));
+        const left = Math.max(0, this.COUNTDOWN_STATE.duration - (Instance.GetGameTime() - this.COUNTDOWN_STATE.startTime));
+        const second = Math.ceil(left);
+        layout.SetDialogVariableString("pu_countdown", "countdown_text", String(second));
+        const lit = Math.ceil(Countdown.SEGMENTS * (left - second + 1));   // the part of this second that is left
+        for (let i = 0; i < Countdown.SEGMENTS; i++) hudLayouts.setCachedClass(layout, `pu_cd_seg_${i}`, "Off", i >= lit);
         layout.SetHasClass("pu_countdown", "Show", true);
     }
 
@@ -5774,15 +5996,24 @@ class PositionCodec {
 }
 
 class GrenadeHistoryCodec {
-    private static encodeEntry(e: GrenadeHistoryEntry, strings: StringTable): number[] {
+    /**
+     * Each entry's bytes after its type and two strings (whose numbers depend on the other entries), made once and reused
+     * by every later save while its trail and air time stay the same: they only change while the grenade still flies.
+     */
+    private static readonly tails = new WeakMap<GrenadeHistoryEntry, { pathLength: number, airTime: number | null, bytes: number[] }>();
+
+    /** Encodes an entry ahead of a save (see tails), so the save itself only has to join. */
+    static prepare(e: GrenadeHistoryEntry) { GrenadeHistoryCodec.tailOf(e); }
+
+    private static tailOf(e: GrenadeHistoryEntry): number[] {
+        const cached = GrenadeHistoryCodec.tails.get(e);
+        if (cached && cached.pathLength === e.path.length && cached.airTime === e.airTime) return cached.bytes;
+
         const P = GRENADE_SAVE_PRECISION;
         const q = (v: number) => Math.round(v * P) || 0;
         const w = new ByteWriter();
         const vec = (v: Vec3) => { w.int(q(v.x)); w.int(q(v.y)); w.int(q(v.z)); };
 
-        w.uint(e.type as number);
-        w.uint(strings.intern(e.throwerName));
-        w.uint(strings.intern(e.displayThrow));
         w.uint(e.airTime === null ? 0 : Math.max(0, q(e.airTime)) + 1);
         vec(e.position);
         w.int(q(e.angles.pitch)); w.int(q(e.angles.yaw));
@@ -5803,13 +6034,21 @@ class GrenadeHistoryCodec {
             p2x = p1x; p2y = p1y; p2z = p1z;
             p1x = x;   p1y = y;   p1z = z;
         }
+        GrenadeHistoryCodec.tails.set(e, { pathLength: e.path.length, airTime: e.airTime, bytes: w.bytes });
         return w.bytes;
     }
 
     /** Packs the history (newest first). If the result would exceed `maxChars`, the oldest entries are dropped. */
     static encode(entries: GrenadeHistoryEntry[], maxChars: number = Infinity): string {
         const strings = new StringTable();
-        const encoded = entries.map(e => GrenadeHistoryCodec.encodeEntry(e, strings));
+        const encoded = entries.map(e => {
+            const w = new ByteWriter();
+            w.uint(e.type as number);
+            w.uint(strings.intern(e.throwerName));
+            w.uint(strings.intern(e.displayThrow));
+            const tail = GrenadeHistoryCodec.tailOf(e);
+            return { head: w.bytes, tail, length: w.bytes.length + tail.length };
+        });
 
         const head = new ByteWriter();
         head.uint(GRENADE_SAVE_VERSION);
@@ -5825,12 +6064,9 @@ class GrenadeHistoryCodec {
 
         const body = new ByteWriter();
         body.uint(keep);
-        const bytes = head.bytes.concat(body.bytes);
-        for (let i = 0; i < keep; i++) {
-            const chunk = encoded[i];
-            for (let j = 0; j < chunk.length; j++) bytes.push(chunk[j]);
-        }
-        return ByteWriter.toBase64(bytes);
+        const pieces = [body.bytes];
+        for (let i = 0; i < keep; i++) pieces.push(encoded[i].head, encoded[i].tail);
+        return ByteWriter.toBase64(head.bytes.concat(...pieces));
     }
 
     /** Unpacks a string made by `encode`. Truncated or damaged data yields the entries that could still be read. */
@@ -5875,7 +6111,7 @@ class GrenadeHistoryCodec {
                 const def = GrenadeCatalog.grenadeDefByType(type);
                 if (!def) continue;
                 out.push({
-                    type, nadeKey: def.key, nadeName: def.typeName,
+                    type, nadeKey: def.key, nadeName: def.name ?? def.typeName,
                     position, angles, velocity, angularVelocity,
                     yaw, pitch, throwerName, throwerPos, displayThrow,
                     spawnTime: 0,                                   // game time is meaningless across sessions
@@ -6093,9 +6329,13 @@ class GrenadeHistory {
     grenadeHistory: GrenadeHistoryEntry[] = [];
 
     // ---- persistence (per map, stored in the same save blob as the saved positions) ----
+    // A save takes two ticks, so no tick has both costs: one encodes the history (pendingSave), the next has the game write
+    // it. The grenades loaded from the save data are encoded ahead, one per tick (unencoded), so a save only adds new ones.
     private loaded = false;
     private saveDirty = false;
     private lastSaveTime = -Infinity;
+    private pendingSave: { map: string, packed: string | undefined } | null = null;
+    private unencoded: GrenadeHistoryEntry[] = [];
 
     /** Loads the saved history once (lazily; again after `unloadHistory`). */
     ensureLoaded() {
@@ -6105,13 +6345,16 @@ class GrenadeHistory {
         if (!packed) return;
         // decode() recovers what it can from damaged data and never throws.
         this.grenadeHistory = GrenadeHistoryCodec.decode(packed).slice(0, MAX_GRENADE_HISTORY);
+        this.unencoded = [...this.grenadeHistory];
         this.GH_UI.index = 0;
     }
 
-    /** Drops the in-memory history. The saved copy is kept and reloaded on next use. */
+    /** Drops the in-memory history (a save that is already encoded is written first). The saved copy is reloaded on next use. */
     unloadHistory() {
+        this.writePendingSave();
         this.grenadeHistory = [];
         this.grenadeHistoryTracking.clear();
+        this.unencoded = [];
         this.loaded = false;
         this.saveDirty = false;
     }
@@ -6121,14 +6364,22 @@ class GrenadeHistory {
         return false;
     }
 
-    private saveHistory() {
+    /** The first tick of a save: encodes the history for the next tick to write (writePendingSave). */
+    private encodeSave() {
         this.saveDirty = false;
         this.lastSaveTime = Instance.GetGameTime();
-        positions.writeMapData({
-            grenades: this.grenadeHistory.length > 0
-                ? GrenadeHistoryCodec.encode(this.grenadeHistory, GRENADE_SAVE_MAX_CHARS)
-                : undefined,
-        });
+        const start  = Date.now();
+        const packed = this.grenadeHistory.length > 0 ? GrenadeHistoryCodec.encode(this.grenadeHistory, GRENADE_SAVE_MAX_CHARS) : undefined;
+        TextUtil.printToConsoleDebug(`[save] grenade history: ${this.grenadeHistory.length} grenades, ${((packed?.length ?? 0) / 1024).toFixed(0)} KB, ` +
+            `encoded in ${Date.now() - start} ms`);
+        this.pendingSave = { map: Instance.GetMapName(), packed };
+    }
+
+    /** The second tick of a save: the game writes what encodeSave made, for the map it was made on. */
+    private writePendingSave() {
+        if (!this.pendingSave) return;
+        positions.writeMapData({ grenades: this.pendingSave.packed }, this.pendingSave.map);
+        this.pendingSave = null;
     }
 
     /** Grenades still in the air -> their history entry (trail and air time are filled in while they fly). */
@@ -6151,26 +6402,10 @@ class GrenadeHistory {
         const throwerName = playersService.isValidEnt(controller) ? controller.GetPlayerName() : "Unknown";
         const slot        = playersService.isValidEnt(controller) ? controller.GetPlayerSlot() : -1;
 
-        // Where the thrower was a moment before the throw (a jump throw is saved from the ground); bots have no history.
-        const history = slot !== -1 ? playersService.stateHistoryOf(slot) : [];
-        let anchor;
-        if (history.length > 0) {
-            anchor = history[0];
-        } else {
-            anchor = {
-                origin: thrower.GetAbsOrigin(),
-                eyePos: thrower.GetEyePosition(),
-                angles: thrower.GetEyeAngles(),
-                ducking: playersService.isPawnDucking(thrower),
-            };
-        }
-
-        const state = slot !== -1 ? throws.pawnThrowInputTracker.get(slot) : null;
-        const info  = throws.determineThrowTypeFromState(state);
-        const displayThrow = info.valid
-            ? GrenadeCatalog.formatThrowName(info.typeStr, info.clickStr)
-            : "UNKNOWN THROW";
-        if (slot !== -1) throws.pawnThrowInputTracker.delete(slot);
+        const anchor = throws.throwAnchor(slot, thrower);
+        const info   = throws.classifyThrow(slot);
+        const displayThrow = GrenadeCatalog.formatThrow(info);
+        TextUtil.printToConsoleDebug(`[throw] ${throwerName}: ${displayThrow}${throws.pawnThrowInputTracker.has(slot) ? "" : " (no record: no pin pull seen)"}`);
 
         const pos = projectile.GetAbsOrigin();
         const now = Instance.GetGameTime();
@@ -6178,7 +6413,7 @@ class GrenadeHistory {
         const entry: GrenadeHistoryEntry = {
             type: type,
             nadeKey: def.key,
-            nadeName: def.typeName,
+            nadeName: def.name ?? def.typeName,
             ...GrenadeCatalog.motionOf(projectile),
             yaw: anchor.angles.yaw,
             pitch: anchor.angles.pitch,
@@ -6214,7 +6449,9 @@ class GrenadeHistory {
             if (entry.path.length !== trailLen) this.saveDirty = true;
             if (entry.airTime === null && MathUtil.vecMag(ent.GetAbsVelocity()) < 0.1) entry.airTime = now - entry.spawnTime;
         }
-        if (this.saveDirty && now - this.lastSaveTime >= GRENADE_SAVE_MIN_INTERVAL && !this.hasGrenadeInFlight()) this.saveHistory();
+        if (this.pendingSave) this.writePendingSave();
+        else if (this.saveDirty && now - this.lastSaveTime >= GRENADE_SAVE_MIN_INTERVAL && !this.hasGrenadeInFlight()) this.encodeSave();
+        else if (this.unencoded.length > 0) GrenadeHistoryCodec.prepare(this.unencoded.pop()!);
         if (this.GH_UI.open) this.updateGrenadeHistoryTime();
     }
 
@@ -6366,10 +6603,14 @@ class PositionStore {
         return clean;
     }
 
-    /** Updates fields of this map's save data (`undefined` removes a field) and writes everything back. */
-    writeMapData(patch: Partial<MapSave>) {
-        const master = this.readMasterData();
-        const map = Instance.GetMapName();
+    /**
+     * Updates fields of a map's save data (`undefined` removes a field; the current map unless `map` is given) and writes
+     * everything back. Only this script writes its save data, so the copy it last read or wrote is still what is saved: no
+     * need to read it from the game again.
+     */
+    writeMapData(patch: Partial<MapSave>, map = Instance.GetMapName()) {
+        const start  = Date.now();
+        const master = this.saveCache?.data ?? this.readMasterData();
         const entry: MapSave = { ...master[map], ...patch };
         if (!entry.positions) delete entry.positions;
         if (!entry.grenades) delete entry.grenades;
@@ -6377,8 +6618,11 @@ class PositionStore {
         if (entry.positions || entry.grenades) next[map] = entry;
         else delete next[map];
         const json = JSON.stringify(next);
+        const built = Date.now();
         Instance.SetSaveData(json);
         this.saveCache = { raw: json, data: next };
+        TextUtil.printToConsoleDebug(`[save] save data (all maps): ${(json.length / 1024).toFixed(0)} KB, built in ${built - start} ms, ` +
+            `written by the game in ${Date.now() - built} ms`);
     }
 
     /** Saved positions of the current map, newest first (returns a fresh array each call). */
@@ -7853,7 +8097,6 @@ class LineupMenus {
 
         scanner.resetRefThrow();
         throws.knownProjectileEntities = scanner.snapshotAllGrenades();
-        throws.capturedRefState = null;
         this.isWaitingForReference = true;
 
         this.updateScanSetupVisuals();
@@ -8576,6 +8819,11 @@ class Toolbar {
             layout.SetHasClass(cat.group, "Hidden", !isCurrent);
             cat.buttons.forEach((btnId, i) => layout.SetHasClass(btnId, "Selected", isCurrent && i === this.PU_STATE.selectedSubIndex));
         });
+        const cat = PU_TOOLBAR_CATEGORIES[this.PU_STATE.selectedCategoryIndex];
+        const selectedId = this.PU_STATE.focus === "sub" && cat.buttons.length > 0 ? cat.buttons[this.PU_STATE.selectedSubIndex] : cat.id;
+        const help = SETTINGS.toolbar_help.value ? TOOLBAR_HELP[selectedId] ?? "" : "";
+        hudLayouts.setCachedText(layout, "pu_toolbar_help", "toolbar_help", help);
+        hudLayouts.setCachedClass(layout, "pu_toolbar_help", "Hidden", help === "");
     }
 
     private navigateOpenMenu(dir: number): boolean {
@@ -9144,8 +9392,7 @@ class PositionManageMenu extends ToolbarSubmenu {
     /** The weapon's icon class (css section 3): every weapon of WEAPON_NAMES and the knives have one; anything else shows its name. */
     private static weaponIcon(weapon: string | null | undefined): string | null {
         if (!weapon) return null;
-        if (weapon.startsWith("weapon_knife") || weapon === "weapon_bayonet") return "IconMelee";
-        return PositionManageMenu.WEAPON_NAMES[weapon] ? TextUtil.weaponIconClass(weapon) : null;
+        return WeaponService.isKnifeName(weapon) || PositionManageMenu.WEAPON_NAMES[weapon] ? TextUtil.weaponIconClass(weapon) : null;
     }
 
     private static weaponName(weapon: string | null | undefined): string {
