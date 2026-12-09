@@ -2215,7 +2215,7 @@
             <!-- ============================ TELEPORT MENU ============================ -->
             <Panel id="pu_teleport" class="PuTeleport">
                 <!-- What [USE] does in the end: TELEPORT, the player, an arrow, the target. -->
-                <Label id="pu_tp_topinfo" class="PuLineup__TopInfo" text="{s:tp_topinfo}" />
+                <Label id="pu_tp_topinfo" class="PuMenu__Title" text="{s:tp_topinfo}" />
                 <Panel class="PuTeleport__Body">
                     <Panel id="pu_tp_row_0" class="PuTeleport__Row Focused">
                         <Panel class="PuTeleport__Viewport">
@@ -2320,132 +2320,132 @@
             </Panel>
 
             <!-- ============================ LINEUP: TARGET MENU ============================ -->
-            <Panel id="pu_lineup_target" class="PuLineup PuLineup--tall">
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow" />
+            <Panel id="pu_lineup_target" class="PuMenu PuMenu--tall">
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel id="pu_lt_row_0" class="PuLineup__Row PuLineup__Row--zones Focused">
-                            <Label class="PuLineup__LeftLabel" text="SET ZONE" />
-                            <Panel class="PuLineup__CarouselViewport">
-                                <Panel class="PuLineup__Markers">
-                                    <Panel class="PuLineup__MarkerSlot" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot Center" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot" />
-                                    <Panel class="PuLineup__MarkerSpacer" />
-                                    <Panel class="PuLineup__MarkerSlot" />
+                    <Panel class="PuMenu__Content">
+                        <Panel id="pu_lt_row_0" class="PuMenu__Row PuMenu__Row--zones Focused">
+                            <Label class="PuMenu__LeftLabel" text="SET ZONE" />
+                            <Panel class="PuMenu__CarouselViewport">
+                                <Panel class="PuMenu__Markers">
+                                    <Panel class="PuMenu__MarkerSlot" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot Center" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot" />
+                                    <Panel class="PuMenu__MarkerSpacer" />
+                                    <Panel class="PuMenu__MarkerSlot" />
                                 </Panel>
-                                <Panel id="pu_lt_zone_carousel" class="PuLineup__Carousel">
-                                    <Label id="pu_lt_zone_lbl_0" class="PuLineup__CarouselItem" text="{s:lt_zone_0}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_1" class="PuLineup__CarouselItem" text="{s:lt_zone_1}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_2" class="PuLineup__CarouselItem" text="{s:lt_zone_2}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_3" class="PuLineup__CarouselItem Center" text="{s:lt_zone_3}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_4" class="PuLineup__CarouselItem" text="{s:lt_zone_4}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_5" class="PuLineup__CarouselItem" text="{s:lt_zone_5}" />
-                                    <Panel class="PuLineup__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
-                                    <Label id="pu_lt_zone_lbl_6" class="PuLineup__CarouselItem" text="{s:lt_zone_6}" />
+                                <Panel id="pu_lt_zone_carousel" class="PuMenu__Carousel">
+                                    <Label id="pu_lt_zone_lbl_0" class="PuMenu__CarouselItem" text="{s:lt_zone_0}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_1" class="PuMenu__CarouselItem" text="{s:lt_zone_1}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_2" class="PuMenu__CarouselItem" text="{s:lt_zone_2}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_3" class="PuMenu__CarouselItem Center" text="{s:lt_zone_3}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_4" class="PuMenu__CarouselItem" text="{s:lt_zone_4}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_5" class="PuMenu__CarouselItem" text="{s:lt_zone_5}" />
+                                    <Panel class="PuMenu__CarouselSpacer"><Panel class="PuCarouselLine" hittest="false" /></Panel>
+                                    <Label id="pu_lt_zone_lbl_6" class="PuMenu__CarouselItem" text="{s:lt_zone_6}" />
                                 </Panel>
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_lt_row_1" class="PuLineup__Row">
-                            <Label class="PuLineup__LeftLabel" text="SET POINTS" />
-                            <Label class="PuLineup__InfoText" text="{s:lt_points}" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_lt_row_1" class="PuMenu__Row">
+                            <Label class="PuMenu__LeftLabel" text="SET POINTS" />
+                            <Label class="PuMenu__InfoText" text="{s:lt_points}" />
                         </Panel>
                     </Panel>
                 </Panel>
             </Panel>
 
-            <Panel id="pu_lineup_scan" class="PuLineup PuLineup--compact">
-                <Label id="pu_ls_topinfo" class="PuLineup__TopInfo" text="{s:ls_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow" />
+            <Panel id="pu_lineup_scan" class="PuMenu PuMenu--compact">
+                <Label id="pu_ls_topinfo" class="PuMenu__Title" text="{s:ls_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel id="pu_ls_row_0" class="PuLineup__Row Focused">
-                            <Label class="PuLineup__LeftLabel" text="SET YAW RANGE" />
-                            <Panel class="PuLineup__ValueCarousel">
-                                <Label id="pu_ls_row_0_left" class="PuLineup__Arrow" text="◄" />
-                                <Label class="PuLineup__Value" text="{s:ls_yaw}" />
-                                <Label id="pu_ls_row_0_right" class="PuLineup__Arrow" text="►" />
+                    <Panel class="PuMenu__Content">
+                        <Panel id="pu_ls_row_0" class="PuMenu__Row Focused">
+                            <Label class="PuMenu__LeftLabel" text="SET YAW RANGE" />
+                            <Panel class="PuMenu__ValueCarousel">
+                                <Label id="pu_ls_row_0_left" class="PuMenu__Arrow" text="◄" />
+                                <Label class="PuMenu__Value" text="{s:ls_yaw}" />
+                                <Label id="pu_ls_row_0_right" class="PuMenu__Arrow" text="►" />
                             </Panel>
-                            <Label class="PuLineup__DefaultLabel" text="Default Yaw 5°" />
+                            <Label class="PuMenu__DefaultLabel" text="Default Yaw 5°" />
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_ls_row_1" class="PuLineup__Row">
-                            <Label class="PuLineup__LeftLabel" text="SET PITCH RANGE" />
-                            <Panel class="PuLineup__ValueCarousel">
-                                <Label id="pu_ls_row_1_left" class="PuLineup__Arrow" text="◄" />
-                                <Label class="PuLineup__Value" text="{s:ls_pitch}" />
-                                <Label id="pu_ls_row_1_right" class="PuLineup__Arrow" text="►" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_ls_row_1" class="PuMenu__Row">
+                            <Label class="PuMenu__LeftLabel" text="SET PITCH RANGE" />
+                            <Panel class="PuMenu__ValueCarousel">
+                                <Label id="pu_ls_row_1_left" class="PuMenu__Arrow" text="◄" />
+                                <Label class="PuMenu__Value" text="{s:ls_pitch}" />
+                                <Label id="pu_ls_row_1_right" class="PuMenu__Arrow" text="►" />
                             </Panel>
-                            <Label class="PuLineup__DefaultLabel" text="Default Pitch 5°" />
+                            <Label class="PuMenu__DefaultLabel" text="Default Pitch 5°" />
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_ls_row_2" class="PuLineup__Row">
-                            <Label class="PuLineup__LeftLabel" text="SET STEP SIZE" />
-                            <Panel class="PuLineup__ValueCarousel">
-                                <Label id="pu_ls_row_2_left" class="PuLineup__Arrow" text="◄" />
-                                <Label class="PuLineup__Value" text="{s:ls_step}" />
-                                <Label id="pu_ls_row_2_right" class="PuLineup__Arrow" text="►" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_ls_row_2" class="PuMenu__Row">
+                            <Label class="PuMenu__LeftLabel" text="SET STEP SIZE" />
+                            <Panel class="PuMenu__ValueCarousel">
+                                <Label id="pu_ls_row_2_left" class="PuMenu__Arrow" text="◄" />
+                                <Label class="PuMenu__Value" text="{s:ls_step}" />
+                                <Label id="pu_ls_row_2_right" class="PuMenu__Arrow" text="►" />
                             </Panel>
-                            <Label class="PuLineup__DefaultLabel" text="Default Step 0.2 °" />
+                            <Label class="PuMenu__DefaultLabel" text="Default Step 0.2 °" />
                         </Panel>
                     </Panel>
                 </Panel>
             </Panel>
 
             <!-- ============================ LINEUP: RESULT MENU ============================ -->
-            <Panel id="pu_lineup_result" class="PuLineup PuLineup--result">
-                <Label id="pu_lr_topinfo" class="PuLineup__TopInfo" text="{s:lr_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row0" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row1" />
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row2" />
+            <Panel id="pu_lineup_result" class="PuMenu PuMenu--lineupresult">
+                <Label id="pu_lr_topinfo" class="PuMenu__Title" text="{s:lr_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row0" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row1" />
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row2" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel id="pu_lr_row_0" class="PuLineup__Row Focused">
-                            <Panel class="PuLineup__ValueCarousel">
-                                <Label id="pu_lr_left" class="PuLineup__Arrow" text="◄" />
-                                <Label class="PuLineup__Value" text="{s:lr_index}" />
-                                <Label id="pu_lr_right" class="PuLineup__Arrow" text="►" />
+                    <Panel class="PuMenu__Content">
+                        <Panel id="pu_lr_row_0" class="PuMenu__Row Focused">
+                            <Panel class="PuMenu__ValueCarousel">
+                                <Label id="pu_lr_left" class="PuMenu__Arrow" text="◄" />
+                                <Label class="PuMenu__Value" text="{s:lr_index}" />
+                                <Label id="pu_lr_right" class="PuMenu__Arrow" text="►" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_lr_row_1" class="PuLineup__Row PuLineup__Row--cols">
-                            <Label class="PuLineup__ColLabel" text="TIME" />
-                            <Label class="PuLineup__ColLabel" text="ZONE" />
-                            <Label class="PuLineup__ColLabel" text="YAW" />
-                            <Label class="PuLineup__ColLabel" text="PITCH" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_lr_row_1" class="PuMenu__Row PuMenu__Row--cols">
+                            <Label class="PuMenu__ColLabel" text="TIME" />
+                            <Label class="PuMenu__ColLabel" text="ZONE" />
+                            <Label class="PuMenu__ColLabel" text="YAW" />
+                            <Label class="PuMenu__ColLabel" text="PITCH" />
                         </Panel>
-                        <Panel id="pu_lr_row_2" class="PuLineup__Row PuLineup__Row--cols PuLineup__Row--vals">
-                            <Label class="PuLineup__ColValue" text="{s:lr_time}" />
-                            <Label id="pu_lr_zone" class="PuLineup__ColValue" text="{s:lr_zone}" />
-                            <Label class="PuLineup__ColValue" text="{s:lr_yaw}" />
-                            <Label class="PuLineup__ColValue" text="{s:lr_pitch}" />
+                        <Panel id="pu_lr_row_2" class="PuMenu__Row PuMenu__Row--cols PuMenu__Row--vals">
+                            <Label class="PuMenu__ColValue" text="{s:lr_time}" />
+                            <Label id="pu_lr_zone" class="PuMenu__ColValue" text="{s:lr_zone}" />
+                            <Label class="PuMenu__ColValue" text="{s:lr_yaw}" />
+                            <Label class="PuMenu__ColValue" text="{s:lr_pitch}" />
                         </Panel>
                     </Panel>
                 </Panel>
@@ -2456,19 +2456,19 @@
                  trail colour, centred in its box; class NadeSmoke and so on on pu_rh_nade) and the index; one dot per grenade in the history under it
                  (pu_rh_dot_0..29, the selected one Current).
                  Below: AIRTIME, THROWER, YAW, PITCH. -->
-            <Panel id="pu_rethrow_history" class="PuLineup PuLineup--rethrow">
-                <Label id="pu_rh_topinfo" class="PuLineup__TopInfo" text="{s:rh_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row0" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row1" />
-                        <Panel class="PuLineup__BgRow PuLineup__BgRow--row2" />
+            <Panel id="pu_rethrow_history" class="PuMenu PuMenu--history">
+                <Label id="pu_rh_topinfo" class="PuMenu__Title" text="{s:rh_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row0" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row1" />
+                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row2" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel id="pu_rh_row_0" class="PuLineup__Row Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel id="pu_rh_row_0" class="PuMenu__Row Focused">
                             <Panel class="PuHist__Top">
-                                <Label id="pu_rh_left" class="PuLineup__Arrow" text="◄" />
+                                <Label id="pu_rh_left" class="PuMenu__Arrow" text="◄" />
                                 <Panel id="pu_rh_nade" class="PuHist__Nade">
                                     <Panel class="PuHist__NadeIn">
                                         <Panel class="PuHist__Icon" />
@@ -2476,7 +2476,7 @@
                                     </Panel>
                                 </Panel>
                                 <Label class="PuHist__Index" text="{s:rh_index}" />
-                                <Label id="pu_rh_right" class="PuLineup__Arrow" text="►" />
+                                <Label id="pu_rh_right" class="PuMenu__Arrow" text="►" />
                             </Panel>
                             <Panel class="PuHist__Dots">
                                 <Panel id="pu_rh_dot_0" class="PuHist__Dot Hidden" />
@@ -2511,32 +2511,32 @@
                                 <Panel id="pu_rh_dot_29" class="PuHist__Dot Hidden" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_rh_row_1" class="PuLineup__Row PuLineup__Row--cols">
-                            <Label class="PuLineup__ColLabel" text="AIRTIME" />
-                            <Label class="PuLineup__ColLabel" text="THROWER" />
-                            <Label class="PuLineup__ColLabel" text="YAW" />
-                            <Label class="PuLineup__ColLabel" text="PITCH" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_rh_row_1" class="PuMenu__Row PuMenu__Row--cols">
+                            <Label class="PuMenu__ColLabel" text="AIRTIME" />
+                            <Label class="PuMenu__ColLabel" text="THROWER" />
+                            <Label class="PuMenu__ColLabel" text="YAW" />
+                            <Label class="PuMenu__ColLabel" text="PITCH" />
                         </Panel>
-                        <Panel id="pu_rh_row_2" class="PuLineup__Row PuLineup__Row--cols PuLineup__Row--vals">
-                            <Label class="PuLineup__ColValue" text="{s:rh_time}" />
-                            <Label class="PuLineup__ColValue" text="{s:rh_thrower}" />
-                            <Label class="PuLineup__ColValue" text="{s:rh_yaw}" />
-                            <Label class="PuLineup__ColValue" text="{s:rh_pitch}" />
+                        <Panel id="pu_rh_row_2" class="PuMenu__Row PuMenu__Row--cols PuMenu__Row--vals">
+                            <Label class="PuMenu__ColValue" text="{s:rh_time}" />
+                            <Label class="PuMenu__ColValue" text="{s:rh_thrower}" />
+                            <Label class="PuMenu__ColValue" text="{s:rh_yaw}" />
+                            <Label class="PuMenu__ColValue" text="{s:rh_pitch}" />
                         </Panel>
                     </Panel>
                 </Panel>
             </Panel>
 
             <!-- ============================ VISUALS: GRENADE VISUALS SUBMENU ============================ -->
-            <Panel id="pu_grenade_visuals" class="PuLineup PuLineup--tall PuLineup--nadevis">
-                <Label class="PuLineup__TopInfo" text="GRENADE VISUALS" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow" />
+            <Panel id="pu_grenade_visuals" class="PuMenu PuMenu--tall PuMenu--nadevis">
+                <Label class="PuMenu__Title" text="GRENADE VISUALS" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuLineup__Row Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuMenu__Row Focused">
                             <Panel class="PuToolbar__Row">
                                 <Panel class="PuToolbar__Spacer" />
                                 <Button id="pu_toggle_pip_preview_tb" class="PuToolbar__Button PuToolbar__Button--toggle">
@@ -2567,30 +2567,30 @@
                  the end of the column). Lengths and spots are PuPct classes (P0..P100, percent of the column), set by the script.
                  The swatch is the colour of the player's path. The selected row is Focused: a highlight that fades out at the edges
                  like the background. Background rows (Body) and content rows (Content) lie on top of each other and have the same heights. -->
-            <Panel id="pu_replay_manage" class="PuLineup PuLineup--manage PuLineup--replaymanage">
-                <Label id="pu_rm_topinfo" class="PuLineup__TopInfo" text="{s:rm_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuManage__BgHead" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel id="pu_rm_bg_0" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_1" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_2" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_3" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_4" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_5" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_6" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_7" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_8" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_rm_bg_9" class="PuLineup__BgRow PuManage__BgRow Hidden" />
+            <Panel id="pu_replay_manage" class="PuMenu PuMenu--table PuMenu--replaymanage">
+                <Label id="pu_rm_topinfo" class="PuMenu__Title" text="{s:rm_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTable__BgHead" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel id="pu_rm_bg_0" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_1" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_2" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_3" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_4" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_5" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_6" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_7" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_8" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_rm_bg_9" class="PuMenu__BgRow PuTable__BgRow Hidden" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuManage__Head">
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__SwatchSlot" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="PLAYER" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="TEAM" />
-                                <Label class="PuManage__Cell PuManage__Cell--status" text="STATUS" />
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuTable__Head">
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__SwatchSlot" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="PLAYER" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="TEAM" />
+                                <Label class="PuTable__Cell PuTable__Cell--status" text="STATUS" />
                                 <Panel id="pu_rm_ticks" class="PuTimeline PuTimeline--head">
                                     <Label class="PuTimeline__TickText PuTimeline__TickText--0" text="{s:rm_tick_0}" />
                                     <Label class="PuTimeline__TickText PuTimeline__TickText--1" text="{s:rm_tick_1}" />
@@ -2598,26 +2598,26 @@
                                     <Label class="PuTimeline__TickText PuTimeline__TickText--3" text="{s:rm_tick_3}" />
                                     <Label class="PuTimeline__TickText PuTimeline__TickText--4" text="{s:rm_tick_4}" />
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="LENGTH" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="LENGTH" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_rm_row_0" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--1" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P1" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_0}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_0}" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_rm_row_0" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--1" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P1" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_0}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_0}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_0" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--1" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--1" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--1" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--1" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_0_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_0_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2632,25 +2632,25 @@
                                     <Panel id="pu_rm_mark_0_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_0_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_0}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_0}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_1" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--2" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P2" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_1}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_1}" />
+                        <Panel id="pu_rm_row_1" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--2" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P2" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_1}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_1}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_1" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--2" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--2" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--2" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--2" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_1_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_1_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2665,25 +2665,25 @@
                                     <Panel id="pu_rm_mark_1_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_1_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_1}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_1}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_2" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--3" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P3" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_2}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_2}" />
+                        <Panel id="pu_rm_row_2" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--3" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P3" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_2}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_2}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_2" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--3" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--3" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--3" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--3" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_2_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_2_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2698,25 +2698,25 @@
                                     <Panel id="pu_rm_mark_2_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_2_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_2}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_2}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_3" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--4" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P4" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_3}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_3}" />
+                        <Panel id="pu_rm_row_3" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--4" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P4" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_3}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_3}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_3" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--4" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--4" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--4" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--4" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_3_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_3_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2731,25 +2731,25 @@
                                     <Panel id="pu_rm_mark_3_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_3_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_3}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_3}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_4" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--5" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P5" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_4}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_4}" />
+                        <Panel id="pu_rm_row_4" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--5" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P5" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_4}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_4}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_4" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--5" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--5" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--5" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--5" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_4_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_4_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2764,25 +2764,25 @@
                                     <Panel id="pu_rm_mark_4_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_4_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_4}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_4}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_5" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--6" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P6" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_5}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_5}" />
+                        <Panel id="pu_rm_row_5" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--6" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P6" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_5}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_5}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_5" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--6" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--6" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--6" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--6" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_5_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_5_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2797,25 +2797,25 @@
                                     <Panel id="pu_rm_mark_5_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_5_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_5}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_5}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_6" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--7" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P7" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_6}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_6}" />
+                        <Panel id="pu_rm_row_6" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--7" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P7" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_6}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_6}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_6" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--7" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--7" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--7" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--7" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_6_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_6_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2830,25 +2830,25 @@
                                     <Panel id="pu_rm_mark_6_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_6_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_6}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_6}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_7" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--8" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P8" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_7}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_7}" />
+                        <Panel id="pu_rm_row_7" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--8" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P8" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_7}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_7}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_7" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--8" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--8" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--8" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--8" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_7_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_7_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2863,25 +2863,25 @@
                                     <Panel id="pu_rm_mark_7_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_7_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_7}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_7}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_8" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--9" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P9" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_8}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_8}" />
+                        <Panel id="pu_rm_row_8" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--9" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P9" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_8}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_8}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_8" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--9" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--9" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--9" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--9" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_8_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_8_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2896,25 +2896,25 @@
                                     <Panel id="pu_rm_mark_8_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_8_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_8}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_8}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_rm_row_9" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuManage__Swatch PuManage__Swatch--10" />
-                                <Label class="PuManage__Cell PuManage__Cell--player" text="P10" />
-                                <Label class="PuManage__Cell PuManage__Cell--team" text="{s:rm_team_9}" />
-                                <Panel class="PuManage__Status">
-                                    <Panel class="PuManage__StatusIn">
-                                        <Panel class="PuManage__StatusDot" />
-                                        <Label class="PuManage__Cell PuManage__Cell--status" text="{s:rm_status_9}" />
+                        <Panel id="pu_rm_row_9" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuTable__Swatch PuTable__Swatch--10" />
+                                <Label class="PuTable__Cell PuTable__Cell--player" text="P10" />
+                                <Label class="PuTable__Cell PuTable__Cell--team" text="{s:rm_team_9}" />
+                                <Panel class="PuTable__Status">
+                                    <Panel class="PuTable__StatusIn">
+                                        <Panel class="PuTable__StatusDot" />
+                                        <Label class="PuTable__Cell PuTable__Cell--status" text="{s:rm_status_9}" />
                                     </Panel>
                                 </Panel>
                                 <Panel class="PuTimeline">
                                     <Panel id="pu_rm_span_9" class="PuTimeline__Span PuPct">
-                                        <Panel class="PuTimeline__Line PuManage__Swatch--10" />
-                                        <Panel class="PuTimeline__End PuManage__Swatch--10" />
+                                        <Panel class="PuTimeline__Line PuTable__Swatch--10" />
+                                        <Panel class="PuTimeline__End PuTable__Swatch--10" />
                                     </Panel>
                                     <Panel id="pu_rm_mark_9_0" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_9_1" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
@@ -2929,7 +2929,7 @@
                                     <Panel id="pu_rm_mark_9_10" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                     <Panel id="pu_rm_mark_9_11" class="PuTimeline__Mark PuPct Hidden"><Panel class="PuTimeline__Icon" /></Panel>
                                 </Panel>
-                                <Label class="PuManage__Cell PuManage__Cell--len" text="{s:rm_len_9}" />
+                                <Label class="PuTable__Cell PuTable__Cell--len" text="{s:rm_len_9}" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -2939,177 +2939,177 @@
             <!-- ============================ POS UTIL: MANAGE MENU ============================ -->
             <!-- One row per saved position (Position 1 = the newest; rows of empty slots stay Hidden): a number badge in the row's colour
                  (the colour of its triangle in the world), team, stance, weapon (its icon; its name if there is no icon), X / Y / Z and yaw / pitch. Same look as the REPLAY MANAGE
-                 menu (PuManage__ classes), with its own column classes (PuPosCell, css section 7h). -->
-            <Panel id="pu_pos_manage" class="PuLineup PuLineup--manage PuLineup--posmanage">
-                <Label id="pu_pm_topinfo" class="PuLineup__TopInfo" text="{s:pm_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuManage__BgHead" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel id="pu_pm_bg_0" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_1" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_2" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_3" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_4" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_5" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_6" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_7" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_8" class="PuLineup__BgRow PuManage__BgRow Hidden" />
-                        <Panel id="pu_pm_bg_9" class="PuLineup__BgRow PuManage__BgRow Hidden" />
+                 menu (PuTable__ classes), with its own column classes (PuPosCell, css section 7h). -->
+            <Panel id="pu_pos_manage" class="PuMenu PuMenu--table PuMenu--posmanage">
+                <Label id="pu_pm_topinfo" class="PuMenu__Title" text="{s:pm_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTable__BgHead" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel id="pu_pm_bg_0" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_1" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_2" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_3" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_4" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_5" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_6" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_7" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_8" class="PuMenu__BgRow PuTable__BgRow Hidden" />
+                        <Panel id="pu_pm_bg_9" class="PuMenu__BgRow PuTable__BgRow Hidden" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuManage__Head">
-                            <Panel class="PuManage__Cols">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuTable__Head">
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuPosBadgeSlot" />
-                                <Label class="PuManage__Cell PuPosCell--team" text="TEAM" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="STANCE" />
-                                <Label class="PuManage__Cell PuPosCell--weapon" text="WEAPON" />
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="X" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="Y" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="Z" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="YAW" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="PITCH" />
+                                <Label class="PuTable__Cell PuPosCell--team" text="TEAM" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="STANCE" />
+                                <Label class="PuTable__Cell PuPosCell--weapon" text="WEAPON" />
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="X" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="Y" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="Z" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="YAW" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="PITCH" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_pm_row_0" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--1"><Label class="PuPosBadge__Num" text="1" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_0}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_0}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_0" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_0}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_0}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_0}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_0}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_0}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_0}" />
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_pm_row_0" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--1"><Label class="PuPosBadge__Num" text="1" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_0}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_0}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_0" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_0}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_0}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_0}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_0}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_0}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_0}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_1" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--2"><Label class="PuPosBadge__Num" text="2" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_1}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_1}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_1" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_1}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_1}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_1}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_1}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_1}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_1}" />
+                        <Panel id="pu_pm_row_1" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--2"><Label class="PuPosBadge__Num" text="2" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_1}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_1}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_1" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_1}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_1}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_1}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_1}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_1}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_1}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_2" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--3"><Label class="PuPosBadge__Num" text="3" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_2}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_2}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_2" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_2}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_2}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_2}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_2}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_2}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_2}" />
+                        <Panel id="pu_pm_row_2" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--3"><Label class="PuPosBadge__Num" text="3" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_2}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_2}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_2" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_2}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_2}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_2}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_2}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_2}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_2}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_3" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--4"><Label class="PuPosBadge__Num" text="4" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_3}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_3}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_3" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_3}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_3}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_3}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_3}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_3}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_3}" />
+                        <Panel id="pu_pm_row_3" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--4"><Label class="PuPosBadge__Num" text="4" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_3}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_3}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_3" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_3}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_3}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_3}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_3}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_3}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_3}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_4" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--5"><Label class="PuPosBadge__Num" text="5" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_4}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_4}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_4" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_4}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_4}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_4}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_4}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_4}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_4}" />
+                        <Panel id="pu_pm_row_4" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--5"><Label class="PuPosBadge__Num" text="5" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_4}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_4}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_4" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_4}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_4}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_4}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_4}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_4}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_4}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_5" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--6"><Label class="PuPosBadge__Num" text="6" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_5}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_5}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_5" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_5}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_5}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_5}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_5}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_5}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_5}" />
+                        <Panel id="pu_pm_row_5" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--6"><Label class="PuPosBadge__Num" text="6" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_5}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_5}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_5" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_5}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_5}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_5}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_5}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_5}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_5}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_6" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--7"><Label class="PuPosBadge__Num" text="7" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_6}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_6}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_6" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_6}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_6}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_6}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_6}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_6}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_6}" />
+                        <Panel id="pu_pm_row_6" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--7"><Label class="PuPosBadge__Num" text="7" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_6}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_6}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_6" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_6}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_6}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_6}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_6}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_6}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_6}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_7" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--8"><Label class="PuPosBadge__Num" text="8" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_7}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_7}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_7" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_7}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_7}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_7}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_7}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_7}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_7}" />
+                        <Panel id="pu_pm_row_7" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--8"><Label class="PuPosBadge__Num" text="8" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_7}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_7}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_7" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_7}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_7}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_7}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_7}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_7}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_7}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_8" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--9"><Label class="PuPosBadge__Num" text="9" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_8}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_8}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_8" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_8}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_8}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_8}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_8}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_8}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_8}" />
+                        <Panel id="pu_pm_row_8" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--9"><Label class="PuPosBadge__Num" text="9" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_8}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_8}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_8" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_8}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_8}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_8}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_8}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_8}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_8}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_pm_row_9" class="PuManage__Row Hidden">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
-                                <Panel class="PuPosBadge PuManage__Swatch--10"><Label class="PuPosBadge__Num" text="10" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--team" text="{s:pm_team_9}" />
-                                <Label class="PuManage__Cell PuPosCell--stance" text="{s:pm_stance_9}" />
-                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_9" class="PuPosWeapon__Icon" /><Label class="PuManage__Cell PuPosWeapon__Text" text="{s:pm_weapon_9}" /></Panel>
-                                <Label class="PuManage__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_9}" />
-                                <Label class="PuManage__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_9}" />
-                                <Label class="PuManage__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_9}" />
-                                <Label class="PuManage__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_9}" />
-                                <Label class="PuManage__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_9}" />
+                        <Panel id="pu_pm_row_9" class="PuTable__Row Hidden">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
+                                <Panel class="PuPosBadge PuTable__Swatch--10"><Label class="PuPosBadge__Num" text="10" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--team" text="{s:pm_team_9}" />
+                                <Label class="PuTable__Cell PuPosCell--stance" text="{s:pm_stance_9}" />
+                                <Panel class="PuPosCell--weapon PuPosWeapon"><Panel id="pu_pm_wicon_9" class="PuPosWeapon__Icon" /><Label class="PuTable__Cell PuPosWeapon__Text" text="{s:pm_weapon_9}" /></Panel>
+                                <Label class="PuTable__Cell PuPosCell--x PuPosCell--num" text="{s:pm_x_9}" />
+                                <Label class="PuTable__Cell PuPosCell--y PuPosCell--num" text="{s:pm_y_9}" />
+                                <Label class="PuTable__Cell PuPosCell--z PuPosCell--num" text="{s:pm_z_9}" />
+                                <Label class="PuTable__Cell PuPosCell--yaw PuPosCell--num" text="{s:pm_yaw_9}" />
+                                <Label class="PuTable__Cell PuPosCell--pitch PuPosCell--num" text="{s:pm_pitch_9}" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -3119,93 +3119,93 @@
             <!-- ============================ RETHROW: EXPORT TO CSAFAP MENU ============================ -->
             <!-- The checklist for one lineup on csafap, one row per step (pu_ce_row_N, CSAFAP_STEPS in practiceutils.ts): a dot for
                  its state, the step (a picture step with the photo icon right after its name), its detail and OPTIONAL /
-                 RECOMMENDED. Same look as the REPLAY MANAGE menu (PuManage__ classes), with its own columns (PuCsafap, css section 7i).
+                 RECOMMENDED. Same look as the REPLAY MANAGE menu (PuTable__ classes), with its own columns (PuCsafap, css section 7i).
                  RELEASE HERE (row 3 and its background pu_ce_bg_3) is Hidden when it isn't needed. -->
-            <Panel id="pu_csafap" class="PuLineup PuLineup--manage PuLineup--csafap">
-                <Label id="pu_ce_topinfo" class="PuLineup__TopInfo" text="{s:ce_topinfo}" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuManage__BgHead" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel id="pu_ce_bg_3" class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
-                        <Panel class="PuLineup__BgRow PuManage__BgRow" />
+            <Panel id="pu_csafap" class="PuMenu PuMenu--table PuMenu--csafap">
+                <Label id="pu_ce_topinfo" class="PuMenu__Title" text="{s:ce_topinfo}" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTable__BgHead" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel id="pu_ce_bg_3" class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
+                        <Panel class="PuMenu__BgRow PuTable__BgRow" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuManage__Head">
-                            <Panel class="PuManage__Cols">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuTable__Head">
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot" />
-                                <Label class="PuManage__Cell PuCsafapHeadStep" text="STEP" />
+                                <Label class="PuTable__Cell PuCsafapHeadStep" text="STEP" />
                                 <Panel class="PuCsafapDetail" />
                                 <Panel class="PuCsafapTag" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel id="pu_ce_row_0" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel id="pu_ce_row_0" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="REFERENCE THROW" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_0}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_0}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="REFERENCE THROW" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_0}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_0}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_1" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_1" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="LINE-UP" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_1}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_1}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="LINE-UP" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_1}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_1}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_2" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_2" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="CLOSE-UP" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_2}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_2}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="CLOSE-UP" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_2}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_2}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_3" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_3" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="RELEASE HERE" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_3}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_3}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="RELEASE HERE" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_3}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_3}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_4" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_4" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="RESULT" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_4}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_4}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="RESULT" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_4}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_4}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_5" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_5" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="STAND HERE" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_5}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_5}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="STAND HERE" /><Image class="PuCsafapPhoto" src="s2r://panorama/images/icons/ui/photo.vsvg" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_5}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_5}" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_ce_row_6" class="PuManage__Row">
-                            <Panel class="PuManage__Highlight"><Panel class="PuManage__HighlightLine" /></Panel>
-                            <Panel class="PuManage__Cols">
+                        <Panel id="pu_ce_row_6" class="PuTable__Row">
+                            <Panel class="PuTable__Highlight"><Panel class="PuTable__HighlightLine" /></Panel>
+                            <Panel class="PuTable__Cols">
                                 <Panel class="PuCsafapMarkSlot"><Panel class="PuCsafapMark" /></Panel>
-                                <Panel class="PuCsafapStep"><Label class="PuManage__Cell" text="POSITION" /></Panel>
-                                <Label class="PuManage__Cell PuCsafapDetail" text="{s:ce_detail_6}" />
-                                <Label class="PuManage__Cell PuCsafapTag" text="{s:ce_tag_6}" />
+                                <Panel class="PuCsafapStep"><Label class="PuTable__Cell" text="POSITION" /></Panel>
+                                <Label class="PuTable__Cell PuCsafapDetail" text="{s:ce_detail_6}" />
+                                <Label class="PuTable__Cell PuCsafapTag" text="{s:ce_tag_6}" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -3213,32 +3213,32 @@
             </Panel>
 
             <!-- ============================ HUD OVERLAYS ============================ -->
-            <Panel id="pu_scan_status" class="PuRecStatus PuScanStatus Hidden">
-                <Panel class="PuRecRow">
-                    <Panel class="PuRecLeft">
-                        <Image class="PuRecIcon" src="s2r://panorama/images/icons/ui/search.vsvg" />
-                        <Label class="PuRecTitle" text="SCAN" />
+            <Panel id="pu_scan_status" class="PuStatus PuStatus--scan Hidden">
+                <Panel class="PuStatus__Row">
+                    <Panel class="PuStatus__Left">
+                        <Image class="PuStatus__Icon" src="s2r://panorama/images/icons/ui/search.vsvg" />
+                        <Label class="PuStatus__Title" text="SCAN" />
                     </Panel>
-                    <Panel class="PuRecRight">
-                        <Label class="PuRecTimer" text="{s:scan_progress}" />
+                    <Panel class="PuStatus__Right">
+                        <Label class="PuStatus__Timer" text="{s:scan_progress}" />
                     </Panel>
                 </Panel>
-                <Panel class="PuScanSubRow">
-                    <Label class="PuScanSub PuScanSub--left" text="{s:scan_elapsed}" />
-                    <Label class="PuScanSub PuScanSub--right" text="{s:scan_eta}" />
+                <Panel class="PuStatus__SubRow">
+                    <Label class="PuStatus__Sub PuStatus__Sub--left" text="{s:scan_elapsed}" />
+                    <Label class="PuStatus__Sub PuStatus__Sub--right" text="{s:scan_eta}" />
                 </Panel>
-                <Panel class="PuRecAccent" />
+                <Panel class="PuStatus__Accent" />
             </Panel>
 
             <!-- ============================ REPLAY: EXPORT MENU, PHASE 1 (progress bar, console is being filled) ============================ -->
-            <Panel id="pu_replay_export_bar" class="PuLineup PuLineup--transfer PuLineup--exportbar PuTransfer__Wide">
-                <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="EXPORTING REPLAY" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuTransfer__BgBarSlim" />
+            <Panel id="pu_replay_export_bar" class="PuMenu PuMenu--transfer PuMenu--exportbar PuTransfer__Wide">
+                <Label class="PuMenu__Title PuTransfer__TopInfo--low" text="EXPORTING REPLAY" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTransfer__BgBarSlim" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuMenu__Row PuTransfer__BarRowSlim Focused">
                             <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
                                 <Panel id="pu_rx_fill" class="PuTransfer__BarFill PuPct P0" />
                             </Panel>
@@ -3248,14 +3248,14 @@
             </Panel>
 
             <!-- ============================ REPLAY: EXPORT MENU, PHASE 2 (instructions, console is open) ============================ -->
-            <Panel id="pu_replay_export" class="PuLineup PuLineup--transfer PuLineup--export PuTransfer__Wide">
-                <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="EXPORT REPLAY" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuTransfer__BgCols" />
+            <Panel id="pu_replay_export" class="PuMenu PuMenu--transfer PuMenu--export PuTransfer__Wide">
+                <Label class="PuMenu__Title PuTransfer__TopInfo--low" text="EXPORT REPLAY" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTransfer__BgCols" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuLineup__Row PuTransfer__ColsRow Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuMenu__Row PuTransfer__ColsRow Focused">
 
                             <Panel class="PuTransfer__Col PuTransfer__Col--side">
                                 <Panel class="PuTransfer__ColBody PuTransfer__ColBody--right">
@@ -3325,16 +3325,16 @@
             </Panel>
 
             <!-- ============================ REPLAY: IMPORT MENU, PHASE 1 (instructions, waiting for the file name) ============================ -->
-            <Panel id="pu_replay_import" class="PuLineup PuLineup--transfer PuLineup--import PuTransfer__Wide">
-                <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="IMPORT REPLAY" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuTransfer__BgImp" />
-                        <Panel class="PuLineup__Divider" />
-                        <Panel class="PuLineup__BgRow PuTransfer__BgStatus" />
+            <Panel id="pu_replay_import" class="PuMenu PuMenu--transfer PuMenu--import PuTransfer__Wide">
+                <Label class="PuMenu__Title PuTransfer__TopInfo--low" text="IMPORT REPLAY" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTransfer__BgImp" />
+                        <Panel class="PuMenu__Divider" />
+                        <Panel class="PuMenu__BgRow PuTransfer__BgStatus" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuLineup__Row PuTransfer__ImpRow Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuMenu__Row PuTransfer__ImpRow Focused">
                             <Panel class="PuTransfer__Cols">
 
                                 <Panel class="PuTransfer__Col PuTransfer__Col--half PuTransfer__Col--left">
@@ -3366,8 +3366,8 @@
 
                             </Panel>
                         </Panel>
-                        <Panel class="PuLineup__Divider PuLineup__Divider--ghost" />
-                        <Panel class="PuLineup__Row PuTransfer__StatusRow Focused">
+                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                        <Panel class="PuMenu__Row PuTransfer__StatusRow Focused">
                             <Label class="PuTransfer__Status" text="{s:ri_status}" />
                         </Panel>
                     </Panel>
@@ -3375,14 +3375,14 @@
             </Panel>
 
             <!-- ============================ REPLAY: IMPORT MENU, PHASE 2 (progress bar, import is running) ============================ -->
-            <Panel id="pu_replay_import_bar" class="PuLineup PuLineup--transfer PuLineup--importbar PuTransfer__Wide">
-                <Label class="PuLineup__TopInfo PuTransfer__TopInfo--low" text="IMPORTING REPLAY" />
-                <Panel class="PuLineup__Stack">
-                    <Panel class="PuLineup__Body">
-                        <Panel class="PuLineup__BgRow PuTransfer__BgBarSlim" />
+            <Panel id="pu_replay_import_bar" class="PuMenu PuMenu--transfer PuMenu--importbar PuTransfer__Wide">
+                <Label class="PuMenu__Title PuTransfer__TopInfo--low" text="IMPORTING REPLAY" />
+                <Panel class="PuMenu__Stack">
+                    <Panel class="PuMenu__Body">
+                        <Panel class="PuMenu__BgRow PuTransfer__BgBarSlim" />
                     </Panel>
-                    <Panel class="PuLineup__Content">
-                        <Panel class="PuLineup__Row PuTransfer__BarRowSlim Focused">
+                    <Panel class="PuMenu__Content">
+                        <Panel class="PuMenu__Row PuTransfer__BarRowSlim Focused">
                             <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
                                 <Panel id="pu_ri_fill" class="PuTransfer__BarFill PuPct P0" />
                             </Panel>
@@ -4015,47 +4015,47 @@
                 </Panel>
             </Panel>
 
-            <Panel id="pu_rec_status" class="PuRecStatus Hidden">
-                <Panel class="PuRecRow">
-                    <Panel class="PuRecLeft">
-                        <Panel class="PuRecDot" />
-                        <Label class="PuRecTitle" text="REC" />
+            <Panel id="pu_rec_status" class="PuStatus Hidden">
+                <Panel class="PuStatus__Row">
+                    <Panel class="PuStatus__Left">
+                        <Panel class="PuStatus__RecDot" />
+                        <Label class="PuStatus__Title" text="REC" />
                     </Panel>
-                    <Panel class="PuRecRight">
-                        <Label id="pu_rec_timer" class="PuRecTimer" text="{s:rec_timer}" />
-                        <Label id="pu_rec_prev" class="PuRecPrev Hidden" text="{s:rec_prev}" />
+                    <Panel class="PuStatus__Right">
+                        <Label id="pu_rec_timer" class="PuStatus__Timer" text="{s:rec_timer}" />
+                        <Label id="pu_rec_prev" class="PuStatus__Prev Hidden" text="{s:rec_prev}" />
                     </Panel>
                 </Panel>
-                <Panel class="PuRecAccent" />
+                <Panel class="PuStatus__Accent" />
             </Panel>
 
             <!-- REPLAY and LOOP: while the replay is paused (class Paused) the pause icon replaces the normal one. -->
-            <Panel id="pu_replay_status" class="PuRecStatus PuReplayStatus Hidden">
-                <Panel class="PuRecRow">
-                    <Panel class="PuRecLeft">
-                        <Image class="PuRecIcon PuRecIcon--run" src="s2r://panorama/images/icons/ui/play.vsvg" />
-                        <Image class="PuRecIcon PuRecIcon--pause" src="s2r://panorama/images/icons/ui/pause.vsvg" />
-                        <Label class="PuRecTitle" text="REPLAY" />
+            <Panel id="pu_replay_status" class="PuStatus PuStatus--replay Hidden">
+                <Panel class="PuStatus__Row">
+                    <Panel class="PuStatus__Left">
+                        <Image class="PuStatus__Icon PuStatus__Icon--run" src="s2r://panorama/images/icons/ui/play.vsvg" />
+                        <Image class="PuStatus__Icon PuStatus__Icon--pause" src="s2r://panorama/images/icons/ui/pause.vsvg" />
+                        <Label class="PuStatus__Title" text="REPLAY" />
                     </Panel>
-                    <Panel class="PuRecRight">
-                        <Label id="pu_replay_timer" class="PuRecTimer" text="{s:replay_timer}" />
+                    <Panel class="PuStatus__Right">
+                        <Label id="pu_replay_timer" class="PuStatus__Timer" text="{s:replay_timer}" />
                     </Panel>
                 </Panel>
-                <Panel class="PuRecAccent" />
+                <Panel class="PuStatus__Accent" />
             </Panel>
 
-            <Panel id="pu_loop_status" class="PuRecStatus PuLoopStatus Hidden">
-                <Panel class="PuRecRow">
-                    <Panel class="PuRecLeft">
-                        <Image class="PuRecIcon PuRecIcon--run" src="s2r://panorama/images/icons/ui/replay.vsvg" />
-                        <Image class="PuRecIcon PuRecIcon--pause" src="s2r://panorama/images/icons/ui/pause.vsvg" />
-                        <Label class="PuRecTitle" text="LOOP" />
+            <Panel id="pu_loop_status" class="PuStatus PuStatus--loop Hidden">
+                <Panel class="PuStatus__Row">
+                    <Panel class="PuStatus__Left">
+                        <Image class="PuStatus__Icon PuStatus__Icon--run" src="s2r://panorama/images/icons/ui/replay.vsvg" />
+                        <Image class="PuStatus__Icon PuStatus__Icon--pause" src="s2r://panorama/images/icons/ui/pause.vsvg" />
+                        <Label class="PuStatus__Title" text="LOOP" />
                     </Panel>
-                    <Panel class="PuRecRight">
-                        <Label id="pu_loop_timer" class="PuRecTimer" text="{s:loop_timer}" />
+                    <Panel class="PuStatus__Right">
+                        <Label id="pu_loop_timer" class="PuStatus__Timer" text="{s:loop_timer}" />
                     </Panel>
                 </Panel>
-                <Panel class="PuRecAccent" />
+                <Panel class="PuStatus__Accent" />
             </Panel>
 
         </Panel>

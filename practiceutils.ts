@@ -546,7 +546,7 @@ const MANAGE_TIMELINE_INTERVALS = 4;
 /**
  * The colour of each row of the two MANAGE menus (REPLAY: P1..P10, POS UTIL: positions 1..10): its swatch / number badge
  * and what is drawn for it in the world (path, triangle), see-through unless its row is selected. The css swatch classes
- * PuManage__Swatch--1..10 (section 7g) use the same values.
+ * PuTable__Swatch--1..10 (section 7g) use the same values.
  */
 const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[] = [
     [255,  85,  85],   // P1  red        #ff5555
@@ -2640,7 +2640,8 @@ class SettingsTransfer {
     private readChecksum = "";
     private readPairs: { key: string, raw: string | undefined }[] = [];
 
-    private testState: "idle" | "running" | "ok" | "fail" = "idle";
+    /** The last TEST's result (idle: none yet). While a TEST reads the file the line keeps what it showed. */
+    private testState: "idle" | "ok" | "fail" = "idle";
     private testMessage = "";
 
     /** Settings whose value is not the one settings.log holds. */
@@ -2712,10 +2713,9 @@ class SettingsTransfer {
         H.setCachedText(layout, "pu_set_export", "export_count", n === 0 ? "every setting is at its default, so the file stays empty"
             : n === 1 ? "only the 1 setting that differs from its default is saved"
             : `only the ${n} settings that differ from their default are saved`);
-        const message = this.testState === "idle" ? "Reads settings.log back to check if it was saved correctly."
-            : this.testState === "running" ? "Reading settings.log ..." : this.testMessage;
+        const message = this.testState === "idle" ? "Reads settings.log back to check if it was saved correctly." : this.testMessage;
         H.setCachedText(layout, "pu_set_export", "test_result", message);
-        for (const [cls, state] of [["TestOk", "ok"], ["TestFail", "fail"], ["TestRunning", "running"]] as const) {
+        for (const [cls, state] of [["TestOk", "ok"], ["TestFail", "fail"]] as const) {
             H.setCachedClass(layout, "pu_set_export", cls, this.testState === state);
         }
     }
@@ -2744,8 +2744,6 @@ class SettingsTransfer {
         this.readMode = "verify";
         this.readPhase = "awaitBegin";
         this.readDeadline = this.tickCounter + REPLAY_IMPORT_START_TIMEOUT_TICKS;
-        this.testState = "running";
-        settingsWindow.render();
         // The console is still open from the export: closed, so the result can be seen (nothing happens if it is closed).
         TextUtil.hostCommand("hideconsole");
         Console.ServerCommand(`exec_async "${SettingsTransfer.FILE}"`);
@@ -5059,7 +5057,7 @@ class ExecuteRecorder {
         layout.SetDialogVariableString("pu_rec_prev", "rec_prev", this.recordPrevText);
         layout.SetHasClass("pu_rec_prev", "Hidden", this.recordPrevText === "");
         // REC is only widened for the "(0:39)" when there is one.
-        layout.SetHasClass("pu_rec_status", "PuRecStatus--prev", this.recordPrevText !== "");
+        layout.SetHasClass("pu_rec_status", "PuStatus--prev", this.recordPrevText !== "");
     }
 
     private startNewRecording() {
