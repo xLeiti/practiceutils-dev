@@ -102,7 +102,10 @@
 /* ==========================================================================
    2. SHARED BUILDING BLOCKS
    ========================================================================== */
-.PuRoot { width: 100%; height: 100%; }
+.PuRoot,
+.PuHud { width: 100%; height: 100%; }
+/* EXPORT TO CSAFAP: everything hidden for a picture (the host's only), for a few seconds. */
+.PuHud.PhotoHidden { opacity: 0; }
 
 .PuRecStatus,
 .PuWindow,
@@ -392,6 +395,7 @@
 .PuMessageIcon.Spotted  { background-image: url("s2r://panorama/images/icons/ui/watch.vsvg"); }
 .PuMessageIcon.Damage   { background-image: url("s2r://panorama/images/icons/ui/health.vsvg"); }
 .PuMessageIcon.FlashHit { background-image: url("s2r://panorama/images/hud/deathnotice/blind_kill.vsvg"); }
+.PuMessageIcon.Strafe   { background-image: url("s2r://panorama/images/icons/ui/crosshair_circle.vsvg"); }
 /* Grenade icons: the message icons, the REPLAY MANAGE timeline marks, the RETHROW HISTORY grenade and the weapon icon classes (IconSmokegrenade, ...). */
 .PuMessageIcon.Smoke,
 .PuTimeline__Mark.NadeSmoke .PuTimeline__Icon,
@@ -790,8 +794,8 @@
 /* ==========================================================================
    6b. SETTINGS WINDOW (PuSettings)
    --------------------------------------------------------------------------
-   Top bar (brand, HOME + one tab per toolbar category, CHANGELOG with the version), the pages (HOME, the
-   setting pages, CHANGELOG) in an 880px column, the footer (status, [RELOAD] CLOSE, EXPORT SETTINGS) and the export
+   Top bar (brand, HOME + one tab per toolbar category, FEED and CHANGELOG with the version), the pages (HOME, the
+   setting pages, FEED, CHANGELOG) in an 880px column, the footer (status, [RELOAD] CLOSE, EXPORT SETTINGS) and the export
    bar that replaces the footer. Colours: cyan for the selected tab and the main buttons (like the CS2 settings menu), gold
    for the selected OFF / ON or choice (like the toolbar's selected button) and for anything that differs from its default
    or is not exported yet.
@@ -808,9 +812,10 @@
     background-color: #00000061;
     border-bottom: 1px solid #ffffff14;
 }
+/* The brand and the right part (FEED, CHANGELOG) are equally wide, so the tabs stay centred on the window. */
 .PuSetBrand
 {
-    width: 230px;
+    width: 280px;
     vertical-align: center;
     font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
     font-size: 24px;
@@ -826,7 +831,8 @@
     vertical-align: center;
     flow-children: right;
 }
-.PuSetBarRight { width: 230px; height: 100%; }
+.PuSetBarRight { width: 280px; height: 100%; }
+.PuSetBarRightIn { height: 36px; horizontal-align: right; vertical-align: center; flow-children: right; }
 .PuSetTab
 {
     height: 36px;
@@ -841,7 +847,7 @@
 .PuSetTab:hover { background-color: #ffffff14; }
 .PuSetTab:active { sound: "UIPanorama.submenu_select"; }
 .PuSetTab.Selected { background-color: #82d8ff2b; }
-.PuSetTab--changelog { horizontal-align: right; vertical-align: center; padding-right: 10px; }
+.PuSetTab--changelog { padding-right: 10px; }
 .PuSetTabLabel
 {
     vertical-align: center;
@@ -903,6 +909,9 @@
     transition-duration: pu-t-slide;
     transition-timing-function: ease-out;
 }
+/* The setting pages are 80px wider than their 880px of rows, 40px on each side: Panorama draws the scrollbar at the panel's
+   right edge, so it sits 40px out from the rows instead of on top of their DEFAULT column. */
+.PuSetPage.PuSetList { width: 960px; padding-left: 40px; padding-right: 40px; }
 .PuSetPage.Active
 {
     visibility: visible;
@@ -1281,6 +1290,8 @@
 .PuHomeTipText { max-width: 1000px; margin-left: 14px; letter-spacing: 1px; color: #ffffffd1; }
 
 .PuHomeLinks { horizontal-align: center; flow-children: right; }
+/* While the export bar (taller than the footer) is open there is no room for the links. */
+.PuSetHome.ExportOpen .PuHomeLinks { visibility: collapse; }
 /* On the links of the second row, not the row: hidden links (collapse) take their margin with them, so an empty second
    row adds no space. */
 .PuHomeLinks--second .PuHomeLink { margin-top: 12px; }
@@ -1470,6 +1481,73 @@
 .PuClLine.Head.GroupNew .PuClText     { color: #82d966; }
 .PuClLine.Head.GroupChanged .PuClText { color: #f5c841; }
 .PuClLine.Head.GroupFixed .PuClText   { color: #79baf7; }
+
+/* ---- FEED ---- */
+.PuSetPage.PuSetFeed
+{
+    width: 988px;
+    padding-top: 48px;
+    padding-bottom: 0px;
+    overflow: noclip;
+}
+.PuFeedBar { width: 100%; height: 34px; flow-children: right; }
+/* the filters: one at a time, drawn like a setting's choices */
+.PuFeedFilters
+{
+    height: 34px;
+    flow-children: right;
+    border: 1px solid #ffffff2e;
+    border-radius: 3px;
+}
+.PuFeedFill { width: fill-parent-flow( 1.0 ); height: 100%; }
+.PuFeedInfo
+{
+    width: 100%;
+    margin-top: 22px;
+    padding: 0px 4px 8px 4px;
+    flow-children: right;
+    border-bottom: 1px solid #ffffff29;
+}
+.PuFeedCount { width: fill-parent-flow( 1.0 ); vertical-align: center; font-size: 15px; color: #ffffff80; }
+.PuFeedPager { flow-children: right; }
+.PuFeedPager.Hidden { visibility: collapse; }
+.PuFeedPage
+{
+    min-width: 70px;
+    vertical-align: center;
+    text-align: center;
+    font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
+    font-size: 17px;
+    letter-spacing: 1px;
+    color: #ffffffc7;
+}
+/* one message: a row of the message feed (section 3), larger, with the time of the message in front */
+.PuFeedRow
+{
+    width: 100%;
+    height: 32px;
+    padding: 0px 4px;
+    flow-children: right;
+    border-bottom: 1px solid #ffffff12;
+}
+.PuFeedRow.Hidden { visibility: collapse; }
+.PuFeedClock
+{
+    width: 56px;
+    vertical-align: center;
+    font-family: Stratum2 Medium TF, 'Arial Unicode MS';
+    font-size: 15px;
+    color: #ffffff73;
+}
+.PuFeedRow .PuMessageText,
+.PuFeedRow .PuMessageTime { font-size: 17px; }
+.PuFeedRow .PuMessageIcon { width: 18px; height: 18px; margin-right: 6px; }
+/* the weapon icons, as wide for their 18px height as the feed's are for 14px */
+.PuFeedRow .PuMessageInlineIcon        { height: 18px; }
+.PuFeedRow .PuMessageInlineIcon.Long   { width: 51px; }
+.PuFeedRow .PuMessageInlineIcon.Medium { width: 36px; }
+.PuFeedRow .PuMessageInlineIcon.Short  { width: 23px; }
+.PuFeedRow .PuMessageInlineIcon.Square { width: 18px; }
 
 /* ---- footer ---- */
 .PuSetFooter
@@ -3228,6 +3306,69 @@
 .PuPosCell--yaw    { width: 48px; }
 .PuPosCell--z,
 .PuPosCell--pitch  { width: 42px; }
+
+
+/* ==========================================================================
+   7i. RETHROW: EXPORT TO CSAFAP MENU (it takes the toolbar's place)
+   --------------------------------------------------------------------------
+   Same look as the REPLAY MANAGE menu (section 7g: fade, rows, highlight, Hidden rows) and as wide; a header row and the
+   seven steps: head 22 + divider 3 + 7 * 26 (six when RELEASE HERE isn't needed: its row is Hidden). These are only its
+   own columns:
+     mark 22 + STEP 160 + DETAIL 310 + TAG 110 = 602px (the part of the 700px panel that is fully dark, 7% - 93%).
+   Every cell keeps the menu's text size (15px); a detail that is still too long shrinks to fit.
+   The mark is a dot: a ring while the step is to do (fainter for an optional one), green when it is done, gold while it
+   runs (waiting for the throw, RESULT waiting for the pop, photo mode), red when the throw was no reference.
+   Without a reference throw the other steps are Locked (dimmed). A picture step has the photo icon right after its name.
+   ========================================================================== */
+.PuLineup--csafap { width: 700px; }
+
+.PuCsafapMarkSlot { width: 22px; height: 100%; }
+.PuCsafapMark
+{
+    width: 8px;
+    height: 8px;
+    horizontal-align: center;
+    vertical-align: center;
+    border-radius: 50%;
+    border: 1px solid #ffffffaa;
+}
+.PuManage__Row.Optional .PuCsafapMark { border: 1px solid pu-text-dim; }
+.PuManage__Row.Done .PuCsafapMark     { border: 1px solid pu-msg-green; background-color: pu-msg-green; }
+.PuManage__Row.Running .PuCsafapMark  { border: 1px solid pu-gold; background-color: pu-gold; }
+.PuManage__Row.Invalid .PuCsafapMark  { border: 1px solid pu-msg-lred; background-color: pu-msg-lred; }
+.PuManage__Row.Locked .PuCsafapMark   { border: 1px solid pu-text-dim; }
+
+.PuCsafapHeadStep { width: 160px; text-align: left; }
+.PuCsafapStep { width: 160px; height: 100%; flow-children: right; }
+.PuCsafapPhoto
+{
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+    vertical-align: center;
+    wash-color: #ffffffdd;
+}
+.PuManage__Row.Focused .PuCsafapStep .PuManage__Cell { color: pu-gold; }
+.PuManage__Row.Focused .PuCsafapPhoto { wash-color: pu-gold; }
+
+.PuCsafapDetail { width: 310px; }
+.PuManage__Row .PuCsafapDetail
+{
+    text-align: left;
+    text-overflow: shrink;
+    color: pu-text-soft;
+}
+.PuManage__Row.Focused .PuCsafapDetail { color: #ffffffdd; }
+.PuManage__Row.Invalid .PuCsafapDetail { color: pu-msg-lred; }
+
+.PuCsafapTag { width: 110px; }
+.PuManage__Row .PuCsafapTag { color: pu-text-muted; }
+.PuManage__Row.Recommended .PuCsafapTag { color: pu-gold; }
+
+.PuManage__Row.Locked .PuManage__Cell { color: pu-text-dim; }
+.PuManage__Row.Locked .PuCsafapPhoto { wash-color: pu-text-dim; }
+.PuManage__Row.Locked.Focused .PuCsafapStep .PuManage__Cell { color: pu-gold-60; }
+.PuManage__Row.Locked.Focused .PuCsafapPhoto { wash-color: pu-gold-60; }
 
 
 /* ==========================================================================

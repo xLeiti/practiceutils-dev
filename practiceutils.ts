@@ -52,14 +52,16 @@ type RefThrow = {
     throwClick: string | null,
 };
 /**
- * One throw of a player (ThrowTracker.pawnThrowInputTracker): the mouse buttons pressed while the pin was pulled, and
- * `release`, the tick they were let go (null while the pin is still pulled): the W / A / S / D held then (THROW_TYPE_RE's
- * direction, "" for none), the horizontal speed, whether the pawn was in the air and going up, and crouched.
+ * The tick a throw's click was let go (ThrowRecord.release): the W / A / S / D held then (THROW_TYPE_RE's direction, ""
+ * for none), the horizontal speed, whether the pawn was in the air and going up, and crouched; the game time and view then
+ * (EXPORT TO CSAFAP: the aim the line-up must have).
  */
-type ThrowRecord = {
-    leftclick: boolean, rightclick: boolean, pinPulled: boolean,
-    release: { move: string, speed: number, inAir: boolean, rising: boolean, duck: boolean } | null,
-};
+type ThrowRelease = { move: string, speed: number, inAir: boolean, rising: boolean, duck: boolean, time: number, angles: Ang3 };
+/**
+ * One throw of a player (ThrowTracker.pawnThrowInputTracker): the mouse buttons pressed while the pin was pulled, and
+ * `release` (null while the pin is still pulled).
+ */
+type ThrowRecord = { leftclick: boolean, rightclick: boolean, pinPulled: boolean, release: ThrowRelease | null };
 /**
  * A classified throw (ThrowTracker.classifyThrow): its type (THROW_TYPE_RE, e.g. "wjumpduck") and click ("left", "right",
  * "middle"). "ok" is a known type; a MOVING or UNKNOWN one keeps what is known of it, and has no type at all when the
@@ -86,6 +88,27 @@ type GrenadeHistoryEntry = {
     path: Vec3[],
 };
 type ActiveFlash = { ent: Entity, lastPos: Vec3 | null };
+/** One tick of the host for the line-up search of EXPORT TO CSAFAP: its state then, its speed (u/s) and whether it was on the ground. */
+type LineupSample = { t: number, state: PlayerState, speed: number, onGround: boolean };
+/** A spot of an EXPORT TO CSAFAP reference throw: feet position, view and stance. */
+type CsafapSpot = { origin: Vec3, pitch: number, yaw: number, ducking: boolean };
+/** A throw that can be exported (CsafapExportMenu.checkThrow). */
+type CsafapReference = {
+    /** The grenade in the RETHROW HISTORY: RESULT rethrows it and draws its trail, POSITION prints where it stopped. */
+    entry: GrenadeHistoryEntry,
+    /** Grenade and throw (as RETHROW HISTORY names it), as the reference row and the console show them: "SMOKE · LEFT-CLICK W-JUMPTHROW". */
+    title: string,
+    /** The grenade's weapon (weapon_smokegrenade), taken out for the pictures. */
+    weapon: string | null,
+    /** Can also be taken after the throw ([INSPECT]): a known throw type (no MOVING / UNKNOWN) that is no W / A / S / D throw. */
+    inspectable: boolean,
+    /** A smoke, molotov or incendiary: RESULT rethrows it. */
+    rethrown: boolean,
+    lineup: CsafapSpot,
+    release: CsafapSpot & { inAir: boolean },
+    /** RELEASE HERE: not on the line-up spot, or in another stance. */
+    releaseNeeded: boolean,
+};
 type RecordingFrame = { t: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, vx: number, vy: number, vz: number, duck: number, defuser: number, inputs: number };
 type WeaponChange = { time: number, weapon: string | null };
 /** `plants`: times the recorded player completed a bomb plant (a replaying bot's plant is held on until it completes too). */
@@ -178,8 +201,8 @@ const SOUNDS: Record<string, string> = {
     counter_beep:     "sounds/ui/counter_beep.vsnd",
     counter_beep_done:"sounds/ui/counter_beep_done.vsnd",
 };
-/** The pages of the settings window that list settings (besides HOME and CHANGELOG), in tab order: the toolbar's categories. */
-type SettingsPageId = "pos" | "misc" | "replay" | "lineup" | "visuals" | "logging" | "team";
+/** The pages of the settings window that list settings (besides HOME, FEED and CHANGELOG), in tab order: the toolbar's categories. */
+type SettingsPageId = "pos" | "misc" | "replay" | "lineup" | "visuals" | "sounds" | "logging";
 /**
  * Where and how a setting is shown in the settings window. A setting without one is not listed there (it can still be set
  * with `settings --name value` and is exported like every other setting).
@@ -252,14 +275,14 @@ const SETTINGS = {
         { page: "misc", section: "Player", label: "AutoRegen" }),
     mending:                boolSetting(true, "Kevlar doesn't take damage (gets imediately restored again when it drops).",
         { page: "misc", section: "Player", label: "Mending" }),
+    teamswitch_keepposition: boolSetting(true, "Team switch between T and CT: restore your previous position instead of a spawning at the new team's spawn.",
+        { page: "misc", section: "Team switch T / CT", label: "Keep position" }),
+    teamswitch_keepweapon:  boolSetting(false, "Team switch between T and CT: restore your previous equipment instead of spawning with the new team's spawn equipment.",
+        { page: "misc", section: "Team switch T / CT", label: "Keep weapons" }),
     autorepair_props:       boolSetting(false, "Restores any prop_dynamic and prop_door_rotating from the map as soon as it breaks.",
         { page: "misc", section: "Map props", label: "Autorepair props" }),
     autorepair_delay:       numberSetting("int", 1, 0, 640, "Ticks between a prop breaking and its copy being spawned (0 = right away, 64 = 1 second).",
         { page: "misc", section: "Map props", label: "Repair delay", unit: "ticks" }),
-    toolbar_help:           boolSetting(true, "Show a line above the toolbar about the selected category or button.",
-        { page: "misc", section: "Toolbar", label: "Help line" }),
-    play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.).",
-        { page: "misc", section: "Sound", label: "UI sounds" }),
     debugmode:              boolSetting(false, "Development Debug Mode",
         { page: "misc", section: "Development", label: "Debug mode" }),
     // ---- REPLAY ----
@@ -269,13 +292,15 @@ const SETTINGS = {
         { page: "replay", section: "Countdown", label: "Countdown length", unit: "s" }),
     exec_max_length:        numberSetting("int", 120, 10, 600, "A recording stops by itself after this long.",
         { page: "replay", section: "Recording", label: "Max recording length", unit: "s", step: 10 }),
-    // ---- LINEUPFINDER ----
+    // ---- LINEUPS ----
     lineup_max_projectiles: numberSetting("int", 200, 1, 400, "Max simulated grenades in flight at once during a scan. Increasing this number doesn't automatically mean the scan runs faster.",
-        { page: "lineup", section: "Scan", label: "Max projectiles" }),
+        { page: "lineup", section: "LineupFinder", label: "Max projectiles" }),
     lineup_scan_speed:      numberSetting("float", 3.0, 1.0, 8.0, "host_timescale used while a scan is running. Increasing this number doesn't automatically mean the scan runs faster.",
-        { page: "lineup", section: "Scan", label: "Scan speed", unit: "×" }),
+        { page: "lineup", section: "LineupFinder", label: "Scan speed", unit: "×" }),
     lineup_zone_padding:    numberSetting("float", 8.0, 0.0, 64.0, "Units added around each target zone's 3 defined corners.",
-        { page: "lineup", section: "Scan", label: "Zone padding", unit: "u" }),
+        { page: "lineup", section: "LineupFinder", label: "Zone padding", unit: "u" }),
+    csafap_photo_timeout:   numberSetting("int", 10, 3, 30, "EXPORT TO CSAFAP's photo mode ends after this long without a screenshot: a tick every second, then the failed sound.",
+        { page: "lineup", section: "Export to CSAFAP", label: "Photo mode timeout", unit: "s" }),
     // ---- VISUALS ----
     xray:                   boolSetting(true, "See all players through walls via glow outline.",
         { page: "visuals", section: "World", label: "X-Ray" }),
@@ -302,6 +327,13 @@ const SETTINGS = {
         { page: "visuals", section: "HUD", label: "Keypress overlay", choices: ["OFF", "SPEC", "ON"], move: ["keypresses_x", "keypresses_y"] }),
     keypresses_x:           numberSetting("int", KEYPRESS_DEFAULT_X, 0, 8191, "Keypress overlay: distance from the left screen edge in HUD pixels."),
     keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
+    toolbar_help:           boolSetting(true, "Show a line above the toolbar about the selected category or button.",
+        { page: "visuals", section: "HUD", label: "Toolbar help line" }),
+    // ---- SOUNDS ----
+    play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.).",
+        { page: "sounds", section: "Sound", label: "UI sounds" }),
+    no_ambient_sound:       boolSetting(false, "Kills the map's env_soundscape entities, then stops its ambient sound (stopsoundscape). Can't be undone until the map is relaunched.",
+        { page: "sounds", section: "Sound", label: "No Ambient Sound" }),
     // ---- LOGGING ----
     print_damage:           boolSetting(true, "Print damage taken by players to the message feed.",
         { page: "logging", section: "Message box", label: "Damage" }),
@@ -311,13 +343,10 @@ const SETTINGS = {
         { page: "logging", section: "Message box", label: "Grenade air time" }),
     print_spotted:          boolSetting(false, "Print player spot each other to the message feed.",
         { page: "logging", section: "Message box", label: "Spotted" }),
+    print_counterstrafe:    boolSetting(false, "Print the speed of the first shot of each burst, and how long before it you stopped, to the message feed.",
+        { page: "logging", section: "Message box", label: "Counter-strafe" }),
     message_lifetime:       numberSetting("int", 8, 1, 60, "Seconds a message stays in the message feed.",
         { page: "logging", section: "Message box", label: "Message lifetime", unit: "s" }),
-    // ---- TEAM ----
-    teamswitch_keepposition: boolSetting(true, "Team switch between T and CT: restore your previous position instead of a spawning at the new team's spawn.",
-        { page: "team", section: "Team switch T / CT", label: "Keep position" }),
-    teamswitch_keepweapon:  boolSetting(false, "Team switch between T and CT: restore your previous equipment instead of spawning with the new team's spawn equipment.",
-        { page: "team", section: "Team switch T / CT", label: "Keep weapons" }),
 };
 
 /** Every setting name; misspelling one anywhere in the script is now a compile error. */
@@ -332,18 +361,18 @@ const isBoolSettingKey = (name: string): name is BoolSettingKey => isSettingKey(
 const isNumberSettingKey = (name: string): name is NumberSettingKey => isSettingKey(name) && SETTINGS[name].type !== "bool";
 /** The values written in SETTINGS, taken before anything (settings.log, `settings`) changes them. */
 const SETTING_DEFAULTS = Object.fromEntries(SETTING_KEYS.map(k => [k, SETTINGS[k].value])) as Record<SettingKey, boolean | number>;
-/** The settings window's tabs that list settings, in order (the toolbar's categories), and the HUD button of each. */
+/** The settings window's tabs that list settings, in order (the toolbar's categories and SOUNDS), and the HUD button of each. */
 const SETTINGS_PAGES: readonly { id: SettingsPageId, tab: string }[] = [
     { id: "pos",     tab: "pu_set_tab_pos" },
     { id: "misc",    tab: "pu_set_tab_misc" },
     { id: "replay",  tab: "pu_set_tab_replay" },
     { id: "lineup",  tab: "pu_set_tab_lineup" },
     { id: "visuals", tab: "pu_set_tab_visuals" },
+    { id: "sounds",  tab: "pu_set_tab_sounds" },
     { id: "logging", tab: "pu_set_tab_logging" },
-    { id: "team",    tab: "pu_set_tab_team" },
 ];
-/** Every page of the settings window: HOME, the setting pages, CHANGELOG. */
-type SettingsWindowPage = "home" | SettingsPageId | "changelog";
+/** Every page of the settings window: HOME, the setting pages, FEED, CHANGELOG. */
+type SettingsWindowPage = "home" | SettingsPageId | "feed" | "changelog";
 
 // ============================================================================
 // HOME and CHANGELOG pages of the settings window
@@ -627,8 +656,52 @@ const DEG2RAD = Math.PI / 180;
 const MAX_MSG_PARTS = 6;
 const MSG_ICON_SLOT = 4;
 const HUD_TYPE_CLASSES: Record<string, string> = {
-    damage: "Damage", spotted: "Spotted", flash_hit: "FlashHit",
+    damage: "Damage", spotted: "Spotted", flash_hit: "FlashHit", strafe: "Strafe",
     smoke: "Smoke", flash: "Flash", he: "HE", molotov: "Molotov", decoy: "Decoy",
+};
+/**
+ * The settings window's FEED page: the message feed's last FEED_HISTORY_MAX messages (HudMessageFeed.history), newest first,
+ * FEED_PAGE_ROWS per page. One filter at a time (its button pu_feed_f_<id>): the message types it shows, null = all.
+ */
+const FEED_HISTORY_MAX = 200;
+const FEED_PAGE_ROWS = 20;
+const FEED_FILTERS: readonly { id: string, name: string, types: readonly string[] | null }[] = [
+    { id: "all",     name: "ALL",      types: null },
+    { id: "damage",  name: "DAMAGE",   types: ["damage"] },
+    { id: "flash",   name: "FLASH",    types: ["flash_hit"] },
+    { id: "airtime", name: "AIR TIME", types: GRENADE_DEFS.map(d => d.key) },
+    { id: "spotted", name: "SPOTTED",  types: ["spotted"] },
+    { id: "strafe",  name: "COUNTER-STRAFE", types: ["strafe"] },
+];
+/**
+ * PrintCounterStrafe (CounterStrafeReporter). A shot is accurate while the player moves at most COUNTER_STRAFE_ACCURATE of the
+ * weapon's top speed (the usual rule, still to check in the game). Green: stopped at most COUNTER_STRAFE_GOOD_MS before the
+ * shot; orange: earlier; stopped more than COUNTER_STRAFE_MAX_MS before: standing still, no line. A shot within
+ * COUNTER_STRAFE_BURST_GAP seconds of the player's last one belongs to the same burst: only the first is reported. The speeds
+ * are kept for COUNTER_STRAFE_HISTORY seconds (longer than COUNTER_STRAFE_MAX_MS).
+ */
+const COUNTER_STRAFE_ACCURATE = 0.34;
+const COUNTER_STRAFE_GOOD_MS = 100;
+const COUNTER_STRAFE_MAX_MS = 500;
+const COUNTER_STRAFE_BURST_GAP = 0.4;
+const COUNTER_STRAFE_HISTORY = 0.6;
+/**
+ * Running speed (units / s) with each gun in hand, `scoped` while zoomed in. The game does not give the script these: they
+ * are the weapon data's max player speed, still to check in the game. A weapon not listed (knife, grenades, Zeus, C4) is
+ * never reported.
+ */
+const WEAPON_TOP_SPEEDS: Readonly<Record<string, { run: number, scoped?: number }>> = {
+    weapon_glock: { run: 240 }, weapon_hkp2000: { run: 240 }, weapon_usp_silencer: { run: 240 }, weapon_elite: { run: 240 },
+    weapon_p250: { run: 240 }, weapon_fiveseven: { run: 240 }, weapon_tec9: { run: 240 }, weapon_cz75a: { run: 240 },
+    weapon_deagle: { run: 230 }, weapon_revolver: { run: 220 },
+    weapon_nova: { run: 220 }, weapon_xm1014: { run: 215 }, weapon_sawedoff: { run: 210 }, weapon_mag7: { run: 225 },
+    weapon_m249: { run: 195 }, weapon_negev: { run: 150 },
+    weapon_mac10: { run: 240 }, weapon_mp9: { run: 240 }, weapon_mp7: { run: 220 }, weapon_mp5sd: { run: 235 },
+    weapon_ump45: { run: 230 }, weapon_p90: { run: 230 }, weapon_bizon: { run: 240 },
+    weapon_galilar: { run: 215 }, weapon_famas: { run: 220 }, weapon_ak47: { run: 215 }, weapon_m4a1: { run: 225 },
+    weapon_m4a1_silencer: { run: 225 }, weapon_ssg08: { run: 230, scoped: 230 }, weapon_aug: { run: 220, scoped: 150 },
+    weapon_sg556: { run: 210, scoped: 150 }, weapon_awp: { run: 200, scoped: 100 }, weapon_g3sg1: { run: 215, scoped: 120 },
+    weapon_scar20: { run: 215, scoped: 120 },
 };
 const PRIMARY_WEAPON_NAMES = new Set([...SMG_NAMES, ...HEAVY_NAMES, ...RIFLE_NAMES]);
 const SECONDARY_WEAPON_NAMES = new Set(PISTOL_NAMES);
@@ -640,6 +713,49 @@ const THROW_SPEED_BOTH = 438.75;
 const THROW_WASD_RELEASE_SPEED = 30;
 /** How far the horizontal speed when the click is let go may be off 0 (standing) or THROW_WASD_RELEASE_SPEED. */
 const THROW_RELEASE_SPEED_TOLERANCE = 0.1;
+/** fov_cs_debug of the toolbar's ZOOM and of the EXPORT TO CSAFAP pictures CLOSE-UP and RELEASE HERE. */
+const ZOOM_FOV = 40;
+/** EXPORT TO CSAFAP: the line-up spot is looked for in this many seconds before the release of the reference throw. */
+const CSAFAP_LINEUP_SECONDS = 10;
+/** EXPORT TO CSAFAP: standing still is on the ground and at most this fast (u/s). */
+const CSAFAP_STILL_SPEED = 0.1;
+/** EXPORT TO CSAFAP: from the line-up to the release the aim stays this close to the aim at the release (degrees, pitch and yaw). */
+const CSAFAP_AIM_TOLERANCE = 0.05;
+/** EXPORT TO CSAFAP: two spots further apart than this (units) are different spots. */
+const CSAFAP_SPOT_TOLERANCE = 1;
+/** EXPORT TO CSAFAP: photo mode ends this long after screenshot_callback (seconds), so the HUD is not back in the screenshot. */
+const CSAFAP_AFTER_SCREENSHOT = 0.5;
+/** EXPORT TO CSAFAP: RESULT rethrows only these grenades (the projectile classes), the others show their trail only. */
+const CSAFAP_RESULT_RETHROWN = new Set(["smokegrenade_projectile", "molotov_projectile", "incgrenade_projectile"]);
+/** EXPORT TO CSAFAP: STAND HERE without a wall next to the line-up spot looks straight down. */
+const CSAFAP_FEET_PITCH = 89;
+/** EXPORT TO CSAFAP, STAND HERE: a wall this close to the middle of the feet (units, level) is next to the line-up spot. */
+const CSAFAP_WALL_RANGE = 40;
+/** EXPORT TO CSAFAP, STAND HERE: the walls are looked for with this many level traces all around, this high above the feet. */
+const CSAFAP_WALL_RAYS = 16;
+const CSAFAP_WALL_TRACE_HEIGHT = 32;
+/** EXPORT TO CSAFAP, STAND HERE: a surface whose normal points up or down more than this (its z) is no wall. */
+const CSAFAP_WALL_MAX_NORMAL_Z = 0.7;
+/** EXPORT TO CSAFAP, STAND HERE: hits whose normals are closer than 20 degrees are the same wall. */
+const CSAFAP_SAME_WALL_COS = Math.cos(20 * DEG2RAD);
+/** EXPORT TO CSAFAP, STAND HERE: two walls make a corner when they meet at 45 to 135 degrees. */
+const CSAFAP_CORNER_COS = Math.cos(45 * DEG2RAD);
+/** EXPORT TO CSAFAP, STAND HERE: the standing eye above the feet (units). */
+const CSAFAP_EYE_HEIGHT = 64;
+/**
+ * The EXPORT TO CSAFAP checklist, one row each in this order (pu_ce_row_N; the names and photo icons are in the layout).
+ * `detail`: the row's text while the step is still to do.
+ */
+const CSAFAP_STEPS = [
+    { key: "reference", optional: false, detail: "THE GRENADE TO EXPORT" },
+    { key: "lineup",    optional: false, detail: "WHERE YOU AIM" },
+    { key: "closeup",   optional: true,  detail: `WHERE YOU AIM   ·   ZOOMED IN [FOV ${ZOOM_FOV}]` },
+    { key: "release",   optional: true,  detail: `WHERE YOU LET GO   ·   ZOOMED IN [FOV ${ZOOM_FOV}]` },
+    { key: "result",    optional: false, detail: "WHERE IT LANDS   ·   PICK A GOOD ANGLE" },
+    { key: "stand",     optional: true,  detail: "REFERENCE POINT FOR POSITIONING" },
+    { key: "position",  optional: false, detail: "DUMP POSITION TO CONSOLE" },
+] as const;
+type CsafapStep = typeof CSAFAP_STEPS[number];
 const JUMP_HEIGHT = 25.90625;
 const JUMP_HEIGHT_DUCK = 26.21875;
 const JUMP_VEL_Z = 273.48783;
@@ -655,7 +771,8 @@ const MAX_EXPORT_COMMANDS_PER_TICK = 10;          // replay export: console line
 const MAX_CONSOLE_COMMAND_LENGTH = 510;           // cs2 console commands may not be longer than this
 // `echoln practiceutils --recimport p10 ` is 37 chars; 440 data chars (+ up to 7 merged from a tiny last chunk) stay far below the limit
 const REPLAY_EXPORT_CHUNK_CHARS = 440;
-const REPLAY_EXPORT_START_DELAY_TICKS = 3;        // lets the log_flags commands + "clear" run before the first line is written
+/** Between "clear" and the console's first new line: settings export, replay export. */
+const CONSOLE_CLEAR_DELAY_TICKS = 3;
 const REPLAY_EXPORT_CONSOLE_HOLD_TICKS = 18;      // the full export bar stays visible this long before the console opens
 const REPLAY_IMPORT_FINISH_HOLD_TICKS = 24;       // the full import bar stays visible this long before the menu closes
 const REPLAY_BAR_STEPS = 100;                     // progress bar fill classes P0..P100 = 1% steps (see css, section 7f)
@@ -758,7 +875,7 @@ const HUD_LAYOUT_NAME = "practiceutils_layout";
 const HUD_LAYOUT_PATH = "cfg/practiceutils/practiceutils.vxml_c";
 const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_pos", group: "pu_group_pos", buttons: [
-            "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_pos_manage", "pu_btn_clear_all",
+            "pu_btn_savepos", "pu_btn_loadpos", "pu_btn_back", "pu_btn_pos_manage", "pu_btn_clear_all",
             "pu_btn_tp", "pu_btn_swap", "pu_btn_banish",
             "pu_btn_placebots", "pu_btn_kickbots",
         ]},
@@ -774,7 +891,7 @@ const PU_TOOLBAR_CATEGORIES = [
     { id: "cat_rethrow", group: "pu_group_rethrow", buttons: [
             "pu_btn_rethrow_last", "pu_btn_rethrow_smoke", "pu_btn_rethrow_flash",
             "pu_btn_rethrow_he", "pu_btn_rethrow_molotov", "pu_btn_rethrow_decoy",
-            "pu_btn_rethrow_history",
+            "pu_btn_rethrow_history", "pu_btn_csafap",
         ]},
     { id: "cat_execute", group: "pu_group_execute", buttons: [
             "pu_btn_exec_record", "pu_btn_exec_replay", "pu_btn_exec_pause", "pu_btn_exec_loop",
@@ -791,7 +908,7 @@ const PU_TOOLBAR_CATEGORIES = [
         ]},
     { id: "cat_logging", group: "pu_group_logging", buttons: [
             "pu_toggle_print_damage_tb", "pu_toggle_print_flash_tb", "pu_toggle_print_nade_tb",
-            "pu_toggle_print_spotted_tb",
+            "pu_toggle_print_spotted_tb", "pu_toggle_print_counterstrafe_tb",
         ]},
     { id: "cat_team", group: "pu_group_team", buttons: [] },
     { id: "cat_weaponmenu", group: "pu_group_weaponmenu", buttons: [] },
@@ -818,6 +935,7 @@ const TOOLBAR_HELP: Readonly<Record<string, string>> = {
     // POS UTIL
     pu_btn_savepos:                "SAVE YOUR CURRENT POSITION",   // Save Pos
     pu_btn_loadpos:                "LOAD YOUR LAST SAVED POSITION",   // Load Pos
+    pu_btn_back:                   "RETURN TO WHERE YOU WERE BEFORE YOUR LAST TELEPORT",   // Back
     pu_btn_pos_manage:             "MANAGE ALL SAVED POSTIONS",   // Manage
     pu_btn_clear_all:              "CLEAR ALL SAVED POSITIONS",   // Clear All
     pu_btn_tp:                     "TELEPORT ANY PAWN TO ANY PAWN OR POSITION",   // TP
@@ -852,6 +970,7 @@ const TOOLBAR_HELP: Readonly<Record<string, string>> = {
     pu_btn_rethrow_molotov:        "RETHROW YOUR LAST THROWN MOLOTOV OR INCENDIARY",   // Molotov
     pu_btn_rethrow_decoy:          "RETHROW YOUR LAST THROWN DECOY",   // Decoy
     pu_btn_rethrow_history:        "HISTORY OF THE LAST 30 GRENADES THROWN BY ANY PLAYER",   // History
+    pu_btn_csafap:                 "GUIDES YOU THROUGH CREATING A CSAFAP LINEUP",   // Export to CSAFAP
     // REPLAY
     pu_btn_exec_record:            "RECORD A NEW ROLE",   // Record
     pu_btn_exec_replay:            "START / ABORT A REPLAY",   // Replay
@@ -882,15 +1001,17 @@ const TOOLBAR_HELP: Readonly<Record<string, string>> = {
     pu_toggle_print_flash_tb:      "TOGGLE FLASH DURATION LOGGING",   // Flash
     pu_toggle_print_nade_tb:       "TOGGLE GRENADE AIRTIME LOGGING",   // Throw
     pu_toggle_print_spotted_tb:    "TOGGLE SPOTTED LOGGING (SEE WHO SAW WHO FIRST)",   // Spotted
+    pu_toggle_print_counterstrafe_tb: "TOGGLE COUNTER-STRAFE LOGGING (SPEED AT THE FIRST SHOT OF A BURST)",   // Strafe
 };
 const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
     "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
-    "print_spotted", "godmode", "autoregen", "mending", "autorepair_props", "pip_preview", "grenade_trails", "follow_nades", "exec_countdown",
+    "print_spotted", "print_counterstrafe", "godmode", "autoregen", "mending", "autorepair_props", "pip_preview", "grenade_trails", "follow_nades", "exec_countdown",
 ];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
 const TOOLBAR_COMMAND_BUTTONS = new Map([
     ["pu_btn_loadpos",        ["loadpos", "--pos 1 --player me"]],
+    ["pu_btn_back",           ["backpos"]],
     ["pu_btn_clear_all",      ["clearpos", ""]],
     ["pu_btn_swap",           ["swap"]],
     ["pu_btn_banish",         ["banish"]],
@@ -932,8 +1053,8 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_zoom", (pawn) => {
         if (!pawn) return;
         toolbar.zoomState = !toolbar.zoomState;
-        TextUtil.hostCommand(`fov_cs_debug ${toolbar.zoomState ? 40 : 0}`);
-        Feedback.click(`> Zoom ${toolbar.zoomState ? "ON (fov 40)" : "OFF (fov 0)"}.`);
+        TextUtil.hostCommand(`fov_cs_debug ${toolbar.zoomState ? ZOOM_FOV : 0}`);
+        Feedback.click(`> Zoom ${toolbar.zoomState ? `ON (fov ${ZOOM_FOV})` : "OFF (fov 0)"}.`);
     }],
     ["pu_btn_c4_dmg_tb", () => cvars.toggleC4Dmg()],
     ["pu_btn_impact_tb", () => cvars.toggleImpact()],
@@ -941,6 +1062,7 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_mimic_yaw_tb", () => cvars.toggleMimicYaw()],
     ["pu_btn_grenades", () => grenadeVisuals.openMenu()],
     ["pu_btn_rethrow_history", () => grenadeHistoryService.openGrenadeHistoryMenu()],
+    ["pu_btn_csafap",          () => csafap.openMenu()],
     ["pu_btn_exec_record",     () => recorder.handleRecordAction()],
     ["pu_btn_exec_replay",     () => recorder.handleReplayAction()],
     ["pu_btn_exec_pause",      () => recorder.handlePauseAction()],
@@ -962,7 +1084,9 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["lineup_dump", "Print all found lineups into the console."],
     ["lineup_clear", "Clear all zones and lineup results."],
     ["rethrow_history", "Open/close the grenade rethrow history menu."],
+    ["screenshot_callback", "Bind it together with your screenshot key, e.g. bind f12 \"<what f12 runs now>; screenshot_callback\": EXPORT TO CSAFAP's photo mode then ends half a second after the screenshot."],
     ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
+    ["backpos", "Teleport back to where you were before your last teleport (again: back there)."],
     ["spawnsquares [on/off] [keepangle]", "Toggle spawn squares (optional keepAngle)."],
     ["postriangles [on/off] [keepangle]", "Toggle position triangles (optional keepAngle)."],
     ["listspawns", "List spawn points for current map."],
@@ -983,6 +1107,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["printnade [on/off]", "Toggle grenade flight time reporting."],
     ["printdamage [on/off]", "Toggle damage reporting."],
     ["printspotted [on/off]", "Print a chat message when a player spots an enemy."],
+    ["printcounterstrafe [on/off]", "Toggle counter-strafe reporting (speed at the first shot of a burst)."],
     ["clearpos [index]", "Clear saved position(s). Without index clears all."],
     ["managepos", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
     ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
@@ -1138,6 +1263,9 @@ class MathUtil {
     static clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)); }
 
     static cycleIndex(cur: number, d: number, tot: number) { return tot === 0 ? 0 : MathUtil.wrapIndex(cur + d, tot); }
+
+    /** `a` - `b` in degrees, the short way round (-180 to 180): 359 and 1 are 2 apart. */
+    static angleDelta(a: number, b: number): number { return MathUtil.wrapIndex(a - b + 180, 360) - 180; }
 
     static qAngleToForward(q: { pitch: number, yaw: number }): Vec3 {
         const p = q.pitch * DEG2RAD, y = q.yaw * DEG2RAD;
@@ -1683,7 +1811,7 @@ class ChatCommands {
 type MenuId =
     | "toolbar" | "settings" | "weaponMenu" | "teleport"
     | "lineupTarget" | "lineupScanSetup" | "lineupResult" | "grenadeHistory"
-    | "grenadeVisuals" | "replayManage" | "positionManage" | "replayExport" | "replayImport";
+    | "grenadeVisuals" | "replayManage" | "positionManage" | "csafapExport" | "replayExport" | "replayImport";
 
 /** Not menus, but they block menus or interactions while they run. */
 type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "keypositioning" | "spectating" | "followingNade";
@@ -1712,6 +1840,7 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     grenadeVisuals:  () => grenadeVisuals.open,
     replayManage:    () => replayManager.open,
     positionManage:  () => positionManager.open,
+    csafapExport:    () => csafap.open,
     replayExport:    () => replayTransfer.exportOpen,
     replayImport:    () => replayTransfer.importOpen,
     countdown:       () => countdown.COUNTDOWN_STATE.active,
@@ -1726,14 +1855,14 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
 
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
     lineup:           ["lineupTarget", "lineupScanSetup", "lineupResult"],
-    /** The menus that replace the toolbar and are navigated like it (the grenade visuals submenu and both MANAGE menus count as ones). */
-    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
+    /** The menus that replace the toolbar and are navigated like it (the grenade visuals submenu, both MANAGE menus and EXPORT TO CSAFAP count as ones). */
+    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
     /** Menus that take over the player's controls (toolbar and lineup/history menus are handled separately). */
     modal:            ["teleport", "settings", "weaponMenu"],
     /** Replace the toolbar while open. Not part of "all": they have no menu navigation (the chat must stay usable). */
     replay:           ["replayExport", "replayImport"],
     all:              ["toolbar", "settings", "weaponMenu", "teleport",
-                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
+                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
 };
 
 /** How an autoclosable menu is closed. */
@@ -1759,17 +1888,20 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
     settings:        { closes: ["weaponMenu"], blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     weaponMenu:      { closes: ["settings"],   blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory] },
     teleport:        { blockedBy: ["keypositioning", "teleport", ...MENU_GROUPS.lineupAndHistory] },
-    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"] },
-    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"] },
+    lineupTarget:    { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
+    lineupScanSetup: { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
     lineupResult:    { blockedBy: ["keypositioning"] },
-    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals", "replayManage", "positionManage"] },
-    grenadeVisuals:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory", "replayManage", "positionManage"] },
+    grenadeHistory:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
+    grenadeVisuals:  { blockedBy: ["keypositioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory", "replayManage", "positionManage", "csafapExport"] },
     /** Not while recording (the recording that is being made has no final path yet) or scanning. */
     replayManage:    { blockedBy: ["keypositioning", "recording", "recordCountdown", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
-                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", ...MENU_GROUPS.replay] },
+                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
     /** Not while scanning (its host is moved around by the scan). */
     positionManage:  { blockedBy: ["keypositioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
-                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", ...MENU_GROUPS.replay] },
+                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
+    /** Like POS UTIL > MANAGE: its pictures move the host. */
+    csafapExport:    { blockedBy: ["keypositioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
+                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
     replayExport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
     replayImport:    { blockedBy: ["keypositioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
@@ -1783,7 +1915,7 @@ const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot copies its weapon (not blocked by the weapon menu). */
     botWeaponEquip:      ["countdown", "keypositioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
     /** USE / ATTACK at a spawn square or position triangle. */
-    markerTeleport:      ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage"],
+    markerTeleport:      ["countdown", "keypositioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
     /** Selecting / activating toolbar buttons. */
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
     /** SHOW_SCORES at a pawn. The toolbar is not listed: it is closed by the spectate itself and comes back after. */
@@ -1792,13 +1924,14 @@ const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
                           ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay],
 };
 
-/** Bottom hint line: the first active state wins, so the order is the priority. */
-const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
+/** Bottom hint line: the first active state wins, so the order is the priority. A function: the hint changes with the menu's state. */
+const HINTS_BY_PRIORITY: readonly (readonly [StateId, string | (() => string)])[] = [
     ["keypositioning"  , "[USE] Confirm Position   ·   [RELOAD] Abort   ·   Click the Box to Pick It Up, Move the Mouse, Click Again to Drop"],
     ["countdown"       , "Get ready..."],
     ["recording"       , "[RELOAD] Finish Recording"],
     ["followingNade"   , "[RELOAD] Stop Following"],
     ["scanning"        , "[RELOAD] Abort   ·   [INSPECT] Toggle Visibility"],
+    ["weaponMenu"      , "[RELOAD] Close Weapons Menu"],
     ["teleport"        , "[USE] Select/Confirm   ·   [RELOAD] Return/Close"],
     ["lineupTarget"    , "[USE] Select/Add Point   ·   [RELOAD] Return/Close/Abort"],
     ["lineupScanSetup" , "[USE] Next Row   ·   [RELOAD] Return/Close"],
@@ -1807,6 +1940,7 @@ const HINTS_BY_PRIORITY: readonly (readonly [StateId, string])[] = [
     ["grenadeVisuals"  , "[USE] Toggle   ·   [RELOAD] Return"],
     ["replayManage"    , "[USE] Toggle Role ON/OFF   ·   [INSPECT] Delete Role   ·   [RELOAD] Return"],
     ["positionManage"  , "[USE] Teleport   ·   [INSPECT] Delete Position   ·   [RELOAD] Return"],
+    ["csafapExport"    , () => csafap.hint()],
     ["replayExport"    , "[RELOAD] Close"],
     ["replayImport"    , "[RELOAD] Abort"],
     ["toolbar"         , "[USE] Select/Execute/Toggle   ·   [RELOAD] Return/Close"],
@@ -1841,9 +1975,11 @@ class Menus {
         return INTERACTION_BLOCKERS[interaction].some(state => STATE_ACCESSORS[state]());
     }
 
+    private static hintText(hint: string | (() => string)): string { return typeof hint === "function" ? hint() : hint; }
+
     static currentHint(): string {
-        for (const [state, text] of HINTS_BY_PRIORITY) {
-            if (STATE_ACCESSORS[state]()) return text;
+        for (const [state, hint] of HINTS_BY_PRIORITY) {
+            if (STATE_ACCESSORS[state]()) return Menus.hintText(hint);
         }
         return DEFAULT_HINT;
     }
@@ -1853,8 +1989,10 @@ class Menus {
 
     /** The hint line for everybody: the active hint without a key bind (the countdown's "Get ready..."), else nothing. */
     static publicHint(): string {
-        for (const [state, text] of HINTS_BY_PRIORITY) {
-            if (!Menus.namesBind(text) && STATE_ACCESSORS[state]()) return text;
+        for (const [state, hint] of HINTS_BY_PRIORITY) {
+            if (!STATE_ACCESSORS[state]()) continue;
+            const text = Menus.hintText(hint);
+            if (!Menus.namesBind(text)) return text;
         }
         return "";
     }
@@ -1874,6 +2012,11 @@ const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>>
     spawnsquares:          () => markers.applySpawnSquareVisibility(),
     noblind:               () => flashbangs.resetNoblindBalloons(),
     autoregen:             (on) => cvars.applyAutoregen(on),
+    no_ambient_sound:      (on) => {
+        if (!on) return;
+        for (const soundscape of EntityUtil.findByClass("env_soundscape")) soundscape.Remove();
+        TextUtil.hostCommand("stopsoundscape");
+    },
     pip_preview:           (on) => cvars.applyPipPreview(on),
     grenade_trails:        (on) => cvars.applyGrenadeTrails(on),
     follow_nades:          (on) => { if (!on) nadeFollow.stopAll(); },
@@ -2058,18 +2201,18 @@ class SettingsService {
 type SettingsWindowRow = { kind: "head", title: string } | { kind: "row", key: SettingKey };
 
 /**
- * The settings window (`pu_settings`): HOME, one page per toolbar category, CHANGELOG, the footer with EXPORT SETTINGS
- * and the export bar (SettingsTransfer). Nothing on the pages is written in the layout: the setting pages are built from
- * SETTINGS (each setting's `ui` says page, section and label, `desc` is the grey line under it) into the generic rows
- * `pu_set_slot_<i>`, CHANGELOG from CHANGELOG into `pu_cl_ver_<i>` / `pu_cl_line_<i>`, HOME from HOME_INTRO, HOME_ABOUT,
- * HOME_TIPS, HOME_LINKS and HOME_SHOUTOUTS.
+ * The settings window (`pu_settings`): HOME, one page per toolbar category, FEED, CHANGELOG, the footer with EXPORT
+ * SETTINGS and the export bar (SettingsTransfer). Nothing on the pages is written in the layout: the setting pages are built
+ * from SETTINGS (each setting's `ui` says page, section and label, `desc` is the grey line under it) into the generic rows
+ * `pu_set_slot_<i>`, FEED from the message feed's history into `pu_feed_row_<i>`, CHANGELOG from CHANGELOG into
+ * `pu_cl_ver_<i>` / `pu_cl_line_<i>`, HOME from HOME_INTRO, HOME_ABOUT, HOME_TIPS, HOME_LINKS and HOME_SHOUTOUTS.
  *
  * A setting row shows its value as buttons (OFF / ON, or one per `ui.choices` name) or as - value + (numbers), and on the
  * right its default; while the value differs from the default that becomes a gold "reset" button. Every setting can
  * always be changed (nothing is greyed out).
  */
 class SettingsWindow {
-    static readonly MAX_ROWS = 14;
+    static readonly MAX_ROWS = 15;
     static readonly MAX_CHOICES = 3;
     /** Colour swatches per row (pu_set_N_sw0..5): one per DAMAGE_COLORS entry. */
     static readonly MAX_SWATCHES = 6;
@@ -2098,6 +2241,10 @@ class SettingsWindow {
     page: SettingsWindowPage = "home";
     private rows: SettingsWindowRow[] = [];
     private changelogIndex = 0;
+    /** FEED: the selected filter (index in FEED_FILTERS), the page of messages shown, and the history version it shows. */
+    private feedFilter = 0;
+    private feedPage = 0;
+    private feedVersionShown = -1;
 
     /** A heading before each new section, then its settings, in the order of SETTINGS. */
     static pageRows(page: SettingsPageId): SettingsWindowRow[] {
@@ -2117,7 +2264,7 @@ class SettingsWindow {
     }
 
     private static isSettingsPage(page: SettingsWindowPage): page is SettingsPageId {
-        return page !== "home" && page !== "changelog";
+        return page !== "home" && page !== "feed" && page !== "changelog";
     }
 
     /** Flipped on every page change: swaps the list page between two identical slide animations (see .PuSetPage.SlideA). */
@@ -2138,6 +2285,7 @@ class SettingsWindow {
         const unsaved = new Set(settingsTransfer.unsavedKeys());
         H.setCachedText(layout, "pu_settings", "pu_version", PU_VERSION);
         H.setCachedClass(layout, "pu_set_tab_home", "Selected", this.page === "home");
+        H.setCachedClass(layout, "pu_set_tab_feed", "Selected", this.page === "feed");
         H.setCachedClass(layout, "pu_set_tab_changelog", "Selected", this.page === "changelog");
         for (const p of SETTINGS_PAGES) {
             H.setCachedClass(layout, p.tab, "Selected", this.page === p.id);
@@ -2145,11 +2293,13 @@ class SettingsWindow {
         }
         const listPage = SettingsWindow.isSettingsPage(this.page);
         H.setCachedClass(layout, "pu_set_page_home", "Active", this.page === "home");
+        H.setCachedClass(layout, "pu_set_page_feed", "Active", this.page === "feed");
         H.setCachedClass(layout, "pu_set_page_changelog", "Active", this.page === "changelog");
         H.setCachedClass(layout, "pu_set_page_list", "Active", listPage);
         H.setCachedClass(layout, "pu_set_page_list", "SlideA", this.slideFlip);
         H.setCachedClass(layout, "pu_set_page_list", "SlideB", !this.slideFlip);
         if (this.page === "home") this.renderHome(layout);
+        else if (this.page === "feed") this.renderFeed(layout);
         else if (this.page === "changelog") this.renderChangelog(layout);
         else this.renderRows(layout);
         this.renderFooter(layout, unsaved.size);
@@ -2203,6 +2353,8 @@ class SettingsWindow {
 
     private renderHome(layout: HudLayout) {
         const H = hudLayouts;
+        // The export bar is taller than the footer: the links make room for the rest of the page while it is open.
+        H.setCachedClass(layout, "pu_set_page_home", "ExportOpen", settingsTransfer.exportOpen);
         H.setCachedText(layout, "pu_set_page_home", "home_intro", HOME_INTRO);
         H.setCachedText(layout, "pu_set_page_home", "home_about", HOME_ABOUT);
         H.setCachedClass(layout, "pu_home_about", "Hidden", false);
@@ -2274,6 +2426,67 @@ class SettingsWindow {
         }
     }
 
+    /** The FEED page's messages under the selected filter, oldest first. */
+    private feedMessages(): HudMessage[] {
+        const types = FEED_FILTERS[this.feedFilter].types;
+        return types ? hudFeed.history.filter(m => types.includes(m.type)) : hudFeed.history;
+    }
+
+    /** FEED: the filters, the count, the pager and one row per message of the page, newest first, drawn like the message feed. */
+    private renderFeed(layout: HudLayout) {
+        const H = hudLayouts;
+        this.feedVersionShown = hudFeed.historyVersion;
+        FEED_FILTERS.forEach((f, i) => {
+            H.setCachedText(layout, `pu_feed_f_${f.id}`, "feed_f", f.name);
+            H.setCachedClass(layout, `pu_feed_f_${f.id}`, "Selected", i === this.feedFilter);
+        });
+        const list = this.feedMessages();
+        const total = hudFeed.history.length;
+        const pages = Math.max(1, Math.ceil(list.length / FEED_PAGE_ROWS));
+        this.feedPage = Math.min(this.feedPage, pages - 1);
+        const count = list.length === 0 ? (total === 0 ? "No messages yet" : "No messages of this kind")
+            : `${list.length} ${list.length === 1 ? "message" : "messages"}${list.length < total ? ` of ${total}` : ""} · newest first`;
+        H.setCachedText(layout, "pu_set_page_feed", "feed_count", count);
+        H.setCachedText(layout, "pu_set_page_feed", "feed_page", TextUtil.ofTotal(this.feedPage + 1, pages));
+        H.setCachedClass(layout, "pu_feed_pager", "Hidden", pages <= 1);
+        for (let i = 0; i < FEED_PAGE_ROWS; i++) {
+            const id = `pu_feed_row_${i}`;
+            const m = list[list.length - 1 - (this.feedPage * FEED_PAGE_ROWS + i)];
+            H.setCachedClass(layout, id, "Hidden", !m);
+            if (!m) continue;
+            H.setCachedText(layout, id, "feed_clock", TextUtil.formatClock(m.time));
+            H.setCachedClass(layout, `pu_feed_rt_${i}`, "Hidden", m.replayTime === null);
+            if (m.replayTime !== null) H.setCachedText(layout, id, "feed_rt", `${m.replayTime.toFixed(2)}s`);
+            H.setCachedOneOf(layout, `pu_feed_icon_${i}`, "type", HUD_TYPE_CLASSES[m.type] ?? null);
+            for (let p = 0; p < MAX_MSG_PARTS; p++) this.renderFeedPart(layout, i, p, m.parts[p]);
+        }
+    }
+
+    /** One part of a FEED row, as the message feed draws it: text in its colour, or (in the icon slot) a weapon icon. */
+    private renderFeedPart(layout: HudLayout, row: number, p: number, part: HudPart | undefined) {
+        const H = hudLayouts;
+        const icon = p === MSG_ICON_SLOT && part?.[2] ? part[2] : null;
+        const text = !icon && part?.[0] ? part[0] : null;
+        if (p === MSG_ICON_SLOT) {
+            const imgId = `pu_feed_p${p}_${row}_img`;
+            H.setCachedClass(layout, imgId, "Visible", icon !== null);
+            H.setCachedOneOf(layout, imgId, "icon", icon);
+            H.setCachedOneOf(layout, imgId, "size", icon ? GrenadeCatalog.getIconSizeClass(icon) : null);
+        }
+        const labelId = `pu_feed_p${p}_${row}`;
+        H.setCachedClass(layout, labelId, "Hidden", text === null);
+        if (text === null) return;
+        H.setCachedText(layout, `pu_feed_row_${row}`, `feed_p${p}`, text);
+        H.setCachedOneOf(layout, labelId, "colour", part?.[1] || "Default");
+    }
+
+    /** The FEED page follows the feed while it is shown: redrawn when a message came, was added up, or the history was cleared. */
+    tickFeed() {
+        if (this.page !== "feed" || !Menus.isOpen("settings") || hudFeed.historyVersion === this.feedVersionShown) return;
+        const layout = hudLayouts.getHudLayout();
+        if (layout) this.renderFeed(layout);
+    }
+
     private renderFooter(layout: HudLayout, unsavedCount: number) {
         const H = hudLayouts;
         const changedFromDefault = SETTING_KEYS.some(k => SETTINGS[k].value !== SETTING_DEFAULTS[k]);
@@ -2288,12 +2501,18 @@ class SettingsWindow {
     /** A click in the settings window. Returns false if `buttonId` is not one of its buttons. */
     handleClick(buttonId: string): boolean {
         if (buttonId === "pu_set_tab_home") { this.clickPage("home"); return true; }
+        if (buttonId === "pu_set_tab_feed") { this.clickPage("feed"); return true; }
         if (buttonId === "pu_set_tab_changelog" || buttonId === "pu_home_version") { this.clickPage("changelog"); return true; }
         const tab = SETTINGS_PAGES.find(p => p.tab === buttonId);
         if (tab) { this.clickPage(tab.id); return true; }
         if (buttonId === "pu_set_export_btn") { settingsTransfer.openExport(); return true; }
         if (buttonId === "pu_set_export_back") { settingsTransfer.closeExport(); return true; }
         if (buttonId === "pu_set_test") { settingsTransfer.runTest(); return true; }
+        if (buttonId === "pu_feed_prev" || buttonId === "pu_feed_next") { this.turnFeedPage(buttonId === "pu_feed_prev" ? -1 : 1); return true; }
+        if (buttonId === "pu_feed_dump") { this.dumpFeed(); return true; }
+        if (buttonId === "pu_feed_clear") { this.clearFeed(); return true; }
+        const filter = FEED_FILTERS.findIndex(f => `pu_feed_f_${f.id}` === buttonId);
+        if (filter !== -1) { this.selectFeedFilter(filter); return true; }
 
         let m = /^pu_set_(\d+)_(c\d|sw\d|dec|inc|reset2?|move)$/.exec(buttonId);
         if (m) { this.clickRow(parseInt(m[1], 10), m[2]); return true; }
@@ -2323,6 +2542,39 @@ class SettingsWindow {
     private clickPage(page: SettingsWindowPage) {
         if (page === this.page) return;
         this.showPage(page);
+        Sounds.playSound("click");
+    }
+
+    private selectFeedFilter(index: number) {
+        if (index === this.feedFilter) return;
+        this.feedFilter = index;
+        this.feedPage = 0;
+        this.render();
+        Sounds.playSound("click");
+    }
+
+    private turnFeedPage(dir: number) {
+        const pages = Math.max(1, Math.ceil(this.feedMessages().length / FEED_PAGE_ROWS));
+        const page = MathUtil.clamp(this.feedPage + dir, 0, pages - 1);
+        if (page === this.feedPage) return;
+        this.feedPage = page;
+        this.render();
+        Sounds.playSound("click");
+    }
+
+    /** DUMP TO CONSOLE: the messages under the filter, oldest first, one line each with its time; then opens the console. */
+    private dumpFeed() {
+        const list = this.feedMessages();
+        TextUtil.printToConsole(`> ══════ FEED · ${FEED_FILTERS[this.feedFilter].name} · ${list.length} ══════`);
+        for (const m of list) TextUtil.printToConsole(`[${TextUtil.formatClock(m.time)}] ${HudMessageFeed.plainText(m)}`);
+        TextUtil.hostCommand("showconsole");
+        Sounds.playSound("click");
+    }
+
+    private clearFeed() {
+        hudFeed.clearHistory();
+        this.feedPage = 0;
+        this.render();
         Sounds.playSound("click");
     }
 
@@ -2432,7 +2684,7 @@ class SettingsTransfer {
         if (this.exportOpen || !Menus.isOpen("settings")) return;
         this.exportLines = SettingsTransfer.buildExportLines();
         this.exportCount = SettingsTransfer.changedKeys().length;
-        this.exportDelayTicks = REPLAY_EXPORT_START_DELAY_TICKS;
+        this.exportDelayTicks = CONSOLE_CLEAR_DELAY_TICKS;
         this.exportOpen = true;
         this.testState = "idle";
         // What was just written is what settings.log will hold once it is saved: the footer counts no changes now.
@@ -2598,6 +2850,9 @@ class CvarService {
 
         const regen = Console.GetConvarBoolean("sv_regeneration_force_on");
         if (regen !== undefined && regen !== SETTINGS.autoregen.value) SETTINGS.autoregen.value = regen;
+
+        // EXPORT TO CSAFAP turns both off for a while (RESULT, photo mode): that is no change of the settings.
+        if (csafap.gameVisualsOff) return;
 
         const pip = Console.GetConvarBoolean("sv_grenade_trajectory_prac_pipreview");
         if (pip !== undefined && pip !== SETTINGS.pip_preview.value) SETTINGS.pip_preview.value = pip;
@@ -3332,7 +3587,10 @@ class WeaponService {
             layout.SetInputCaptureEnabled(slot, open);
             if (open) this.refreshWeaponMenuState(slot);
         }
-        if (slot === HOST_SLOT) hudLayouts.updatePersistentOverlay();
+        if (slot === HOST_SLOT) {
+            hudLayouts.updatePersistentOverlay();
+            toolbar.updateToolbarSelection();
+        }
         Sounds.playSound("click", slot);
     }
 
@@ -3558,7 +3816,7 @@ class HudLayouts {
         if (!layout) return;
         // Hints that name a key bind are for the host, the only one with menus ("pu_hint_host"); the others get just the hints
         // without one (the countdown's "Get ready...") on "pu_hint", which is also the line the spectators' own hint replaces.
-        const menuCoversHint = Menus.isOpen("settings") || Menus.isOpen("weaponMenu");
+        const menuCoversHint = Menus.isOpen("settings");
         this.setCachedHostClass(layout, "pu_hint", "Hidden", menuCoversHint);
         this.setCachedHostClass(layout, "pu_hint_host", "Hidden", menuCoversHint || Menus.isActive("spectating"));
         this.setCachedText(layout, "pu_hint", "hint_text", Menus.publicHint());
@@ -3585,6 +3843,15 @@ class HudMessageFeed {
     activeReplayTime: number | null = null;
 
     private hudMessages: HudMessage[] = [];
+
+    /**
+     * The last FEED_HISTORY_MAX messages, oldest first, for the settings window's FEED page. A message that is added up or
+     * replaced is the same object, so it changes here too.
+     */
+    history: HudMessage[] = [];
+
+    /** Goes up whenever `history` or one of its messages changes: the FEED page redraws when it differs from what it showed. */
+    historyVersion = 0;
 
     private nextMsgId = 0;
 
@@ -3644,6 +3911,7 @@ class HudMessageFeed {
         m.time = now;
         m.replayTime = replayTime;
         this.markDirtyRow(this.hudMessages.length - 1 - i);
+        this.historyVersion++;
     }
 
     addHudMessage(parts: string | HudPart[], type: string, agg?: { key: string, accum?: number | null } | null, replaceKey?: string) {
@@ -3674,15 +3942,31 @@ class HudMessageFeed {
                 }
             }
         }
-        this.hudMessages.push({
+        const msg: HudMessage = {
             parts, type, time: now, replayTime,
             id: ++this.nextMsgId,
             aggKey: agg?.key || null,
             replaceKey: replaceKey || null,
-        });
+        };
+        this.hudMessages.push(msg);
         if (this.hudMessages.length > MAX_MESSAGES) this.hudMessages.shift();
+        this.history.push(msg);
+        if (this.history.length > FEED_HISTORY_MAX) this.history.shift();
+        this.historyVersion++;
         this.structuralDirty = true;
         this.hudDirty = true;
+    }
+
+    /** The FEED page's CLEAR: forgets the history (the messages on screen stay until their lifetime ends). */
+    clearHistory() {
+        this.history = [];
+        this.historyVersion++;
+    }
+
+    /** A message as one line of plain text (FEED page > DUMP TO CONSOLE): an icon becomes its name (IconAk47 -> Ak47). */
+    static plainText(m: HudMessage): string {
+        const text = m.parts.map(p => p[2] ? ` ${p[2].replace(/^Icon/, "")} ` : (p[0] ?? "")).join("").replace(/\s+/g, " ").trim();
+        return m.replayTime !== null ? `${m.replayTime.toFixed(2)}s ${text}` : text;
     }
 
     reportGrenadeAirTime(className: string | null | undefined, spawnTime: number, ownerName: string, now: number) {
@@ -4421,6 +4705,8 @@ class ThrowTracker {
                 inAir,
                 rising: inAir && vel.z > 0,
                 duck:   playersService.isPawnDucking(pawn),
+                time:   Instance.GetGameTime(),
+                angles: pawn.GetEyeAngles(),
             };
             TextUtil.printToConsoleDebug(`[throw] ${ThrowTracker.nameOf(pawn)}: let go: keys "${r.move}", ${r.speed.toFixed(2)} u/s, ` +
                 `${inAir ? `in the air, z speed ${vel.z.toFixed(1)}` : "on the ground"}${r.duck ? ", crouched" : ""}`);
@@ -6392,11 +6678,12 @@ class GrenadeHistory {
         reopenSubIdx: 6,
     };
 
-    addGrenadeToHistory(projectile: GrenadeProjectile, thrower: CSPlayerPawn) {
+    /** The new history entry of a thrown grenade (null: no known grenade type). */
+    addGrenadeToHistory(projectile: GrenadeProjectile, thrower: CSPlayerPawn): GrenadeHistoryEntry | null {
         this.ensureLoaded();
         const type = projectile.GetGrenadeType();
         const def  = GrenadeCatalog.grenadeDefByType(type);
-        if (!def) return;
+        if (!def) return null;
 
         const controller  = playersService.isValidEnt(thrower) ? thrower.GetPlayerController() : null;
         const throwerName = playersService.isValidEnt(controller) ? controller.GetPlayerName() : "Unknown";
@@ -6434,6 +6721,7 @@ class GrenadeHistory {
 
         if (this.GH_UI.index >= this.grenadeHistory.length) this.GH_UI.index = Math.max(0, this.grenadeHistory.length - 1);
         if (this.GH_UI.open) this.updateGrenadeHistoryVisuals();
+        return entry;
     }
 
     updateGrenadeHistoryTracking() {
@@ -6458,11 +6746,34 @@ class GrenadeHistory {
     drawGrenadeHistoryTrail() {
         if (!this.GH_UI.open || this.grenadeHistory.length === 0) return;
         const entry = this.grenadeHistory[this.GH_UI.index];
-        if (!entry || entry.path.length < 2) return;
+        if (entry) GrenadeHistory.drawTrail(entry);
+    }
+
+    /** An entry's recorded trail in its grenade's colour, for one tick (drawn again every tick). */
+    static drawTrail(entry: GrenadeHistoryEntry) {
+        if (entry.path.length < 2) return;
         const [r, g, b] = GrenadeCatalog.grenadeDefByType(entry.type)?.trail ?? [245, 200, 65];
         for (let j = 0; j < entry.path.length - 1; j++) {
             DebugDraw.drawLine(entry.path[j], entry.path[j + 1], r, g, b, 0.15);
         }
+    }
+
+    /** Where an entry's grenade stopped: the last point of its recorded trail; null while it is still in flight. */
+    static landingOf(entry: GrenadeHistoryEntry): Vec3 | null {
+        if (entry.airTime === null) return null;
+        return entry.path.length > 0 ? entry.path[entry.path.length - 1] : entry.position;
+    }
+
+    /** A spot and view, printpos style: "setpos x y z;setang pitch yaw 0". */
+    static setposLine(pos: Vec3, pitch: number, yaw: number): string {
+        const r = roundPosition;
+        return `setpos ${r(pos.x)} ${r(pos.y)} ${r(pos.z)};setang ${r(pitch)} ${r(yaw)} 0`;
+    }
+
+    /** A landing position: "Position = [ x, y, z ]". */
+    static positionLine(land: Vec3): string {
+        const r = roundPosition;
+        return `Position = [ ${r(land.x)}, ${r(land.y)}, ${r(land.z)} ]`;
     }
 
     openGrenadeHistoryMenu() {
@@ -6544,7 +6855,7 @@ class GrenadeHistory {
             this.closeGrenadeHistoryMenu();
         } else if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
             if (entry) {
-                positions.doTeleport(pawn, this.throwerSpot(entry), false);
+                positions.doTeleport(pawn, this.throwerSpot(entry), false, { rememberBack: true });
                 Sounds.playSound("teleported");
             }
         } else if (pawn.WasInputJustPressed(CSInputs.USE)) {
@@ -6565,16 +6876,9 @@ class GrenadeHistory {
      *   Position = [ x, y, z ]              (landing position = last point of the recorded trail)
      */
     private printRethrowPositions(entry: GrenadeHistoryEntry) {
-        const r = roundPosition;
-        const t = entry.throwerPos;
-        TextUtil.printToConsole(`setpos ${r(t.x)} ${r(t.y)} ${r(t.z)};setang ${r(entry.pitch)} ${r(entry.yaw)} 0`);
-
-        if (entry.airTime === null) {
-            TextUtil.printToConsole("> Landing position not available yet: the grenade is still in flight.");
-            return;
-        }
-        const land = entry.path.length > 0 ? entry.path[entry.path.length - 1] : entry.position;
-        TextUtil.printToConsole(`Position = [ ${r(land.x)}, ${r(land.y)}, ${r(land.z)} ]`);
+        TextUtil.printToConsole(GrenadeHistory.setposLine(entry.throwerPos, entry.pitch, entry.yaw));
+        const land = GrenadeHistory.landingOf(entry);
+        TextUtil.printToConsole(land ? GrenadeHistory.positionLine(land) : "> Landing position not available yet: the grenade is still in flight.");
     }
 }
 
@@ -6728,8 +7032,24 @@ class PositionStore {
 
     /** @param opts.duckHint show "Press [Duck]" for a ducking entry (default true; off when the caller already showed a combined hint). */
     /** `opts.velocity`: the pawn moves on with it after the teleport (the team switch); without it the pawn is stopped. */
-    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean, velocity?: Vec3 } = {}) {
+    /**
+     * BACK (POS UTIL, console backpos): where the host stood before its last teleport with `rememberBack`, the teleports a
+     * player picks (LOAD POS, TP, swap, triangles and spawn squares, POS MANAGE, the RETHROW HISTORY thrower spot, lineup
+     * results); not the returns after a scan, Follow nades, spectating or a team switch, nor teleports of anyone else.
+     * Position, view and crouch (the duck hint, like LOAD POS); the weapon in hand stays. BACK remembers too, so pressing it
+     * again goes back there.
+     */
+    private backSpot: TeleportEntry | null = null;
+
+    teleportBack(pawn: CSPlayerPawn) {
+        if (!this.backSpot) { Feedback.error("No teleport to go back from yet."); return; }
+        this.doTeleport(pawn, this.backSpot, false, { rememberBack: true });
+        Sounds.playSound("teleported");
+    }
+
+    doTeleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean, velocity?: Vec3, rememberBack?: boolean } = {}) {
         if (!entry) return;
+        if (opts.rememberBack && playersService.getPawnSlot(targetPawn) === HOST_SLOT) this.backSpot = this.pawnToTeleportEntry(targetPawn);
         // On purpose: the negated angular velocity cancels the pawn's momentum. A zero velocity leaves the player sliding.
         const oldVelocity = targetPawn.GetAbsAngularVelocity();
         const eyeAngles = { pitch: entry.pitch, yaw: entry.yaw, roll: 0 };
@@ -7241,7 +7561,7 @@ class PositionMarkers {
         const hint = duckHint ?? EntityUtil.findByName(hintName);
         if (hint) EntityUtil.fireOn(hint, "ShowHudHint", { activator: pawn });
         if (duckHint) bots.cancelDuckHintHide();   // a pending hide of an earlier duck hint must not take this one down
-        positions.doTeleport(pawn, entry, keepAngle, { duckHint: !duckHint });
+        positions.doTeleport(pawn, entry, keepAngle, { duckHint: !duckHint, rememberBack: true });
         if (controller.GetPlayerSlot() === HOST_SLOT) Sounds.playSound("teleported");
     }
 }
@@ -7658,6 +7978,107 @@ class SpottedDetector {
  * The 7-slot carousels of the bottom menus (teleport menu, lineup zone picker): slot 3 is the selected item. A move slides the
  * track one slot (ShiftLeft / ShiftRight), then snaps it back without a transition and shows the new labels.
  */
+/**
+ * PrintCounterStrafe (setting print_counterstrafe): for the first shot of each burst of a human player, one line in the message
+ * feed with the speed it was fired at, and how long before it the player got slow enough for an accurate shot:
+ *   "Leiti shot at 4 u/s (31 ms after stopping)"   green: accurate, stopped at most COUNTER_STRAFE_GOOD_MS before
+ *   "Leiti shot at 0 u/s (372 ms after stopping)"  orange: accurate, but the shot could have come sooner
+ *   "Leiti shot at 96 u/s (still moving)"          red: too fast for an accurate first bullet
+ * The weapon's icon follows. While the setting is on, every human's horizontal speed is sampled once a tick.
+ */
+class CounterStrafeReporter {
+    /** Per player slot: its speed samples of the last COUNTER_STRAFE_HISTORY seconds, oldest first. */
+    private speeds = new Map<number, { t: number, speed: number }[]>();
+    /** Per player slot: the game time of its last shot. */
+    private lastShot = new Map<number, number>();
+
+    /** The fastest a player may move with this weapon for an accurate shot; null: not a gun of WEAPON_TOP_SPEEDS. */
+    static accurateSpeed(weaponName: string, scoped: boolean): number | null {
+        const top = WEAPON_TOP_SPEEDS[weaponName];
+        if (!top) return null;
+        return (scoped && top.scoped !== undefined ? top.scoped : top.run) * COUNTER_STRAFE_ACCURATE;
+    }
+
+    private static horizontalSpeed(pawn: CSPlayerPawn): number {
+        const v = pawn.GetAbsVelocity();
+        return Math.hypot(v.x, v.y);
+    }
+
+    /** Adds this tick's speed of the player (once per tick) and drops what is older than COUNTER_STRAFE_HISTORY. */
+    private sample(slot: number, pawn: CSPlayerPawn, now: number) {
+        let list = this.speeds.get(slot);
+        if (!list) {
+            list = [];
+            this.speeds.set(slot, list);
+        }
+        if (list.length === 0 || list[list.length - 1].t !== now) list.push({ t: now, speed: CounterStrafeReporter.horizontalSpeed(pawn) });
+        while (now - list[0].t > COUNTER_STRAFE_HISTORY) list.shift();
+        return list;
+    }
+
+    /** Every tick: one speed sample per human player while the setting is on. */
+    update(now: number) {
+        if (!SETTINGS.print_counterstrafe.value) {
+            this.speeds.clear();
+            return;
+        }
+        for (const ctrl of playersService.getValidPlayers()) {
+            if (ctrl.IsBot()) continue;
+            const pawn = ctrl.GetPlayerPawn();
+            const slot = ctrl.GetPlayerSlot();
+            if (!playersService.isValidEnt(pawn) || slot === -1) continue;
+            this.sample(slot, pawn, now);
+        }
+    }
+
+    forget(slot: number) {
+        this.speeds.delete(slot);
+        this.lastShot.delete(slot);
+    }
+
+    onGunFire(weapon: CSWeaponBase) {
+        if (!SETTINGS.print_counterstrafe.value) return;
+        const pawn = weapon.GetOwner();
+        if (!playersService.isValidEnt(pawn)) return;
+        const ctrl = pawn.GetPlayerController();
+        if (!playersService.isValidEnt(ctrl) || ctrl.IsBot()) return;
+        const slot = ctrl.GetPlayerSlot();
+        const now = Instance.GetGameTime();
+        const previousShot = this.lastShot.get(slot) ?? -Infinity;
+        this.lastShot.set(slot, now);
+        if (now - previousShot < COUNTER_STRAFE_BURST_GAP) return;
+        const weaponName = weapons.getWeaponDataName(weapon) ?? "";
+        const limit = CounterStrafeReporter.accurateSpeed(weaponName, pawn.IsScoped());
+        if (limit === null) return;
+        const list = this.sample(slot, pawn, now);
+        const speed = CounterStrafeReporter.horizontalSpeed(pawn);
+        let detail: string;
+        let colour: string;
+        if (speed > limit) {
+            detail = " (still moving)";
+            colour = "LRed";
+        } else {
+            // The last sample faster than the limit; the one after it is where the player got slow enough.
+            let i = list.length - 1;
+            while (i >= 0 && list[i].speed <= limit) i--;
+            if (i < 0) return;                                  // slow for the whole history: standing still
+            const ms = (now - (list[i + 1]?.t ?? now)) * 1000;
+            if (ms > COUNTER_STRAFE_MAX_MS) return;
+            detail = ` (${Math.round(ms)} ms after stopping)`;
+            colour = ms <= COUNTER_STRAFE_GOOD_MS ? "Green" : "Orange";
+        }
+        TextUtil.printToConsoleDebug(`[strafe] ${ctrl.GetPlayerName()}: ${weaponName}${pawn.IsScoped() ? " scoped" : ""}, ${speed.toFixed(1)} u/s, ` +
+            `accurate under ${limit.toFixed(1)}${detail}`);
+        hudFeed.addHudMessage([
+            [`${ctrl.GetPlayerName()} `, "Grey"],
+            ["shot at ", "Default"],
+            [`${Math.round(speed)} u/s`, colour],
+            [detail, "Default"],
+            [null, null, hudFeed.getWeaponIconClass(weapon, undefined)],
+        ], "strafe");
+    }
+}
+
 class Carousel {
     static readonly SLOTS = 7;
     private static readonly CENTER = 3;
@@ -7911,7 +8332,7 @@ class TeleportMenu {
             if (!destPawn) { Sounds.playSound("error"); return; }
             targetEntry = positions.pawnToTeleportEntry(destPawn);
         } else targetEntry = dest.entry!;
-        positions.doTeleport(sourcePawn, targetEntry, false);
+        positions.doTeleport(sourcePawn, targetEntry, false, { rememberBack: true });
         Sounds.playSound("teleported");
     }
 }
@@ -8211,7 +8632,7 @@ class LineupMenus {
                 positions.doTeleport(pawn, {
                     x: this.scanOrigin.x, y: this.scanOrigin.y, z: this.scanOrigin.z,
                     pitch: lu.pitch, yaw: lu.yaw,
-                }, false);
+                }, false, { rememberBack: true });
             }
             Sounds.playSound("click");
             playersService.closeBuyMenu(playersService.getPawnSlot(pawn));
@@ -8386,7 +8807,7 @@ class ReplayTransfer {
         this.exportOpen = true;
         this.exportLines = lines;
         this.exportIndex = 0;
-        this.exportDelayTicks = REPLAY_EXPORT_START_DELAY_TICKS;
+        this.exportDelayTicks = CONSOLE_CLEAR_DELAY_TICKS;
         this.exportHoldTicks = REPLAY_EXPORT_CONSOLE_HOLD_TICKS;
         this.exportConsoleOpened = false;
 
@@ -8821,7 +9242,8 @@ class Toolbar {
         });
         const cat = PU_TOOLBAR_CATEGORIES[this.PU_STATE.selectedCategoryIndex];
         const selectedId = this.PU_STATE.focus === "sub" && cat.buttons.length > 0 ? cat.buttons[this.PU_STATE.selectedSubIndex] : cat.id;
-        const help = SETTINGS.toolbar_help.value ? TOOLBAR_HELP[selectedId] ?? "" : "";
+        // Not while the weapon menu is open: the window reaches down to where the line is.
+        const help = SETTINGS.toolbar_help.value && !weapons.isWeaponMenuOpen(HOST_SLOT) ? TOOLBAR_HELP[selectedId] ?? "" : "";
         hudLayouts.setCachedText(layout, "pu_toolbar_help", "toolbar_help", help);
         hudLayouts.setCachedClass(layout, "pu_toolbar_help", "Hidden", help === "");
     }
@@ -8837,6 +9259,7 @@ class Toolbar {
         if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.navigate(dir); return true; }
         if (Menus.isOpen("replayManage"))   { replayManager.navigate(dir); return true; }
         if (Menus.isOpen("positionManage")) { positionManager.navigate(dir); return true; }
+        if (Menus.isOpen("csafapExport"))   { csafap.navigate(dir); return true; }
         return false;
     }
 
@@ -8921,6 +9344,7 @@ class Toolbar {
         if (Menus.isOpen("grenadeVisuals")) { grenadeVisuals.closeMenu(); return; }
         if (Menus.isOpen("replayManage")) { replayManager.closeMenu(); return; }
         if (Menus.isOpen("positionManage")) { positionManager.closeMenu(); return; }
+        if (Menus.isOpen("csafapExport")) { csafap.closeMenu(); return; }
         if (Menus.isOpen("toolbar")) this.closeToolbar(); else this.openToolbar();
     }
 
@@ -8935,7 +9359,8 @@ class Toolbar {
 }
 
 /**
- * A menu that takes the toolbar's place while it is open (GRENADE VISUALS, REPLAY > MANAGE, POS UTIL > MANAGE). Opening hides
+ * A menu that takes the toolbar's place while it is open (GRENADE VISUALS, REPLAY > MANAGE, POS UTIL > MANAGE, RETHROW > EXPORT
+ * TO CSAFAP). Opening hides
  * the toolbar; closing brings it back on the button that opened the menu. [RELOAD] closes, [USE] and [INSPECT] are the menu's.
  */
 abstract class ToolbarSubmenu {
@@ -8949,6 +9374,8 @@ abstract class ToolbarSubmenu {
     protected canOpen(): boolean { return true; }
     /** Sets the rows up, after `open` is set and before the panel shows. */
     protected abstract onOpen(): void;
+    /** Undoes what the menu changed while it was open, as it closes (`open` is false already, the panel still shows). */
+    protected onClose(): void {}
 
     openMenu() {
         if (this.open || !this.canOpen() || !Menus.requestOpen(this.menuId)) return;
@@ -8962,6 +9389,7 @@ abstract class ToolbarSubmenu {
     closeMenu(reopenToolbar: boolean = true) {
         if (!this.open) return;
         this.open = false;
+        this.onClose();
         hudLayouts.setMenuPanel(this.panelId, false, {
             reopen: () => { if (reopenToolbar && this.reopenToolbar) toolbar.reopenToolbarAtButton(this.returnTo.category, this.returnTo.button); },
         });
@@ -9332,7 +9760,7 @@ class PositionManageMenu extends ToolbarSubmenu {
         const entry = this.entries[this.index];
         if (!entry) return;
         if (!pawn.IsAlive()) { Feedback.error("You need to be alive to teleport."); return; }
-        positions.doTeleport(pawn, entry, false, { duckHint: false });
+        positions.doTeleport(pawn, entry, false, { duckHint: false, rememberBack: true });
         Sounds.playSound("teleported");
         hudLayouts.flashHudElement(`pu_pm_row_${this.index}`, BUTTON_FLASH_TICKS);
     }
@@ -9420,6 +9848,533 @@ class PositionManageMenu extends ToolbarSubmenu {
     private static drawMark(entry: TeleportEntry, [r, g, b]: readonly [number, number, number], alpha: number, duration: number) {
         const center = { x: entry.x, y: entry.y, z: entry.z + MANAGE_MARK_LIFT };
         DebugDraw.drawViewTriangle(center, entry.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD, r, g, b, duration, alpha);
+    }
+}
+
+/**
+ * The EXPORT TO CSAFAP menu (toolbar > RETHROW > Export to CSAFAP): replaces the toolbar with a checklist for one lineup on
+ * csafap, one row per step (CSAFAP_STEPS): the reference throw, the pictures (the script sets each one up, the player takes
+ * it with F12) and the positions. menu_left / menu_right select a step, [RELOAD] returns to the toolbar; [USE] and
+ * [INSPECT] depend on the step (`hint`). A step that is done selects the next one; a row is done again with [USE] on it and
+ * skipped by moving on. The progress stays while the map runs, also with the menu closed; a new reference throw starts the
+ * list again. The other steps need a reference throw.
+ *
+ * REFERENCE THROW: while it is selected the host's next throw is taken, any throw with a line-up (`waitingForThrow`; the menu
+ * navigation is off from the pin to the throw, so every bind works). [INSPECT] takes the last one, only if it also is a known
+ * throw type (no MOVING / UNKNOWN) and no W / A / S / D throw. A reference taken selects LINE-UP. The line-up:
+ *   LINE-UP spot: the first tick of the last stretch the host stood still (on the ground, 0 ± CSAFAP_STILL_SPEED u/s) with
+ *     the aim it had at the release, within CSAFAP_LINEUP_SECONDS before the release; with its stance then (a crouched
+ *     line-up stays crouched). From there to the release the aim may not change (CSAFAP_AIM_TOLERANCE).
+ *   RELEASE HERE: where the host was one tick before the click was let go (−attack / −attack2), with the stance then, in the
+ *     air or not. Within CSAFAP_SPOT_TOLERANCE of the line-up spot in the same stance it is not needed: the row is gone.
+ * The state history only goes back 15 ticks, so the host's ticks are kept here (`samples`).
+ *
+ * A picture: [USE] sets it up and starts photo mode at once: the whole HUD hidden (PracticeUtils' and the game's:
+ * cl_draw_only_deathnotices keeps the crosshair; the build info in the bottom left corner: r_show_build_info 0, given back as
+ * it was, read through toggle), the PIP preview and the game's grenade trails off (`syncGameVisuals`) and +photomode sent
+ * (-photomode when it ends: like +remapmouse, for the player's cfg), for F12. screenshot_callback (bound together with the
+ * screenshot key) ends it CSAFAP_AFTER_SCREENSHOT later with the success sound: the row is TAKEN and the next row is
+ * selected. Without it, photo mode ticks every second and times out after the csafap_photo_timeout setting with the failed
+ * sound, like [RELOAD]: the row stays as it was. The end of photo mode and leaving the step undo the set-up (fov, noclip,
+ * crouch).
+ *   LINE-UP: line-up spot and aim, the grenade in hand, crouched (+duck) if the line-up was.
+ *   CLOSE-UP: the same at fov ZOOM_FOV.     RELEASE HERE: release spot, aim and stance at fov ZOOM_FOV (noclip in the air).
+ *   RESULT: from where the host is. While it is selected the trail is drawn like in the RETHROW HISTORY and the PIP preview
+ *     and the game's grenade trails are off (`syncGameVisuals`). [USE] rethrows a smoke, molotov or incendiary and starts
+ *     photo mode when it pops (the reference's air time later); other grenades are not thrown, photo mode starts at once.
+ *   STAND HERE: the line-up spot, standing, looking at the feet (`feetView`: into the corner or at the wall next to it).
+ * POSITION: a line about the lineup (the script's own print), setpos;setang of the line-up and where the grenade stopped
+ * (echoln); then the console opens.
+ */
+class CsafapExportMenu extends ToolbarSubmenu {
+    /** The detail of a picture step while it runs. */
+    private static readonly PHASE_TEXT = { waitingForPop: "WAITING FOR THE POP", photo: "PRESS F12" } as const;
+
+    /** The selected step (CSAFAP_STEPS). */
+    private index = 0;
+    /** The host's ticks, oldest first: CSAFAP_LINEUP_SECONDS and one more (the grenade appears a little after the release). */
+    private samples: LineupSample[] = [];
+    /** The host's latest throw: a reference, or why it is none. */
+    private lastThrow: CsafapReference | string | null = null;
+    private reference: CsafapReference | null = null;
+    /** Why the throw made while REFERENCE THROW is selected is no reference ("": none so far). */
+    private rejected = "";
+    /** Per step: "" to do, TAKEN or PRINTED (REFERENCE THROW is done when there is a reference). */
+    private done: string[] = CSAFAP_STEPS.map(() => "");
+    /** The selected picture: RESULT waiting to start photo mode (waitingForPop), photo mode (photo). */
+    private phase: "idle" | "waitingForPop" | "photo" = "idle";
+    /** When photo mode starts (waitingForPop) or started (photo), and its ticks played so far. */
+    private photoAt = 0;
+    private ticksPlayed = 0;
+    /** When screenshot_callback arrived in photo mode (null: not yet): photo mode ends CSAFAP_AFTER_SCREENSHOT later. */
+    private screenshotAt: number | null = null;
+    /**
+     * r_show_build_info before photo mode, given back when it ends. The script can't read client cvars: `toggle` passes it to
+     * pu_build_info (`onBuildInfo`); on (the game's default) until that arrives.
+     */
+    private buildInfoShown = true;
+    /** What the set-up changed: its end undoes that. */
+    private zoomed = false;
+    private noclipped = false;
+    private ducked = false;
+    /** Changes with every set-up and its end: a delayed step of an older set-up does nothing. */
+    private setupToken = 0;
+    /** RESULT selected or photo mode: the PIP preview and the game's grenade trails are off (`syncGameVisuals`). */
+    gameVisualsOff = false;
+
+    constructor() { super("csafapExport", "pu_csafap", { category: "cat_rethrow", button: "pu_btn_csafap" }); }
+
+    protected onOpen() { this.refresh(); }
+
+    protected onClose() {
+        this.leaveStep();
+        this.syncGameVisuals();
+    }
+
+    /** Forgets the progress and the host's throws (-practiceutils). */
+    reset() {
+        this.samples = [];
+        this.lastThrow = null;
+        this.reference = null;
+        this.done.fill("");
+        this.index = 0;
+    }
+
+    /** REFERENCE THROW is selected: the host's next throw is taken. */
+    get waitingForThrow(): boolean { return this.open && CSAFAP_STEPS[this.index].key === "reference"; }
+
+    /** From the pin to the throw while waiting for it: the menu navigation is off then, so every bind (a jump on the mouse wheel) works. */
+    get pinPulledWhileWaiting(): boolean { return this.waitingForThrow && throws.pawnThrowInputTracker.get(HOST_SLOT)?.pinPulled === true; }
+
+    // ---- the reference throw ----
+    // ---- the reference throw ----
+    /** Once per tick, after the state histories and before the throw inputs (the tick of the release is in then). */
+    sampleHost(now: number) {
+        const pawn = playersService.getHostPawn();
+        const state = playersService.stateHistoryOf(HOST_SLOT).at(-1);
+        if (!pawn || !pawn.IsAlive() || !state) { this.samples.length = 0; return; }
+        this.samples.push({ t: now, state, speed: MathUtil.vecMag(pawn.GetAbsVelocity()), onGround: pawn.GetGroundEntity() !== undefined });
+        while (this.samples[0].t < now - CSAFAP_LINEUP_SECONDS - 1) this.samples.shift();
+    }
+
+    /**
+     * The line-up spot of a throw let go like `release` (see the class comment), or why there is none. Debug mode prints
+     * what decided it: the tick that broke a rule (how long before the release, on the ground or not, speed, how far the aim
+     * was off the aim at the release).
+     */
+    private findLineup(release: ThrowRelease): CsafapSpot | string {
+        const aimOff = (s: LineupSample) => [Math.abs(s.state.angles.pitch - release.angles.pitch), Math.abs(MathUtil.angleDelta(s.state.angles.yaw, release.angles.yaw))];
+        const aimed = (s: LineupSample) => aimOff(s).every(off => off <= CSAFAP_AIM_TOLERANCE);
+        const still = (s: LineupSample) => s.onGround && s.speed <= CSAFAP_STILL_SPEED;
+        const describe = (s: LineupSample) => `${(release.time - s.t).toFixed(3)} s before the release: ${s.onGround ? "on the ground" : "in the air"}, ` +
+            `${s.speed.toFixed(3)} u/s, aim ${aimOff(s).map(off => off.toFixed(3)).join("° / ")}° off (pitch / yaw)`;
+        const debug = (text: string) => TextUtil.printToConsoleDebug(`[csafap] ${text}`);
+        debug(`release: pitch ${release.angles.pitch.toFixed(3)}°, yaw ${release.angles.yaw.toFixed(3)}°, ${release.inAir ? "in the air" : "on the ground"}`);
+        let lineup: LineupSample | null = null;
+        let slowest: LineupSample | null = null;
+        for (let i = this.samples.length - 1; i >= 0; i--) {
+            const s = this.samples[i];
+            if (s.t > release.time) continue;
+            if (s.t < release.time - CSAFAP_LINEUP_SECONDS) break;
+            if (!lineup) {
+                // Back from the release to the last tick of standing still: the aim may not differ on the way.
+                if (!aimed(s)) { debug(`AIM MOVED, ${describe(s)}`); return "AIM MOVED"; }
+                if (still(s)) lineup = s;
+                else if (s.onGround && (!slowest || s.speed < slowest.speed)) slowest = s;
+            } else {
+                // The stretch goes on back while the host stands still on the same spot with that aim.
+                if (!still(s) || !aimed(s) || MathUtil.vecMag(MathUtil.vecSub(s.state.origin, lineup.state.origin)) > CSAFAP_SPOT_TOLERANCE) {
+                    debug(`before the line-up, ${describe(s)}`);
+                    break;
+                }
+                lineup = s;
+            }
+        }
+        if (!lineup) {
+            debug(`NO STANDSTILL, slowest on the ground: ${slowest ? describe(slowest) : `none (never on the ground in ${CSAFAP_LINEUP_SECONDS} s)`}`);
+            return `NO STANDSTILL IN ${CSAFAP_LINEUP_SECONDS} S`;
+        }
+        debug(`line-up, ${describe(lineup)}`);
+        const { origin, angles, ducking } = lineup.state;
+        return { origin: MathUtil.vecCopy(origin), pitch: angles.pitch, yaw: angles.yaw, ducking: !!ducking };
+    }
+
+    /** The host's throw that made `entry`, as a reference; or why it is none. */
+    private checkThrow(entry: GrenadeHistoryEntry): CsafapReference | string {
+        const release = throws.pawnThrowInputTracker.get(HOST_SLOT)?.release;
+        if (!release) return "NO RELEASE SEEN";
+        const lineup = this.findLineup(release);
+        if (typeof lineup === "string") return lineup;
+        const thrown = throws.classifyThrow(HOST_SLOT);
+        const def = GrenadeCatalog.grenadeDefByType(entry.type);
+        // RELEASE HERE: one tick before the click was let go.
+        let before: LineupSample | undefined;
+        for (const s of this.samples) if (s.t < release.time) before = s;
+        const releaseSpot = before
+            ? { origin: MathUtil.vecCopy(before.state.origin), pitch: before.state.angles.pitch, yaw: before.state.angles.yaw,
+                ducking: !!before.state.ducking, inAir: !before.onGround }
+            : { ...lineup, inAir: release.inAir };
+        return {
+            entry,
+            title: `${entry.nadeName} · ${entry.displayThrow}`,
+            weapon: def ? `weapon_${def.cls.replace(/_projectile$/, "")}` : null,
+            inspectable: thrown.status === "ok" && GrenadeCatalog.parseThrowType(thrown.typeStr).moveDir === "",
+            rethrown: def !== undefined && CSAFAP_RESULT_RETHROWN.has(def.cls),
+            lineup,
+            release: releaseSpot,
+            releaseNeeded: releaseSpot.ducking !== lineup.ducking
+                || MathUtil.vecMag(MathUtil.vecSub(releaseSpot.origin, lineup.origin)) > CSAFAP_SPOT_TOLERANCE,
+        };
+    }
+
+    /** A grenade the host threw (`entry`: its RETHROW HISTORY entry). While REFERENCE THROW is selected it is the next reference, if it can be one. */
+    onHostThrow(entry: GrenadeHistoryEntry | null) {
+        if (!entry) return;
+        this.lastThrow = this.checkThrow(entry);
+        if (this.waitingForThrow) {
+            if (typeof this.lastThrow === "string") { this.rejected = this.lastThrow; Sounds.playSound("error"); }
+            else this.takeReference(this.lastThrow);
+        }
+        if (this.open) this.refresh();
+    }
+
+    /** [INSPECT] on REFERENCE THROW: the last throw, if it can be a reference, may be taken after the throw and is not the reference already. */
+    private takeableLastThrow(): CsafapReference | null {
+        const last = this.lastThrow;
+        return last !== null && typeof last !== "string" && last.inspectable && last !== this.reference ? last : null;
+    }
+
+    /** A new reference: the list starts again at LINE-UP. */
+    private takeReference(ref: CsafapReference) {
+        this.reference = ref;
+        this.done.fill("");
+        this.select(CSAFAP_STEPS.findIndex(step => step.key === "lineup"));
+        Feedback.success(`> EXPORT TO CSAFAP: reference throw ${ref.title}.`);
+    }
+
+    /** A row that is shown: RELEASE HERE only when it is needed (or before there is a reference). */
+    private shown(i: number): boolean {
+        return CSAFAP_STEPS[i].key !== "release" || !this.reference || this.reference.releaseNeeded;
+    }
+
+    /** Selects row `i`: the step that was selected is left (its set-up ends). */
+    private select(i: number) {
+        this.leaveStep();
+        this.index = i;
+    }
+
+    /** Leaving the selected step: its set-up ends, the reason of a rejected throw goes. */
+    private leaveStep() {
+        this.endSetup();
+        this.rejected = "";
+    }
+
+    // ---- keys ----
+    /** menu_left: the shown step above, menu_right: the one below (wrapping around). Not in photo mode. */
+    navigate(dir: number) {
+        if (this.phase === "photo") return;
+        let i = this.index;
+        do i = MathUtil.cycleIndex(i, dir, CSAFAP_STEPS.length); while (!this.shown(i));
+        this.select(i);
+        this.refresh();
+        Sounds.playSound("click");
+    }
+
+    /** [RELOAD] returns, or cancels a picture that runs (the failed sound, the row stays); [USE] and [INSPECT]: see `hint`. */
+    input(pawn: CSPlayerPawn) {
+        if (this.phase === "idle") { this.handleKeys(pawn, () => this.use(pawn), () => this.inspect()); return; }
+        if (!pawn.WasInputJustPressed(CSInputs.RELOAD)) return;
+        this.failPicture();
+        playersService.closeBuyMenuForPawn(pawn);
+    }
+
+    private use(pawn: CSPlayerPawn) {
+        const step = CSAFAP_STEPS[this.index];
+        const ref = this.reference;
+        if (step.key === "reference") return;
+        if (!ref) { Feedback.error("Throw a reference grenade first."); return; }
+        if (step.key === "position" ? !this.printPosition(ref) : !this.takePicture(pawn, step, ref)) return;
+        hudLayouts.flashHudElement(`pu_ce_row_${this.index}`, BUTTON_FLASH_TICKS);
+        this.refresh();
+    }
+
+    /** [INSPECT] on REFERENCE THROW: the last thrown grenade, if it can be taken. */
+    private inspect() {
+        const last = CSAFAP_STEPS[this.index].key === "reference" ? this.takeableLastThrow() : null;
+        if (!last) return;
+        hudLayouts.flashHudElement(`pu_ce_row_${this.index}`, BUTTON_FLASH_TICKS);
+        this.takeReference(last);
+        this.refresh();
+    }
+
+    /** The hint line: the keys of the selected step in its state. */
+    hint(): string {
+        if (this.phase !== "idle") return "[RELOAD] Cancel";
+        const step = CSAFAP_STEPS[this.index];
+        const keys: string[] = [];
+        if (step.key === "reference") {
+            if (this.takeableLastThrow()) keys.push("[INSPECT] Take Last Thrown Grenade");
+        } else if (!this.reference) {
+            // nothing to do before the reference throw
+        } else if (step.key === "position") {
+            keys.push("[USE] Dump Position to Console");
+        } else if (step.key === "result" && this.reference.rethrown) {
+            keys.push("[USE] Rethrow & Photo Mode");
+        } else {
+            keys.push("[USE] Photo Mode");
+        }
+        keys.push("[RELOAD] Return");
+        return keys.join("   ·   ");
+    }
+
+    // ---- pictures ----
+    /** [USE] on a picture: sets it up (see the class comment) and starts photo mode (RESULT's: when the rethrown grenade pops); false: it can't. */
+    private takePicture(pawn: CSPlayerPawn, step: CsafapStep, ref: CsafapReference): boolean {
+        if (step.key === "result") {
+            if (ref.entry.airTime === null) { Feedback.error("The grenade has not landed yet."); return false; }
+            this.endSetup();
+            if (!ref.rethrown) { this.startPhoto(); return true; }
+            throws.spawnRecordedGrenade(ref.entry);
+            this.phase = "waitingForPop";
+            this.photoAt = Instance.GetGameTime() + ref.entry.airTime;
+            return true;
+        }
+        if (!pawn.IsAlive()) { Feedback.error("You need to be alive to teleport."); return false; }
+        this.endSetup();
+        const spot = step.key === "release" ? ref.release
+            : step.key === "stand" ? { ...ref.lineup, ...CsafapExportMenu.feetView(ref.lineup), ducking: false } : ref.lineup;
+        this.placeHost(pawn, spot, step.key === "stand" ? null : ref.weapon);
+        if (spot.ducking) this.setDuck(true);
+        if (step.key === "closeup" || step.key === "release") this.setZoom(true);
+        if (step.key === "release" && ref.release.inAir) this.holdInAir(pawn, ref.release);
+        this.startPhoto();
+        return true;
+    }
+
+    /**
+     * STAND HERE's view of the line-up spot: next to two walls that make a corner it looks into the corner, next to one wall
+     * at that wall, both at where they meet the floor (in front of the feet); next to no wall straight down, the line-up's
+     * way. The walls: CSAFAP_WALL_RAYS level traces out to CSAFAP_WALL_RANGE, grouped by their normals, the nearest first.
+     */
+    private static feetView(spot: CsafapSpot): { pitch: number, yaw: number } {
+        const start = { x: spot.origin.x, y: spot.origin.y, z: spot.origin.z + CSAFAP_WALL_TRACE_HEIGHT };
+        /** Per wall: its level normal (towards the spot) and its distance from the spot. */
+        const walls: { normal: Vec3, dist: number }[] = [];
+        for (let k = 0; k < CSAFAP_WALL_RAYS; k++) {
+            const a = (k / CSAFAP_WALL_RAYS) * 2 * Math.PI;
+            const end = { x: start.x + Math.cos(a) * CSAFAP_WALL_RANGE, y: start.y + Math.sin(a) * CSAFAP_WALL_RANGE, z: start.z };
+            const tr = Instance.TraceLine({ start, end, ignorePlayers: true });
+            if (!tr.didHit || tr.startedInSolid || Math.abs(tr.normal.z) > CSAFAP_WALL_MAX_NORMAL_Z) continue;
+            const normal = MathUtil.vecNorm({ x: tr.normal.x, y: tr.normal.y, z: 0 });
+            const dist = MathUtil.vecDot(MathUtil.vecSub(start, tr.end), normal);
+            const same = walls.find(w => MathUtil.vecDot(w.normal, normal) > CSAFAP_SAME_WALL_COS);
+            if (!same) walls.push({ normal, dist });
+            else if (dist < same.dist) same.dist = dist;
+        }
+        walls.sort((p, q) => p.dist - q.dist);
+        const first = walls[0];
+        if (!first) return { pitch: CSAFAP_FEET_PITCH, yaw: spot.yaw };
+        const second = walls.find(w => Math.abs(MathUtil.vecDot(w.normal, first.normal)) < CSAFAP_CORNER_COS);
+        // Where to look, level with the feet: the corner (both walls' lines crossing) or the foot of the wall in front.
+        let target = { x: start.x - first.normal.x * first.dist, y: start.y - first.normal.y * first.dist };
+        if (second) {
+            const [a1, b1, c1] = [first.normal.x, first.normal.y, first.normal.x * target.x + first.normal.y * target.y];
+            const foot2 = { x: start.x - second.normal.x * second.dist, y: start.y - second.normal.y * second.dist };
+            const [a2, b2, c2] = [second.normal.x, second.normal.y, second.normal.x * foot2.x + second.normal.y * foot2.y];
+            const det = a1 * b2 - a2 * b1;
+            target = { x: (c1 * b2 - c2 * b1) / det, y: (a1 * c2 - a2 * c1) / det };
+        }
+        const dx = target.x - start.x, dy = target.y - start.y;
+        const pitch = Math.min(CSAFAP_FEET_PITCH, Math.atan2(CSAFAP_EYE_HEIGHT, Math.hypot(dx, dy)) / DEG2RAD);
+        return { pitch, yaw: Math.atan2(dy, dx) / DEG2RAD };
+    }
+
+    private placeHost(pawn: CSPlayerPawn, spot: CsafapSpot, weapon: string | null) {
+        const { x, y, z } = spot.origin;
+        positions.doTeleport(pawn, { x, y, z, pitch: spot.pitch, yaw: spot.yaw, ducking: spot.ducking, weapon }, false, { rememberBack: true, duckHint: false });
+        Sounds.playSound("teleported");
+    }
+
+    /**
+     * A release in the air: noclip holds the host there. The host's noclip starts after this tick, so it is put back on the
+     * spot once noclip is on (it may have dropped a little before).
+     */
+    private holdInAir(pawn: CSPlayerPawn, spot: CsafapSpot) {
+        playersService.setNoclip(pawn, true);
+        this.noclipped = true;
+        const token = this.setupToken;
+        scheduler.waitForTicks(2).then(() => {
+            if (token !== this.setupToken || !playersService.isValidEnt(pawn)) return;
+            pawn.Teleport({ position: MathUtil.vecCopy(spot.origin), velocity: { x: 0, y: 0, z: 0 } });
+            pawn.SetEyeAngles({ pitch: spot.pitch, yaw: spot.yaw, roll: 0 });
+        });
+    }
+
+    /** fov ZOOM_FOV for a picture; off again: back to the toolbar's ZOOM. */
+    private setZoom(on: boolean) {
+        this.zoomed = on;
+        TextUtil.hostCommand(`fov_cs_debug ${on || toolbar.zoomState ? ZOOM_FOV : 0}`);
+    }
+
+    /** A crouched spot: the host crouches (+duck) until the picture is over. */
+    private setDuck(on: boolean) {
+        this.ducked = on;
+        TextUtil.hostCommand(on ? "+duck" : "-duck");
+    }
+
+    /** Photo mode: everything hidden, +photomode; `update` ticks every second and ends it. */
+    private startPhoto() {
+        this.phase = "photo";
+        this.photoAt = Instance.GetGameTime();
+        this.ticksPlayed = 0;
+        this.screenshotAt = null;
+        hudLayouts.setHostHudClass("pu_hud", "PhotoHidden", true);
+        TextUtil.hostCommand("cl_draw_only_deathnotices 1");
+        this.buildInfoShown = true;
+        // toggle goes to the value after the current one: ";pu_build_info <current>" (the cvar itself is only printed).
+        Console.ServerCommand('toggle r_show_build_info "0" ";pu_build_info false" "1" ";pu_build_info true"');
+        TextUtil.hostCommand("r_show_build_info 0");
+        Console.ServerCommand("+photomode");
+    }
+
+    /** Photo mode ends after screenshot_callback: the success sound, the row is TAKEN, its set-up undone and the next shown row selected. */
+    private finishPhoto() {
+        Sounds.playSound("success");
+        this.done[this.index] = "TAKEN";
+        let next = this.index;
+        while (next < CSAFAP_STEPS.length - 1 && !this.shown(++next));
+        this.select(next);
+        this.refresh();
+    }
+
+    /** A picture that ends without a screenshot (timeout, [RELOAD]): the failed sound, its set-up undone, the row stays as it was. */
+    private failPicture() {
+        Sounds.playSound("error");
+        this.endSetup();
+        this.refresh();
+    }
+
+    /** Photo mode is over: the HUD and the build info (as it was) are back, -photomode. */
+    private leavePhoto() {
+        hudLayouts.setHostHudClass("pu_hud", "PhotoHidden", false);
+        TextUtil.hostCommand("cl_draw_only_deathnotices 0");
+        TextUtil.hostCommand(`r_show_build_info ${this.buildInfoShown ? 1 : 0}`);
+        Console.ServerCommand("-photomode");
+    }
+
+    /** Undoes what the selected picture set up (photo mode, RESULT's wait, fov, noclip, crouch). TAKEN stays. */
+    private endSetup() {
+        this.setupToken++;
+        if (this.phase === "photo") this.leavePhoto();
+        this.phase = "idle";
+        if (this.zoomed) this.setZoom(false);
+        if (this.ducked) this.setDuck(false);
+        if (this.noclipped) {
+            this.noclipped = false;
+            const pawn = playersService.getHostPawn();
+            if (pawn) playersService.setNoclip(pawn, false);
+        }
+    }
+
+    /** POSITION; false: the grenade is still in flight. */
+    private printPosition(ref: CsafapReference): boolean {
+        const land = GrenadeHistory.landingOf(ref.entry);
+        if (!land) { Feedback.error("The grenade has not landed yet."); return false; }
+        TextUtil.printToConsole(`> EXPORT TO CSAFAP · ${Instance.GetMapName()} · ${ref.title}`);
+        // The lines to copy: echoln (no [cs_script] in front), quoted (else setpos;setang would run).
+        const lines = [GrenadeHistory.setposLine(ref.lineup.origin, ref.lineup.pitch, ref.lineup.yaw), GrenadeHistory.positionLine(land)];
+        for (const line of lines) Console.ServerCommand(`echoln "${line}"`);
+        TextUtil.hostCommand("showconsole");
+        this.done[this.index] = "PRINTED";
+        Sounds.playSound("click");
+        return true;
+    }
+
+    // ---- RESULT and photo mode ----
+    /** RESULT is selected (with a reference). */
+    private get onResult(): boolean {
+        return this.open && this.reference !== null && CSAFAP_STEPS[this.index].key === "result";
+    }
+
+    /**
+     * Every tick (and when the menu closes): while RESULT is selected and in photo mode the PIP preview and the game's grenade
+     * trails are off (the settings stay as they are; CvarSync leaves them alone meanwhile), back as set otherwise.
+     */
+    private syncGameVisuals() {
+        const off = this.onResult || this.phase === "photo";
+        if (off === this.gameVisualsOff) return;
+        this.gameVisualsOff = off;
+        cvars.applyPipPreview(off ? false : SETTINGS.pip_preview.value);
+        cvars.applyGrenadeTrails(off ? false : SETTINGS.grenade_trails.value);
+    }
+
+    /** pu_build_info false/true: r_show_build_info as it was before photo mode (`startPhoto`). */
+    onBuildInfo(value: string) {
+        if (value === "true" || value === "false") this.buildInfoShown = value === "true";
+    }
+
+    /** screenshot_callback: in photo mode the screenshot is taken, photo mode ends CSAFAP_AFTER_SCREENSHOT later (`update`). */
+    onScreenshot() {
+        if (this.phase === "photo" && this.screenshotAt === null) this.screenshotAt = Instance.GetGameTime();
+    }
+
+    /**
+     * Every tick: the PIP preview and the game's trails, RESULT's trail, the menu navigation, photo mode: its start at RESULT's pop, a tick at every
+     * second up to the csafap_photo_timeout setting (none once the screenshot is taken), its end (after the screenshot or the timeout).
+     */
+    update(now: number) {
+        this.syncGameVisuals();
+        menuInput.updateMenuNav();
+        if (!this.open) return;
+        if (this.onResult) GrenadeHistory.drawTrail(this.reference!.entry);
+        if (this.phase === "waitingForPop" && now >= this.photoAt) { this.startPhoto(); this.refresh(); }
+        if (this.phase !== "photo") return;
+        if (this.screenshotAt !== null) {
+            if (now >= this.screenshotAt + CSAFAP_AFTER_SCREENSHOT) this.finishPhoto();
+            return;
+        }
+        const elapsed = now - this.photoAt;
+        if (elapsed >= SETTINGS.csafap_photo_timeout.value) { this.failPicture(); return; }
+        if (elapsed >= this.ticksPlayed + 1) { this.ticksPlayed++; Sounds.playSound("counter_beep"); }
+    }
+
+    // ---- rows ----
+    /** Brings the rows and the hint line up to date. */
+    private refresh() {
+        const layout = hudLayouts.getHudLayout();
+        if (layout) {
+            CSAFAP_STEPS.forEach((step, i) => this.showStep(layout, step, i));
+            hudLayouts.setCachedText(layout, "pu_csafap", "ce_topinfo", "EXPORT TO CSAFAP");
+        }
+        hudLayouts.updatePersistentOverlay();
+    }
+
+    /** One row: shown or not, the dot (to do, done, running, invalid), the detail and OPTIONAL / RECOMMENDED. */
+    private showStep(layout: HudLayout, step: CsafapStep, i: number) {
+        const rowId = `pu_ce_row_${i}`;
+        const ref = this.reference;
+        const selected = i === this.index;
+        const waiting = selected && step.key === "reference";
+        const state = this.done[i];
+        let detail: string = step.detail;
+        if (waiting) detail = this.rejected ? `INVALID: ${this.rejected} · THROW AGAIN` : "THROW YOUR GRENADE NOW";
+        else if (step.key === "reference" && ref) detail = ref.title;
+        else if (selected && this.phase !== "idle") detail = CsafapExportMenu.PHASE_TEXT[this.phase];
+        else if (state) detail = state;
+        const recommended = step.key === "release" && ref !== null;
+        if (step.key === "release") {
+            hudLayouts.setCachedClass(layout, rowId, "Hidden", !this.shown(i));
+            hudLayouts.setCachedClass(layout, `pu_ce_bg_${i}`, "Hidden", !this.shown(i));
+        }
+        hudLayouts.setCachedClass(layout, rowId, "Focused", selected);
+        hudLayouts.setCachedClass(layout, rowId, "Locked", step.key !== "reference" && !ref);
+        hudLayouts.setCachedClass(layout, rowId, "Optional", step.optional);
+        hudLayouts.setCachedClass(layout, rowId, "Done", step.key === "reference" ? ref !== null : state === "TAKEN" || state === "PRINTED");
+        hudLayouts.setCachedClass(layout, rowId, "Running", waiting || (selected && this.phase !== "idle"));
+        hudLayouts.setCachedClass(layout, rowId, "Invalid", waiting && this.rejected !== "");
+        hudLayouts.setCachedClass(layout, rowId, "Recommended", recommended);
+        hudLayouts.setCachedText(layout, rowId, `ce_detail_${i}`, detail);
+        hudLayouts.setCachedText(layout, rowId, `ce_tag_${i}`, recommended ? "RECOMMENDED" : step.optional ? "OPTIONAL" : "");
     }
 }
 
@@ -9535,8 +10490,9 @@ class MenuInput {
 
     hideScanGrenade = false;
 
+    /** Off while EXPORT TO CSAFAP's reference throw is under way (pin pulled): it may need every key and the mouse wheel (jump binds). */
     private shouldMenuNavBeActive() {
-        if (Menus.isActive("scanning") || Menus.isActive("recording")) return false;
+        if (Menus.isActive("scanning") || Menus.isActive("recording") || csafap.pinPulledWhileWaiting) return false;
         return Menus.isAnyOpen("all");
     }
 
@@ -9612,6 +10568,7 @@ class MenuInput {
         if (Menus.isOpen("grenadeVisuals"))  { grenadeVisuals.input(pawn); return; }
         if (Menus.isOpen("replayManage"))    { replayManager.input(pawn); return; }
         if (Menus.isOpen("positionManage"))  { positionManager.input(pawn); return; }
+        if (Menus.isOpen("csafapExport"))    { csafap.input(pawn); return; }
 
         if (!Menus.isOpen("toolbar")) {
             if (pawn.WasInputJustPressed(CSInputs.RELOAD)) toolbar.openToolbar();
@@ -9686,6 +10643,8 @@ class ConsoleCommands {
 
     private static registerRethrowCommands() {
         commands.registerCommand("rethrow_history", ConsoleCommands.rethrowHistory);
+        commands.registerCommand("screenshot_callback", () => csafap.onScreenshot());
+        commands.registerCommand("pu_build_info", (argStr) => csafap.onBuildInfo(argStr.trim()));
         commands.registerCommand("rethrow", (argStr) => {
             const pawn = playersService.getHostPawn();
             if (!pawn) return;
@@ -9696,6 +10655,7 @@ class ConsoleCommands {
     private static registerPositionCommands() {
         commands.registerCommand("loadpos", ConsoleCommands.loadPos);
         commands.registerCommand("savepos", ConsoleCommands.savePos);
+        commands.registerCommand("backpos", ConsoleCommands.backPos);
         commands.registerCommand("listpos", ConsoleCommands.listPos);
         commands.registerCommand("printpos", ConsoleCommands.printPos);
         commands.registerCommand("printplayerpos", ConsoleCommands.printPlayerPos);
@@ -9741,6 +10701,7 @@ class ConsoleCommands {
         commands.registerToggleCommand("printnade",    "print_nade",    "Print Nade flight time");
         commands.registerToggleCommand("printdamage",  "print_damage",  "Print Damage (OnPlayerDamage)");
         commands.registerToggleCommand("printspotted", "print_spotted", "Print Spotted");
+        commands.registerToggleCommand("printcounterstrafe", "print_counterstrafe", "Print Counter-strafe");
     }
 
     private static registerExecuteCommands() {
@@ -9884,13 +10845,18 @@ class ConsoleCommands {
 
         const pawn = targetController.GetPlayerPawn();
         if (!pawn) { TextUtil.printToConsole("> Target player has no pawn."); return; }
-        positions.doTeleport(pawn, targetEntry, false);
+        positions.doTeleport(pawn, targetEntry, false, { rememberBack: true });
         Sounds.playSound("teleported");
     }
 
     private static savePos() {
         const pawn = playersService.getHostPawn();
         if (pawn) positions.savePawnPosition(pawn);
+    }
+
+    private static backPos() {
+        const pawn = playersService.getHostPawn();
+        if (pawn) positions.teleportBack(pawn);
     }
 
     private static listPos() {
@@ -9978,7 +10944,7 @@ class ConsoleCommands {
         }
         const hostEntry   = positions.pawnToTeleportEntry(hostPawn);
         const targetEntry = positions.pawnToTeleportEntry(targetPawn);
-        positions.doTeleport(hostPawn, targetEntry, false);
+        positions.doTeleport(hostPawn, targetEntry, false, { rememberBack: true });
         positions.doTeleport(targetPawn, hostEntry, false);
         Feedback.report("> Swapped positions.", "teleported");
     }
@@ -9999,7 +10965,7 @@ class ConsoleCommands {
             sourcePawn = sourceController.GetPlayerPawn();
         } else sourcePawn = playersService.getHostPawn();
         if (!sourcePawn) { TextUtil.printToConsole("> Source player has no pawn."); return; }
-        positions.doTeleport(sourcePawn, positions.pawnToTeleportEntry(targetPawn), false);
+        positions.doTeleport(sourcePawn, positions.pawnToTeleportEntry(targetPawn), false, { rememberBack: true });
         Feedback.report(`> Teleported to ${targetController.GetPlayerName()}.`, "teleported");
     }
 
@@ -10129,6 +11095,7 @@ class ConsoleCommands {
         replayTransfer.closeMenu(quiet, false);
         replayManager.closeMenu(false);
         positionManager.closeMenu(false);
+        csafap.closeMenu(false);
         grenadeVisuals.closeMenu(false);
         if (Menus.isOpen("teleport")) teleportMenu.closeTeleportMenu(false);
         if (Menus.isOpen("weaponMenu")) weapons.closeWeaponMenu();
@@ -10175,6 +11142,7 @@ class ConsoleCommands {
     private static resetGrenadeHistory() {
         grenadeHistoryService.unloadHistory();
         throws.pawnThrowInputTracker.clear();
+        csafap.reset();
     }
 
     private static destroyScriptEntities() {
@@ -11252,8 +12220,10 @@ class GameLoop {
         recorder.updateExecuteState(pawn, now);
         recorder.refreshRecordLabel(now);
         playersService.updateStateHistories();
+        csafap.sampleHost(now);
         weapons.updateLastLoadouts();
         throws.updateAllPawnThrowInputs();
+        counterStrafes.update(now);
         floatingTexts.updateFloatingTexts();
         grenadeHistoryService.updateGrenadeHistoryTracking();
 
@@ -11269,6 +12239,7 @@ class GameLoop {
         grenadeHistoryService.drawGrenadeHistoryTrail();
         replayManager.drawPaths();
         positionManager.drawMarks();
+        csafap.update(now);
         scanner.processScanPhysics(now);
 
         markers.processMarkerInteractions();
@@ -11281,6 +12252,7 @@ class GameLoop {
 
         settings.tickSettingsSync();
         hudFeed.updateHudMessages();
+        settingsWindow.tickFeed();
     }
 
     private static readonly LOGGED_INPUTS: [CSInputs, string][] = [
@@ -11904,6 +12876,7 @@ class GameEvents {
         GameEvents.registerGrenadeThrow();
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
+        GameEvents.registerGunFire();
         GameEvents.registerChat();
         GameEvents.registerBomb();
     }
@@ -11921,6 +12894,11 @@ class GameEvents {
         // Bomb sites are usable again after every bomb (warmup has no new round).
         Instance.OnBombExplode(() => bombSites.respawnSites());
         Instance.OnBombDefuse(() => bombSites.respawnSites());
+    }
+
+    // ---- shots: PrintCounterStrafe ----------------------------------------------------------
+    private static registerGunFire() {
+        Instance.OnGunFire(({ weapon }) => counterStrafes.onGunFire(weapon));
     }
 
     // ---- chat: commands for every player; the replay import takes its file name from here ----
@@ -12039,7 +13017,8 @@ class GameEvents {
                 recordSession.rec.grenades.push({ time: Instance.GetGameTime() - recorder.recordStartTime, ...nadeData });
             }
 
-            grenadeHistoryService.addGrenadeToHistory(projectile, thrower);
+            const entry = grenadeHistoryService.addGrenadeToHistory(projectile, thrower);
+            if (thrower === hostPawn) csafap.onHostThrow(entry);
 
             // A recording needs the player's own body, so a recorded throw is not followed.
             if (SETTINGS.follow_nades.value && !recordSession) nadeFollow.start(thrower, projectile);
@@ -12086,6 +13065,7 @@ class GameEvents {
                 bots.clearBotStatesForSlot(slot);
                 spottedService.clearSpottedForSlot(slot);
                 throws.pawnThrowInputTracker.delete(slot);
+                counterStrafes.forget(slot);
                 const controller = Instance.GetPlayerController(slot);
                 if (controller) glow.removeGlow(controller);
             }
@@ -12170,6 +13150,7 @@ const markers = new PositionMarkers();
 const glow = new GlowService();
 const flashbangs = new FlashbangTracker();
 const spottedService = new SpottedDetector();
+const counterStrafes = new CounterStrafeReporter();
 const teleportMenu = new TeleportMenu();
 const lineupMenus = new LineupMenus();
 const toolbar = new Toolbar();
@@ -12179,6 +13160,7 @@ const spectator = new ObserverSpectator();
 const grenadeVisuals = new GrenadeVisualsMenu();
 const replayManager = new ReplayManageMenu();
 const positionManager = new PositionManageMenu();
+const csafap = new CsafapExportMenu();
 const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
