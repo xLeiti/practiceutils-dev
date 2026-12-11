@@ -1075,6 +1075,39 @@ const TOOLBAR_ACTION_BUTTONS: Map<string, (pawn: CSPlayerPawn | null | undefined
     ["pu_btn_lineup_scan",     () => lineupMenus.openScanSetupMenu()],
 ]);
 
+/**
+ * The host's crosshair cvars a static cross (cl_crosshairstyle 4) uses, read when EXPORT TO CSAFAP opens (CrosshairReader),
+ * in this order, and the whole numbers each is read for. The style 2 ones (cl_crosshair_dynamic_*) don't change a static cross.
+ */
+const CROSSHAIR_CVARS: [name: string, min: number, max: number][] = [
+    ["cl_crosshair_screen_height", 240, 4320],
+    ["cl_crosshair_drawoutline", 0, 2],
+    ["cl_crosshair_gap", 0, 100],               // below 0 looks like 0, above 100 makes no sense: not found, 0 is used
+    ["cl_crosshair_length", 0, 255],
+    ["cl_crosshair_recoil", 0, 1],
+    ["cl_crosshair_t", 0, 1],
+    ["cl_crosshair_thickness", 0, 32],
+    ["cl_crosshaircolor_a", 0, 255],
+    ["cl_crosshaircolor_b", 0, 255],
+    ["cl_crosshaircolor_g", 0, 255],
+    ["cl_crosshaircolor_r", 0, 255],
+    ["cl_crosshairdot", 0, 1],
+    ["cl_crosshairoutline_a", 0, 255],
+    ["cl_crosshairoutline_b", 0, 255],
+    ["cl_crosshairoutline_g", 0, 255],
+    ["cl_crosshairoutline_r", 0, 255],
+    ["cl_crosshairstyle", 0, 9],
+];
+
+/**
+ * EXPORT TO CSAFAP: the crosshair in photo mode, the zoomed one at fov ZOOM_FOV (CLOSE-UP, RELEASE HERE). The same cvars
+ * as CROSSHAIR_CVARS; the host's own are set back in this order. The screen height has to come first.
+ */
+const CSAFAP_CROSSHAIR = "cl_crosshair_screen_height 1024;cl_crosshairstyle 4;cl_crosshair_drawoutline 0;cl_crosshair_gap 2;cl_crosshair_length 4;cl_crosshair_thickness 2;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255";
+const CSAFAP_CROSSHAIR_ZOOM = "cl_crosshair_screen_height 1024;cl_crosshairstyle 4;cl_crosshair_drawoutline 1;cl_crosshair_gap 5;cl_crosshair_length 10;cl_crosshair_thickness 4;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255";
+/** [INSPECT] in photo mode: the colour of CSAFAP_CROSSHAIR(_ZOOM) red instead. */
+const CSAFAP_CROSSHAIR_RED = "cl_crosshaircolor_b 0;cl_crosshaircolor_r 255;cl_crosshaircolor_g 0";
+
 const COMMAND_HELP: [command: string, description: string][] = [
     ["practiceutils", "Show this help."],
     ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
@@ -2849,7 +2882,7 @@ class CvarService {
         const regen = Console.GetConvarBoolean("sv_regeneration_force_on");
         if (regen !== undefined && regen !== SETTINGS.autoregen.value) SETTINGS.autoregen.value = regen;
 
-        // EXPORT TO CSAFAP turns both off for a while (RESULT, photo mode): that is no change of the settings.
+        // EXPORT TO CSAFAP turns both off while its menu is open: that is no change of the settings.
         if (csafap.gameVisualsOff) return;
 
         const pip = Console.GetConvarBoolean("sv_grenade_trajectory_prac_pipreview");
@@ -9869,20 +9902,26 @@ class PositionManageMenu extends ToolbarSubmenu {
  *
  * A picture: [USE] sets it up and starts photo mode at once: the whole HUD hidden (PracticeUtils' and the game's:
  * cl_draw_only_deathnotices keeps the crosshair; the build info in the bottom left corner: r_show_build_info 0, given back as
- * it was, read through toggle), the PIP preview and the game's grenade trails off (`syncGameVisuals`) and +photomode sent
- * (-photomode when it ends: like +remapmouse, for the player's cfg), for F12. screenshot_callback (bound together with the
- * screenshot key) ends it CSAFAP_AFTER_SCREENSHOT later with the success sound: the row is TAKEN and the next row is
- * selected. Without it, photo mode ticks every second and times out after the csafap_photo_timeout setting with the failed
- * sound, like [RELOAD]: the row stays as it was. The end of photo mode and leaving the step undo the set-up (fov, noclip,
- * crouch).
+ * it was when the menu opened), +photomode sent (-photomode when it ends: like +remapmouse, for the player's cfg) and the
+ * crosshair CSAFAP_CROSSHAIR (zoomed in: CSAFAP_CROSSHAIR_ZOOM; the host's own, read when the menu opened (CrosshairReader),
+ * is set back when photo mode ends; not read completely: the host's stays), for F12. [INSPECT] in photo mode toggles its colour
+ * red (CSAFAP_CROSSHAIR_RED) or back; red stays for the next pictures until the script restarts (`redCrosshair`). The RESULT
+ * photo mode keeps the crosshair hidden, [INSPECT] does nothing there. screenshot_callback (bound together with the
+ * screenshot key) ends it
+ * CSAFAP_AFTER_SCREENSHOT later with the success sound: the row is TAKEN and the next row is selected. Without it, photo
+ * mode ticks every second and times out after the csafap_photo_timeout setting with the failed sound, like [RELOAD]: the
+ * row stays as it was. The end of photo mode and leaving the step undo the set-up (fov, noclip, crouch).
  *   LINE-UP: line-up spot and aim, the grenade in hand, crouched (+duck) if the line-up was.
  *   CLOSE-UP: the same at fov ZOOM_FOV.     RELEASE HERE: release spot, aim and stance at fov ZOOM_FOV (noclip in the air).
- *   RESULT: from where the host is. While it is selected the trail is drawn like in the RETHROW HISTORY and the PIP preview
- *     and the game's grenade trails are off (`syncGameVisuals`). [USE] rethrows a smoke, molotov or incendiary and starts
- *     photo mode when it pops (the reference's air time later); other grenades are not thrown, photo mode starts at once.
+ *   RESULT: from where the host is. While it is selected the trail is drawn like in the RETHROW HISTORY. [USE] rethrows a
+ *     smoke, molotov or incendiary and starts photo mode when it pops (the reference's air time later); other grenades are
+ *     not thrown, photo mode starts at once.
+ *     Its photo mode also hides the rest of the HUD with the crosshair and the weapon (cl_drawhud 0, r_drawviewmodel 0; 1
+ *     again after it), so the crosshair isn't switched, and the host's legs: the pawn at alpha 254 (`hideHost`; 255 again
+ *     after it).
  *   STAND HERE: the line-up spot, standing, looking at the feet (`feetView`: into the corner or at the wall next to it).
  * POSITION: a line about the lineup (the script's own print), setpos;setang of the line-up and where the grenade stopped
- * (echoln); then the console opens.
+ * between two rule lines (echoln); then the console opens.
  */
 class CsafapExportMenu extends ToolbarSubmenu {
     /** The detail of a picture step while it runs. */
@@ -9907,22 +9946,42 @@ class CsafapExportMenu extends ToolbarSubmenu {
     /** When screenshot_callback arrived in photo mode (null: not yet): photo mode ends CSAFAP_AFTER_SCREENSHOT later. */
     private screenshotAt: number | null = null;
     /**
-     * r_show_build_info before photo mode, given back when it ends. The script can't read client cvars: `toggle` passes it to
-     * pu_build_info (`onBuildInfo`); on (the game's default) until that arrives.
+     * r_show_build_info when the menu opened, given back when photo mode ends. The script can't read client cvars: `toggle`
+     * passes it to pu_build_info (`onBuildInfo`); on (the game's default) until that arrives.
      */
     private buildInfoShown = true;
+    /** The host's crosshair while photo mode shows CSAFAP_CROSSHAIR(_ZOOM): its end sets it back. */
+    private ownCrosshair: Map<string, string> | null = null;
+    /** Photo mode's crosshair red (CSAFAP_CROSSHAIR_RED), toggled by [INSPECT] in photo mode; not saved. */
+    private redCrosshair = false;
+    /** RESULT's photo mode: cl_drawhud 0 and r_drawviewmodel 0 until it ends. */
+    private hudOff = false;
+    /** RESULT's photo mode: the host's pawn at alpha 254 (`hideHost`). */
+    private hiddenPawn: CSPlayerPawn | null = null;
     /** What the set-up changed: its end undoes that. */
     private zoomed = false;
     private noclipped = false;
     private ducked = false;
     /** Changes with every set-up and its end: a delayed step of an older set-up does nothing. */
     private setupToken = 0;
-    /** RESULT selected or photo mode: the PIP preview and the game's grenade trails are off (`syncGameVisuals`). */
+    /** The menu is open: the PIP preview and the game's grenade trails are off (`syncGameVisuals`). */
     gameVisualsOff = false;
 
     constructor() { super("csafapExport", "pu_csafap", { category: "cat_rethrow", button: "pu_btn_csafap" }); }
 
-    protected onOpen() { this.refresh(); }
+    /**
+     * The PIP preview and the game's grenade trails off until the menu closes. The host's crosshair and r_show_build_info are
+     * read every time (quietly, with CrosshairReader): photo mode sets them back.
+     */
+    protected onOpen() {
+        this.syncGameVisuals();
+        crosshairReader.read();
+        this.buildInfoShown = true;
+        // While the reader keeps the Console channel quiet. toggle goes to the value after the current one: ";pu_build_info
+        // <current>" (the cvar itself is only printed). "1" first: the game's default is found before an entry that isn't a bool.
+        Console.ServerCommand('toggle r_show_build_info "1" ";pu_build_info true" "0" ";pu_build_info false"');
+        this.refresh();
+    }
 
     protected onClose() {
         this.leaveStep();
@@ -10078,9 +10137,13 @@ class CsafapExportMenu extends ToolbarSubmenu {
         Sounds.playSound("click");
     }
 
-    /** [RELOAD] returns, or cancels a picture that runs (the failed sound, the row stays); [USE] and [INSPECT]: see `hint`. */
+    /**
+     * [RELOAD] returns, or cancels a picture that runs (the failed sound, the row stays); [USE] and [INSPECT]: see `hint`.
+     * [INSPECT] in a photo mode with CSAFAP_CROSSHAIR(_ZOOM) toggles its colour red.
+     */
     input(pawn: CSPlayerPawn) {
         if (this.phase === "idle") { this.handleKeys(pawn, () => this.use(pawn), () => this.inspect()); return; }
+        if (this.ownCrosshair && pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) this.toggleRedCrosshair();
         if (!pawn.WasInputJustPressed(CSInputs.RELOAD)) return;
         this.failPicture();
         playersService.closeBuyMenuForPawn(pawn);
@@ -10228,11 +10291,50 @@ class CsafapExportMenu extends ToolbarSubmenu {
         this.screenshotAt = null;
         hudLayouts.setHostHudClass("pu_hud", "PhotoHidden", true);
         TextUtil.hostCommand("cl_draw_only_deathnotices 1");
-        this.buildInfoShown = true;
-        // toggle goes to the value after the current one: ";pu_build_info <current>" (the cvar itself is only printed).
-        Console.ServerCommand('toggle r_show_build_info "0" ";pu_build_info false" "1" ";pu_build_info true"');
         TextUtil.hostCommand("r_show_build_info 0");
+        this.hudOff = CSAFAP_STEPS[this.index].key === "result";
+        if (this.hudOff) {
+            for (const command of ["cl_drawhud 0", "r_drawviewmodel 0"]) TextUtil.hostCommand(command);
+            this.hideHost();
+        }
+        this.ownCrosshair = this.hudOff ? null : crosshairReader.crosshair;
+        if (this.ownCrosshair) CsafapExportMenu.setCrosshair(this.photoCrosshair());
         Console.ServerCommand("+photomode");
+    }
+
+    /** RESULT's photo mode: the host's legs out of the picture, the pawn at alpha 254. */
+    private hideHost() {
+        const pawn = playersService.getHostPawn();
+        if (!pawn) return;
+        this.hiddenPawn = pawn;
+        EntityUtil.fireOn(pawn, "Alpha", { value: 254 });
+    }
+
+    /** `hideHost` undone: alpha 255. */
+    private showHost() {
+        if (this.hiddenPawn?.IsValid()) EntityUtil.fireOn(this.hiddenPawn, "Alpha", { value: 255 });
+        this.hiddenPawn = null;
+    }
+
+    /** `name value` commands, in this order (the screen height first). */
+    private static setCrosshair(commands: string[]) {
+        for (const command of commands) TextUtil.hostCommand(command);
+    }
+
+    /** Photo mode's crosshair: CSAFAP_CROSSHAIR(_ZOOM), its colour from CSAFAP_CROSSHAIR_RED if `redCrosshair`. */
+    private photoCrosshair(): string[] {
+        const commands = (this.zoomed ? CSAFAP_CROSSHAIR_ZOOM : CSAFAP_CROSSHAIR).split(";");
+        if (!this.redCrosshair) return commands;
+        const red = new Map(CSAFAP_CROSSHAIR_RED.split(";").map(c => c.split(" ") as [string, string]));
+        return commands.map(c => { const name = c.split(" ")[0]; return red.has(name) ? `${name} ${red.get(name)}` : c; });
+    }
+
+    /** [INSPECT] in photo mode: the crosshair's colour red (CSAFAP_CROSSHAIR_RED) or back to CSAFAP_CROSSHAIR(_ZOOM)'s. */
+    private toggleRedCrosshair() {
+        this.redCrosshair = !this.redCrosshair;
+        const colour = CSAFAP_CROSSHAIR_RED.split(";").map(c => c.split(" ")[0]);
+        CsafapExportMenu.setCrosshair(this.redCrosshair ? CSAFAP_CROSSHAIR_RED.split(";")
+            : this.photoCrosshair().filter(c => colour.includes(c.split(" ")[0])));
     }
 
     /** Photo mode ends after screenshot_callback: the success sound, the row is TAKEN, its set-up undone and the next shown row selected. */
@@ -10252,11 +10354,19 @@ class CsafapExportMenu extends ToolbarSubmenu {
         this.refresh();
     }
 
-    /** Photo mode is over: the HUD and the build info (as it was) are back, -photomode. */
+    /** Photo mode is over: the HUD, the build info, the crosshair (as they were) and RESULT's weapon and legs are back, -photomode. */
     private leavePhoto() {
         hudLayouts.setHostHudClass("pu_hud", "PhotoHidden", false);
         TextUtil.hostCommand("cl_draw_only_deathnotices 0");
         TextUtil.hostCommand(`r_show_build_info ${this.buildInfoShown ? 1 : 0}`);
+        const own = this.ownCrosshair;
+        if (own) CsafapExportMenu.setCrosshair(CSAFAP_CROSSHAIR.split(";").map(c => c.split(" ")[0]).map(name => `${name} ${own.get(name)}`));
+        this.ownCrosshair = null;
+        if (this.hudOff) {
+            for (const command of ["cl_drawhud 1", "r_drawviewmodel 1"]) TextUtil.hostCommand(command);
+            this.showHost();
+        }
+        this.hudOff = false;
         Console.ServerCommand("-photomode");
     }
 
@@ -10279,9 +10389,11 @@ class CsafapExportMenu extends ToolbarSubmenu {
         const land = GrenadeHistory.landingOf(ref.entry);
         if (!land) { Feedback.error("The grenade has not landed yet."); return false; }
         TextUtil.printToConsole(`> EXPORT TO CSAFAP · ${Instance.GetMapName()} · ${ref.title}`);
-        // The lines to copy: echoln (no [cs_script] in front), quoted (else setpos;setang would run).
+        // The lines to copy, between two rule lines as long as the longer one: echoln (no [cs_script] in front), quoted (else
+        // setpos;setang would run).
         const lines = [GrenadeHistory.setposLine(ref.lineup.origin, ref.lineup.pitch, ref.lineup.yaw), GrenadeHistory.positionLine(land)];
-        for (const line of lines) Console.ServerCommand(`echoln "${line}"`);
+        const rule = "=".repeat(Math.max(...lines.map(line => line.length)));
+        for (const line of [rule, ...lines, rule]) Console.ServerCommand(`echoln "${line}"`);
         TextUtil.hostCommand("showconsole");
         this.done[this.index] = "PRINTED";
         Sounds.playSound("click");
@@ -10295,18 +10407,18 @@ class CsafapExportMenu extends ToolbarSubmenu {
     }
 
     /**
-     * Every tick (and when the menu closes): while RESULT is selected and in photo mode the PIP preview and the game's grenade
-     * trails are off (the settings stay as they are; CvarSync leaves them alone meanwhile), back as set otherwise.
+     * When the menu opens and closes: while it is open the PIP preview and the game's grenade trails are off (the settings stay
+     * as they are; CvarSync leaves them alone meanwhile), back as set when it closes.
      */
     private syncGameVisuals() {
-        const off = this.onResult || this.phase === "photo";
+        const off = this.open;
         if (off === this.gameVisualsOff) return;
         this.gameVisualsOff = off;
         cvars.applyPipPreview(off ? false : SETTINGS.pip_preview.value);
         cvars.applyGrenadeTrails(off ? false : SETTINGS.grenade_trails.value);
     }
 
-    /** pu_build_info false/true: r_show_build_info as it was before photo mode (`startPhoto`). */
+    /** pu_build_info false/true: r_show_build_info as it was when the menu opened (`onOpen`). */
     onBuildInfo(value: string) {
         if (value === "true" || value === "false") this.buildInfoShown = value === "true";
     }
@@ -10317,11 +10429,10 @@ class CsafapExportMenu extends ToolbarSubmenu {
     }
 
     /**
-     * Every tick: the PIP preview and the game's trails, RESULT's trail, the menu navigation, photo mode: its start at RESULT's pop, a tick at every
-     * second up to the csafap_photo_timeout setting (none once the screenshot is taken), its end (after the screenshot or the timeout).
+     * Every tick: RESULT's trail, the menu navigation, photo mode: its start at RESULT's pop, a tick at every second up to the
+     * csafap_photo_timeout setting (none once the screenshot is taken), its end (after the screenshot or the timeout).
      */
     update(now: number) {
-        this.syncGameVisuals();
         menuInput.updateMenuNav();
         if (!this.open) return;
         if (this.onResult) GrenadeHistory.drawTrail(this.reference!.entry);
@@ -10614,6 +10725,147 @@ class HudClickRouter {
     }
 }
 
+/**
+ * Reads the host's crosshair (CROSSHAIR_CVARS) when EXPORT TO CSAFAP opens; photo mode puts it back with it. The script
+ * can't read client cvars, so `toggle` does: `toggle <cvar> ";xm <t>" v1 ";xc<i> v1" v2 ";xc<i> v2" ...` goes to the entry
+ * after the current value, which runs xc<i> with it; a value that isn't listed goes to the first entry, xm with the toggle's
+ * number, and the cvar keeps its value. Every whole number of the cvar's range is listed, as many per toggle as the game
+ * takes (64 arguments, MAX_LENGTH characters); they go out in batches of BATCH_CHARACTERS per tick (241 toggles, 8 ticks).
+ * Every toggle answers once. Each toggle prints two lines: without debug mode the Console log channel is quiet meanwhile;
+ * with it everything is printed, and in the end what was read.
+ */
+class CrosshairReader {
+    private static readonly MAX_ARGS = 64;
+    /** The game ignored toggles of exactly 512 characters ("Command too long"): its 512 bytes hold the terminating zero. */
+    private static readonly MAX_LENGTH = 511;
+    /** The game ran the first 67 toggles (33,155 characters) sent in one tick and dropped the rest: about half of that per tick. */
+    private static readonly BATCH_CHARACTERS = 16000;
+    /** No answer for this long after the last batch: what came back is all there is. */
+    private static readonly TIMEOUT_TICKS = 128;
+
+    private running = false;
+    private toggles: CrosshairToggle[] = [];
+    /** The next toggle to send. */
+    private next = 0;
+    private answered = new Set<number>();
+    /** Ticks since the first batch, the tick of the last batch and of the last answer. */
+    private ticks = 0;
+    private lastBatchTick = 0;
+    private lastAnswerTick = 0;
+    private values: (string | undefined)[] = [];
+    /** The Console log channel was quieted for this read. */
+    private quieted = false;
+    /** The host's crosshair from the last read, by cvar; null while reading or when a cvar wasn't found. */
+    crosshair: Map<string, string> | null = null;
+
+    /** The toggles that read every cvar of CROSSHAIR_CVARS. */
+    static buildToggles(): CrosshairToggle[] {
+        const toggles: CrosshairToggle[] = [];
+        CROSSHAIR_CVARS.forEach(([name, min, max], cvar) => {
+            let value = min;
+            while (value <= max) {
+                const from = value;
+                let line = `toggle ${name} ";xm ${toggles.length}"`;
+                let args = 3;
+                while (value <= max) {
+                    const pair = ` ${value} ";xc${cvar} ${value}"`;
+                    if (args + 2 > CrosshairReader.MAX_ARGS || line.length + pair.length > CrosshairReader.MAX_LENGTH) break;
+                    line += pair;
+                    args += 2;
+                    value++;
+                }
+                toggles.push({ line, cvar, from, to: value - 1 });
+            }
+        });
+        return toggles;
+    }
+
+    /** Starts a read (one that runs goes on). */
+    read() {
+        if (this.running) return;
+        this.running = true;
+        this.crosshair = null;
+        this.toggles = CrosshairReader.buildToggles();
+        this.next = 0;
+        this.answered.clear();
+        this.values = CROSSHAIR_CVARS.map(() => undefined);
+        this.ticks = 0;
+        this.lastAnswerTick = 0;
+        this.quieted = !SETTINGS.debugmode.value;
+        if (this.quieted) Console.ServerCommand("log_flags Console +donotecho");
+        this.sendBatch();
+    }
+
+    /** The next toggles, up to BATCH_CHARACTERS (at least one). */
+    private sendBatch() {
+        let characters = 0;
+        while (this.next < this.toggles.length) {
+            const line = this.toggles[this.next].line;
+            if (characters > 0 && characters + line.length > CrosshairReader.BATCH_CHARACTERS) break;
+            characters += line.length;
+            Console.ServerCommand(line);
+            this.next++;
+        }
+        this.lastBatchTick = this.ticks;
+    }
+
+    /** xc<cvar> <value>: the cvar has this value (its toggle is the one listing it). */
+    onValue(cvar: number, value: string) {
+        if (!this.running) return;
+        this.values[cvar] = value;
+        const n = parseInt(value, 10);
+        this.answer(this.toggles.findIndex(t => t.cvar === cvar && t.from <= n && n <= t.to));
+    }
+
+    /** xm <toggle>: the cvar's value isn't in that toggle. */
+    onMiss(toggle: string) {
+        if (this.running) this.answer(parseInt(toggle, 10));
+    }
+
+    /** Every tick: the next batch; gives up TIMEOUT_TICKS after the last one. */
+    update() {
+        if (!this.running) return;
+        this.ticks++;
+        if (this.next < this.toggles.length) this.sendBatch();
+        else if (this.ticks - this.lastBatchTick >= CrosshairReader.TIMEOUT_TICKS) this.finish();
+    }
+
+    private answer(toggle: number) {
+        if (toggle < 0 || toggle >= this.toggles.length) return;
+        this.answered.add(toggle);
+        this.lastAnswerTick = this.ticks;
+        if (this.answered.size === this.toggles.length) this.finish();
+    }
+
+    private finish() {
+        this.running = false;
+        if (this.quieted) Console.ServerCommand("log_flags Console -donotecho");
+        const crosshair = new Map<string, string>();
+        const missing: string[] = [];
+        CROSSHAIR_CVARS.forEach(([name, min, max], i) => {
+            const value = this.values[i] ?? (name === "cl_crosshair_gap" ? "0" : undefined);
+            if (this.values[i] === undefined) missing.push(`${name} (not ${min}-${max}${value !== undefined ? `, ${value} used` : ""})`);
+            if (value !== undefined) crosshair.set(name, value);
+        });
+        const complete = crosshair.size === CROSSHAIR_CVARS.length;
+        this.crosshair = complete ? crosshair : null;
+        if (!complete) TextUtil.printToConsole("> EXPORT TO CSAFAP: your crosshair could not be read completely, so the pictures keep it.");
+        if (!SETTINGS.debugmode.value) return;
+        const debug = (text: string) => TextUtil.printToConsoleDebug(`[crosshair] ${text}`);
+        const characters = this.toggles.reduce((n, t) => n + t.line.length, 0);
+        debug(`${this.toggles.length} toggles (${characters} characters) sent over ${this.lastBatchTick + 1} ticks, `
+            + `${this.answered.size} answered, the last ${this.lastAnswerTick} ticks after the first batch.`);
+        CROSSHAIR_CVARS.forEach(([name], i) => debug(`${name} = ${this.values[i] ?? "(not read)"}`));
+        const silent = this.toggles.filter((_, i) => !this.answered.has(i)).map(t => `${CROSSHAIR_CVARS[t.cvar][0]} ${t.from}-${t.to}`);
+        if (silent.length > 0) debug(`no answer from the toggles for ${silent.join(", ")}`);
+        if (missing.length > 0) debug(`not found: ${missing.join(", ")}`);
+        if (crosshair.size > 0) Console.ServerCommand(`echoln "${[...crosshair].map(([name, value]) => `${name} ${value}`).join(";")}"`);
+    }
+}
+
+/** One toggle of CrosshairReader: it lists the values from..to of CROSSHAIR_CVARS[cvar]. */
+type CrosshairToggle = { line: string, cvar: number, from: number, to: number };
+
 /** Registers every console command, grouped by topic. Handlers are small static methods. */
 class ConsoleCommands {
     static registerAll() {
@@ -10625,6 +10877,7 @@ class ConsoleCommands {
         ConsoleCommands.registerToggleCommands();
         ConsoleCommands.registerExecuteCommands();
         ConsoleCommands.registerSettingsCommand();
+        ConsoleCommands.registerCrosshairCommand();
         ConsoleCommands.registerUiCommands();
         ConsoleCommands.registerCleanupCommands();
         ConsoleCommands.registerHelpCommand();
@@ -10735,6 +10988,13 @@ class ConsoleCommands {
 
     private static registerSettingsCommand() {
         commands.registerCommand("settings", ConsoleCommands.settingsCommand);
+    }
+
+    private static registerCrosshairCommand() {
+        // The answers of CrosshairReader's toggles: xc<i> <value> for CROSSHAIR_CVARS[i], xm <toggle> for a value that isn't
+        // listed (short names: thousands of them).
+        CROSSHAIR_CVARS.forEach((_, i) => commands.registerCommand(`xc${i}`, (argStr) => crosshairReader.onValue(i, argStr.trim())));
+        commands.registerCommand("xm", (argStr) => crosshairReader.onMiss(argStr.trim()));
     }
 
     private static registerCleanupCommands() {
@@ -12192,6 +12452,7 @@ class GameLoop {
         countdown.updateCountdown(now);
         replayTransfer.update(now);
         settingsTransfer.update(now);
+        crosshairReader.update();
         spectator.update(now);
         nadeFollow.update(now);
 
@@ -13159,6 +13420,7 @@ const grenadeVisuals = new GrenadeVisualsMenu();
 const replayManager = new ReplayManageMenu();
 const positionManager = new PositionManageMenu();
 const csafap = new CsafapExportMenu();
+const crosshairReader = new CrosshairReader();
 const nadeFollow = new NadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
