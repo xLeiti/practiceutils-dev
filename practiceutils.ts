@@ -501,14 +501,9 @@ const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[]
     [255, 150, 190],   // P9  pink       #ff96be
     [235, 235, 235],   // P10 white      #ebebeb
 ];
-/** MANAGE menus: alpha (0-255) of what is drawn for the rows that are not selected (see-through, so the selected one stands out). */
-const MANAGE_OTHER_ALPHA = 35;
-/**
- * MANAGE menus: how long a see-through line lasts: exactly one tick (1/64 s, exact in float), and it is drawn again every tick.
- * So there is always the same number of copies on top of each other. Lines that outlive the next draw (as the opaque ones do)
- * would double up for a moment at every draw: invisible when opaque, a flicker when see-through.
- */
-const MANAGE_SEE_THROUGH_LINE_SECONDS = 1 / 64;
+/** We draw the lines every tick. With this hack we achive an alpha of ~35 with an error of ~1 tick -> no noticable flicker.*/
+const MANAGE_OTHER_ALPHA = 1; 
+const MANAGE_SEE_THROUGH_LINE_SECONDS = 38 / 64;
 // --- Inputs ------------------------------------------------------------------------------
 /** Every input a pawn reports. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
 const ALL_INPUTS: readonly CSInputs[] = [
