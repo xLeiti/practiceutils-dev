@@ -179,23 +179,32 @@ type OutputCallback = Parameters<typeof Entities.ConnectOutput>[0]["callback"];
 // ============================================================================
 // CONSTANTS
 // ============================================================================
+/** The game's sounds are under sounds/. The rest are the script's AI voices (under cfg/): "feedback" plays instead with the ai_voices setting off. */
 const SOUNDS = {
-    click:            "sounds/ui/buttonrollover.vsnd",
-    success:          "sounds/ui/armsrace_level_up.vsnd",
-    error:            "sounds/ui/lobby_notification_left.vsnd",
-    teleported:       "practiceutils/sounds/teleported.vsnd",
-    saved_position:   "practiceutils/sounds/saved_position.vsnd",
-    cleared_position: "practiceutils/sounds/cleared_position.vsnd",
-    cleared_all:      "practiceutils/sounds/cleared_positions.vsnd",
-    placed_bots:      "practiceutils/sounds/placed_bots.vsnd",
-    vo_he:            "sounds/vo/agents/balkan/t_grenade01.vsnd_c",
-    vo_flash:         "sounds/vo/agents/balkan/t_flashbang01.vsnd_c",
-    vo_smoke:         "sounds/vo/agents/balkan/t_smoke01.vsnd_c",
-    vo_decoy:         "sounds/vo/agents/balkan/t_decoy02.vsnd_c",
-    vo_molotov:       "sounds/vo/agents/balkan/t_molotov01.vsnd_c",
-    vo_incendiary:    "sounds/vo/agents/fbi/ct_molotov01.vsnd_c",
-    counter_beep:     "sounds/ui/counter_beep.vsnd",
-    counter_beep_done:"sounds/ui/counter_beep_done.vsnd",
+    click:             "sounds/ui/buttonrollover.vsnd",
+    success:           "sounds/ui/armsrace_level_up.vsnd",
+    error:             "sounds/ui/lobby_notification_left.vsnd",
+    feedback:          "sounds/ui/panorama/popup_reveal_01.vsnd",
+    teleported:        "practiceutils/sounds/teleported.vsnd",
+    saved_position:    "practiceutils/sounds/saved_position.vsnd",
+    cleared_position:  "practiceutils/sounds/cleared_position.vsnd",
+    cleared_positions: "practiceutils/sounds/cleared_positions.vsnd",
+    swapped_positions: "practiceutils/sounds/swapped_positions.vsnd",
+    placed_bot:        "practiceutils/sounds/placed_bot.vsnd",
+    placed_bots:       "practiceutils/sounds/placed_bots.vsnd",
+    kicked_bots:       "practiceutils/sounds/kicked_bots.vsnd",
+    banished:          "practiceutils/sounds/banished.vsnd",
+    cleared_replay:    "practiceutils/sounds/cleared_replay.vsnd",
+    cleared_replays:   "practiceutils/sounds/cleared_replays.vsnd",
+    repaired_props:    "practiceutils/sounds/repaired_props.vsnd",
+    vo_he:             "sounds/vo/agents/balkan/t_grenade01.vsnd_c",
+    vo_flash:          "sounds/vo/agents/balkan/t_flashbang01.vsnd_c",
+    vo_smoke:          "sounds/vo/agents/balkan/t_smoke01.vsnd_c",
+    vo_decoy:          "sounds/vo/agents/balkan/t_decoy02.vsnd_c",
+    vo_molotov:        "sounds/vo/agents/balkan/t_molotov01.vsnd_c",
+    vo_incendiary:     "sounds/vo/agents/fbi/ct_molotov01.vsnd_c",
+    counter_beep:      "sounds/ui/counter_beep.vsnd",
+    counter_beep_done: "sounds/ui/counter_beep_done.vsnd",
 } as const;
 type SoundName = keyof typeof SOUNDS;
 /** The pages of the settings window that list settings (besides HOME, FEED and CHANGELOG), in tab order: the toolbar's categories. */
@@ -327,8 +336,12 @@ const SETTINGS = {
     toolbar_help:           boolSetting(true, "Show a line above the toolbar about the selected category or button.",
         { page: "visuals", section: "HUD", label: "Toolbar help line" }),
     // ---- SOUNDS ----
-    play_sounds:            boolSetting(true, "Play UI sound effects (clicks, confirmations, teleport, etc.).",
-        { page: "sounds", section: "Sound", label: "UI sounds" }),
+    play_sounds:            boolSetting(true, "Play the script's sounds (clicks, confirmations, AI voices, beeps, grenade callouts). Off: no sounds at all.",
+        { page: "sounds", section: "Sound", label: "Play Sounds" }),
+    sound_volume:           numberSetting("float", 0.2, 0, 1, "Volume of the host's sounds: snd_toolvolume is set to this before each one plays (it stays set after the script).",
+        { page: "sounds", section: "Sound", label: "Sound Volume", step: 0.05 }),
+    ai_voices:              boolSetting(true, "Spoken confirmations (teleported, saved position, placed bots, ...). Off: a generic feedback sound instead.",
+        { page: "sounds", section: "Sound", label: "Use AI Voices" }),
     no_ambient_sound:       boolSetting(false, "Kills the map's env_soundscape entities, then stops its ambient sound (stopsoundscape). Can't be undone until the map is relaunched.",
         { page: "sounds", section: "Sound", label: "No Ambient Sound" }),
     // ---- LOGGING ----
@@ -378,11 +391,30 @@ type ChangelogEntry = {
  */
 const CHANGELOG: readonly ChangelogEntry[] = [
     {
-        version: "2.0.0-beta1",
-        date: "[ToBeAnnoucned]",
-        new: ["PracticeUtils v2. Too many changes from v1 to list them here."],
-        changed: [],
-        fixed: [],
+        version: "2.0.0",
+        date: "13. DECEMBER 2026",
+        new: [
+            "New HUD with a toolbar, menus and a settings window",
+            "REPLAY: record executes with up to 10 players and let bots replay them",
+            "RETHROW: rethrow your last grenades, with a rolling history of the last 30 per map",
+            "EXPORT TO CSAFAP: create CSAFAP HUB lineups step by step",
+            "Bot controls: shoot, scope, use, duck, inspect, mimic, place, banish and give weapons",
+            "QuickSpectate, QuickTeamSwitch, a weapon menu with every knife and chat commands for everybody",
+            "Logging: spotted, counter-strafe and floating damage numbers",
+            "Keypress overlay, grenade follow cam, wallbang info and a C4 damage preview",
+            "Regeneration, kevlar mending, clear grenades and repair props",
+        ],
+        changed: [
+            "Logging moved from the radio chat into a message feed",
+            "Position balloons are now position triangles. Positions keep stance, weapon and team",
+            "The loadpos menu is now the TP menu, with POS MANAGE and BACK next to it.",
+            "LINEUPFINDER: a scan setup menu instead of arguments. [INSPECT] does a desubticked W jumpthrow",
+            "More AI voices, a volume setting and an option to turn them off",
+            "settings.log replaces settings.cfg",
+        ],
+        fixed: [
+            "Various stability improvements",
+        ],
     },
 ];
 const PU_VERSION = CHANGELOG[0].version;
@@ -501,8 +533,12 @@ const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[]
     [255, 150, 190],   // P9  pink       #ff96be
     [235, 235, 235],   // P10 white      #ebebeb
 ];
-/** We draw the lines every tick. With this hack we achive an alpha of ~35 with an error of ~1 tick -> no noticable flicker.*/
-const MANAGE_OTHER_ALPHA = 1; 
+/**
+ * MANAGE menus: the rows that are not selected are drawn see-through, every tick. A copy lasts 38 ticks, so about 38 copies
+ * stack up (38 x alpha 1 look like one line of alpha 35); one copy more or less changes it by under 1 alpha. A copy lasting
+ * exactly one tick flickered: the game doesn't remove it exactly when the next one is drawn.
+ */
+const MANAGE_OTHER_ALPHA = 1;
 const MANAGE_SEE_THROUGH_LINE_SECONDS = 38 / 64;
 // --- Inputs ------------------------------------------------------------------------------
 /** Every input a pawn reports. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
@@ -739,7 +775,7 @@ const TOOLBAR_BUTTONS = new Map<string, (pawn: CSPlayerPawn | null) => void>([
     }],
     ["pu_button_clear_grenades",          () => {
         GrenadeCatalog.killAll();
-        Feedback.click("> Cleared all grenades.");
+        Feedback.report("> Cleared all grenades.", "feedback");
     }],
     ["pu_button_repair_props",            () => propRestorer.repairProps()],
     ["pu_button_rethrow_last",            () => commands.invokeCommand("rethrow")],
@@ -874,21 +910,25 @@ const COMMAND_HELP: [command: string, description: string][] = [
 // ============================================================================
 // CLASSES
 // ============================================================================
-/** UI sounds. Each is played for one player only (a client command). */
+/** The script's sounds. Each is played for one player only (a client command). */
 class Sounds {
+    /** Nothing with play_sounds off. The host's sounds are played at the sound_volume setting. */
     static play(name: SoundName, slot: number = HOST_SLOT) {
-        if (SETTINGS.play_sounds.value) Console.ClientCommand(slot, `play ${Sounds.resolvePath(name)}`);
+        if (!SETTINGS.play_sounds.value) return;
+        const sound = Sounds.isAiVoice(name) && !SETTINGS.ai_voices.value ? "feedback" : name;
+        if (slot === HOST_SLOT) ConsoleUtil.hostCommand(`snd_toolvolume ${SETTINGS.sound_volume.value}`);
+        Console.ClientCommand(slot, `play ${Sounds.resolvePath(sound)}`);
     }
 
-    /** The script's own sounds, to precache. */
+    /** The AI voices, to precache. */
     static customResources(): string[] {
-        return (Object.keys(SOUNDS) as SoundName[]).filter(name => !SOUNDS[name].startsWith("sounds/")).map(Sounds.resolvePath);
+        return (Object.keys(SOUNDS) as SoundName[]).filter(Sounds.isAiVoice).map(Sounds.resolvePath);
     }
 
-    /** The game's sounds are under sounds/, the script's own under cfg/. */
+    private static isAiVoice(name: SoundName): boolean { return !SOUNDS[name].startsWith("sounds/"); }
+
     private static resolvePath(name: SoundName): string {
-        const path = SOUNDS[name];
-        return path.startsWith("sounds/") ? path : `cfg/${path}`;
+        return Sounds.isAiVoice(name) ? `cfg/${SOUNDS[name]}` : SOUNDS[name];
     }
 }
 
@@ -1351,10 +1391,13 @@ class Players {
 
     isPawnDucking(pawn: CSPlayerPawn) { return pawn.IsDucking() || pawn.IsDucked(); }
 
-    /** The pawn's targetname (parentname needs one), given now if it has none. */
+    /**
+     * The pawn's targetname (parentname needs one), given now if it has none. Not `pu_*`: the restart kills every `pu*`
+     * entity, and that would kill the players.
+     */
     ensurePawnName(pawn: CSPlayerPawn, slot: number): string {
         let name = pawn.GetEntityName();
-        if (!name) pawn.SetEntityName(name = `pu_pawn_${slot}`);
+        if (!name) pawn.SetEntityName(name = `prac_pawn_${slot}`);
         return name;
     }
 
@@ -1657,7 +1700,7 @@ const HINTS_BY_PRIORITY: readonly (readonly [StateId, string | (() => string)])[
     ["weaponMenu"      , "[RELOAD] Close Weapons Menu"],
     ["teleport"        , "[USE] Select/Confirm   ·   [RELOAD] Return/Close"],
     ["lineupTarget"    , "[USE] Select/Add Point   ·   [RELOAD] Return/Close/Abort"],
-    ["lineupScanSetup" , "[USE] Next Row   ·   [RELOAD] Return/Close"],
+    ["lineupScanSetup" , "[USE] Next Row   ·   [INSPECT] Desubticked W-JT   ·   [RELOAD] Return/Close"],
     ["lineupResult"    , "[USE] Teleport to Lineup   ·   [RELOAD] Close"],
     ["grenadeHistory"  , "[USE] Rethrow   ·   [INSPECT] Teleport   ·   [RELOAD] Close"],
     ["grenadeVisuals"  , "[USE] Toggle   ·   [RELOAD] Return"],
@@ -4650,7 +4693,7 @@ class ReplayRecorder {
         const rest = this.recordings.filter((r, i): r is Recording => r !== null && i !== slot);
         this.recordings = [...rest, ...new Array<Recording | null>(MAX_EXECUTE_SLOTS - rest.length).fill(null)];
         this.inactiveRecordings.delete(rec);
-        Feedback.report(`> Deleted P${slot + 1}.${rest.length > slot ? " The players after it moved up." : ""}`, "cleared_position");
+        Feedback.report(`> Deleted P${slot + 1}.${rest.length > slot ? " The players after it moved up." : ""}`, "cleared_replay");
         this.refreshUi();
         return true;
     }
@@ -4750,7 +4793,7 @@ class ReplayRecorder {
         const last = this.recordings.map(r => r !== null).lastIndexOf(true);
         if (last !== -1) {
             this.recordings[last] = null;
-            Feedback.report(`> Cleared Execute P${last + 1}`, "cleared_position");
+            Feedback.report(`> Cleared Execute P${last + 1}`, "cleared_replay");
         }
         this.refreshUi();
     }
@@ -4758,7 +4801,7 @@ class ReplayRecorder {
     clearAll() {
         this.finishActiveRecording();
         this.recordings = ReplayRecorder.emptySlots();
-        Feedback.report("> Cleared all executes.", "cleared_all");
+        Feedback.report("> Cleared all executes.", "cleared_replays");
         this.refreshUi();
     }
 
@@ -8169,8 +8212,12 @@ class LineupScanMenu extends ToolbarSubmenu {
         Sounds.play("click");
     }
 
-    /** [RELOAD]: the row before, or closes. [USE]: the next row (not at a marker: USE teleports there). */
+    /** [RELOAD]: the row before, or closes. [USE]: the next row (not at a marker: USE teleports there). [INSPECT]: a desubticked W-JT. */
     input(pawn: CSPlayerPawn) {
+        if (pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) {
+            desubtickedJumpThrow.press();
+            return;
+        }
         if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
             if (this.row === 0) this.closeMenu();
             else {
@@ -8186,6 +8233,28 @@ class LineupScanMenu extends ToolbarSubmenu {
         this.render();
         Sounds.play("click");
         players.closeBuyMenuForPawn(pawn);
+    }
+}
+
+/**
+ * LINEUP > SCAN's [INSPECT]: the host does a desubticked W jumpthrow (its throw starts the scan). W is let go once [INSPECT]
+ * is, whatever is open by then. Sent like the CSAFAP crouch: each command as an alias that runs itself in the host's game.
+ */
+class DesubtickedJumpThrow {
+    private static readonly PRESS = ["+attack", "+jump", "+forward", "jump -999 0 0", "attack -999 0 0", "attack2 -999 0 0"];
+    private static readonly RELEASE = ["forward -999 0 0"];
+    private held = false;
+
+    press() {
+        for (const command of DesubtickedJumpThrow.PRESS) ConsoleUtil.hostCommand(command);
+        this.held = true;
+    }
+
+    /** Every tick, a scan running or not: [INSPECT] up (or no host pawn): W up. */
+    update(pawn: CSPlayerPawn | null) {
+        if (!this.held || pawn?.IsInputPressed(CSInputs.LOOK_AT_WEAPON)) return;
+        this.held = false;
+        for (const command of DesubtickedJumpThrow.RELEASE) ConsoleUtil.hostCommand(command);
     }
 }
 
@@ -8230,8 +8299,9 @@ class LineupResultMenu extends ToolbarSubmenu {
     input(pawn: CSPlayerPawn) {
         this.handleKeys(pawn, () => {
             const lineup = lineupScanner.lineups[this.index];
-            if (lineupScanner.origin && lineup) positions.teleport(pawn, { ...lineupScanner.origin, pitch: lineup.pitch, yaw: lineup.yaw }, false, { rememberBack: true });
-            Sounds.play("click");
+            if (!lineupScanner.origin || !lineup) return;
+            positions.teleport(pawn, { ...lineupScanner.origin, pitch: lineup.pitch, yaw: lineup.yaw }, false, { rememberBack: true });
+            Sounds.play("teleported");
         });
     }
 
@@ -9844,7 +9914,7 @@ class ConsoleCommands {
         const val = argStr.trim();
         if (val === "") {
             positions.savePositions([]);
-            Feedback.report("> Cleared ALL saved positions for this map.", "cleared_all");
+            Feedback.report("> Cleared ALL saved positions for this map.", "cleared_positions");
         } else {
             const index = parseInt(val, 10) - 1;
             if (!(index >= 0 && index < history.length)) {
@@ -9883,7 +9953,7 @@ class ConsoleCommands {
         const targetEntry = positions.pawnToTeleportEntry(targetPawn);
         positions.teleport(hostPawn, targetEntry, false, { rememberBack: true });
         positions.teleport(targetPawn, hostEntry, false);
-        Feedback.report("> Swapped positions.", "teleported");
+        Feedback.report("> Swapped positions.", "swapped_positions");
     }
 
     private static teleportTo(argStr: string) {
@@ -9926,7 +9996,7 @@ class ConsoleCommands {
         botManager.add([null]).then((ok) => {
             if (ok) {
                 Console.ServerCommand("bot_place");
-                Sounds.play("click");
+                Sounds.play("placed_bot");
             } else {
                 Feedback.error("Failed to spawn bot.");
             }
@@ -9956,7 +10026,7 @@ class ConsoleCommands {
             if (!host || !spectator.banish(found, host)) return;
             Console.Log(`> Banished ${name} to the spectators.`);
         }
-        Sounds.play("success");
+        Sounds.play("banished");
     }
 
     private static spectateStop() {
@@ -9967,7 +10037,7 @@ class ConsoleCommands {
     private static kickBots() {
         bots.clearAllButtons();
         botManager.kickAll();
-        Feedback.click("> Kicked all bots.");
+        Feedback.report("> Kicked all bots.", "kicked_bots");
     }
 
     private static settingsCommand(argStr: string) {
@@ -10993,6 +11063,7 @@ class GameLoop {
         crosshairReader.update();
         spectator.update(now);
         grenadeFollow.update(now);
+        desubtickedJumpThrow.update(pawn);
 
         if (lineupScanner.isScanning) {
             GameLoop.tickWhileScanning(pawn, now);
@@ -11196,7 +11267,7 @@ class PropRestorer {
         Promise.all(jobs.map(group => this.enqueue(group))).then(results => {
             const placed = results.reduce((n, r) => n + r.placed, 0);
             const failed = results.reduce((n, r) => n + r.failed, 0);
-            if (failed === 0) Feedback.success(`> Repair Props: restored ${PropRestorer.plural(placed)}.`);
+            if (failed === 0) Feedback.report(`> Repair Props: restored ${PropRestorer.plural(placed)}.`, "repaired_props");
             else Feedback.error(`Repair Props: restored ${PropRestorer.plural(placed)}, ${PropRestorer.plural(failed)} did not spawn.`);
         });
     }
@@ -11895,6 +11966,7 @@ const counterStrafeReporter = new CounterStrafeReporter();
 const teleportMenu = new TeleportMenu();
 const lineupTargetMenu = new LineupTargetMenu();
 const lineupScanMenu = new LineupScanMenu();
+const desubtickedJumpThrow = new DesubtickedJumpThrow();
 const lineupResultMenu = new LineupResultMenu();
 const toolbar = new Toolbar();
 const menuInput = new MenuInput();

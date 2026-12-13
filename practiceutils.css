@@ -1332,11 +1332,13 @@
 .PuHome__StopText { width: 100%; margin-top: 16px; text-align: center; font-size: 14px; color: pu-white-68; }
 
 /* ---- CHANGELOG ---- */
+/* 80px wider and 40px padded on the left: room for the article's scrollbar (below), the columns stay where they were. */
 .PuSettings__Page.PuSettings__Page--changelog
 {
-    width: 988px;
+    width: 1068px;
     padding-top: 48px;
     padding-bottom: 0px;
+    padding-left: 40px;
     flow-children: right;
     overflow: noclip;
 }
@@ -1387,10 +1389,12 @@
     visibility: collapse;
 }
 .PuChangelog__Version.Latest .PuChangelog__Latest { visibility: visible; }
+/* 40px wider than its lines: Panorama draws the scrollbar at the panel's edge, clear of them (like the settings pages). */
 .PuChangelog__Article
 {
-    width: 700px;
+    width: 740px;
     height: 100%;
+    padding-right: 40px;
     padding-bottom: 40px;
     flow-children: down;
     overflow: squish scroll;
