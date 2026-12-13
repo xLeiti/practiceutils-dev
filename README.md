@@ -15,7 +15,7 @@ All development happens inside Visual Studio Code - no need for Hammer. We devel
    - `local-cs2-tools.cs2-panorama-css-validator`  -  Adds completion suggestions and valdation to cs2's custom panorama css properties.
    - `mario-morales-ortega.cs2-cfg-syntax`  -  Adds syntax highlighting to cs2's `.cfg`-files.
    - `condor304.task-buttons`  -  Adds an dedicated **Compile** button to run the build-task.
-4. Install the PracticeUtils config package at `Counter-Strike Global Offensive\game\csgo\cfg\practiceutils` if not done alreardy.
+4. Install the [**PracticeUtils**](https://github.com/xLeiti/PracticeUtils) config package at `Counter-Strike Global Offensive\game\csgo\cfg\practiceutils` if not done alreardy.
 
 ## Compilation
 
