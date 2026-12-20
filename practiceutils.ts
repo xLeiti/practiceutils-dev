@@ -335,6 +335,8 @@ const SETTINGS = {
         { page: "visuals", section: "Grenades", label: "Follow nades" }),
     toolbar_help:           boolSetting(true, "Show a line above the toolbar about the selected category or button.",
         { page: "visuals", section: "HUD", label: "Toolbar help line" }),
+    reload_open_toolbar:    boolSetting(true, "Press RELOAD to open the toolbar. If turned off, the prac_toolbar command still works: bind it to a key.",
+        { page: "visuals", section: "HUD", label: "[RELOAD] Open Toolbar" }),
     // ---- SOUNDS ----
     play_sounds:            boolSetting(true, "Play the script's sounds (clicks, confirmations, AI voices, beeps, grenade callouts). Off: no sounds at all.",
         { page: "sounds", section: "Sound", label: "Play Sounds" }),
@@ -355,7 +357,7 @@ const SETTINGS = {
         { page: "logging", section: "Message box", label: "Spotted" }),
     message_lifetime:       numberSetting("int", 8, 1, 60, "Seconds a message stays in the message feed.",
         { page: "logging", section: "Message box", label: "Message lifetime", unit: "s" }),
-    strafe_graph:           boolSetting(false, "Your speed of the last 5 s, the accuracy limit and every shot (green: accurate, ×: moving). While spectating: the watched player's.",
+    strafe_graph:           boolSetting(false, "Your speed of the last 5 s. With bhops and shots being rated.",
         { page: "logging", section: "Strafe graph", label: "Strafe graph", move: ["strafe_graph_x", "strafe_graph_y"] }),
     strafe_graph_x:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels right of its place over the toolbar (negative: left)."),
     strafe_graph_y:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels below its place over the toolbar (negative: up)."),
@@ -416,7 +418,8 @@ const CHANGELOG: readonly ChangelogEntry[] = [
             "EXPORT TO CSAFAP reads your crosshair with fewer, shorter commands that no longer show up in the console's autocomplete",
         ],
         fixed: [
-            "Loading bar and TP menu glitches, and better HUD stability",
+            "Fixed loading bar and TP menu glitches",
+            "Various stability improvements",
         ],
     },
     {
@@ -471,7 +474,12 @@ const HOME_TIPS: readonly string[] = ["Quick-Spectate a pawn by pressing [TAB] w
 "Invite friends and enable PositionTriangles to teach them lineups.",
 "You can export a replay to save it for future sessions or to share the file.",
 "Share your favorite lineups on CSAFAP HUB.",
-"Enable SPOTTED to see how map geometry and clever positioning affects peeking."
+"Enable SPOTTED to see how map geometry and clever positioning affects peeking.",
+"Enable the STRAFE graph to see how many perfs you can hit a row.",
+"You don't want to open the toolbar with [RELOAD]? Turn it off in the settings and bind 'prac_toolbar 1' to a key.",
+"See how good in sync your counter-strafing and shooting is with the STRAFE graph. Become a 34% maxxing pro.",
+"Bind 'clearnades' to a key to remove all active grenades.",
+"Find the best lineups and strategies on CSAFAP Hub.",
 ];
 /**
  * HOME page > Links (up to 4, two per row). Each is a pill: the name, `text` (a line or two about it) and under it the
@@ -869,13 +877,13 @@ const CROSSHAIR_CVARS: [name: string, min: number, max: number, answer: string][
 const COMMAND_HELP: [command: string, description: string][] = [
     ["practiceutils", "Show this help."],
     ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
-    ["lineup_scan", "Open scan setup (yaw/pitch/step). Throw a grenade to begin."],
+    ["lineup_scan [on/off]", "Open scan setup (yaw/pitch/step). Throw a grenade to begin."],
     ["lineup_abort", "Abort a running scan (console command — use while scanning)."],
-    ["lineup_menu", "Open/close the lineup results menu."],
+    ["lineup_menu [on/off]", "Open/close the lineup results menu."],
     ["lineup_dump", "Print all found lineups into the console."],
     ["lineup_clear", "Clear all zones and lineup results."],
-    ["rethrow_history", "Open/close the grenade rethrow history menu."],
-    ["csafap_export", "Open/close EXPORT TO CSAFAP: guides you through creating a CSAFAP lineup."],
+    ["rethrow_history [on/off]", "Open/close the grenade rethrow history menu."],
+    ["csafap_export [on/off]", "Open/close EXPORT TO CSAFAP: guides you through creating a CSAFAP lineup."],
     ["screenshot_callback", "Bind it together with your screenshot key, e.g. bind f12 \"<what f12 runs now>; screenshot_callback\": EXPORT TO CSAFAP's photo mode then ends half a second after the screenshot."],
     ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
     ["backpos", "Teleport back to where you were before your last teleport (again: back there)."],
@@ -901,7 +909,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["printspotted [on/off]", "Toggle spotted reporting (who spotted whom first)."],
     ["strafegraph [on/off]", "Toggle the strafe graph (your speed and shots of the last 5 seconds, above the toolbar)."],
     ["clearpos [index]", "Clear saved position(s). Without index clears all."],
-    ["managepos", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
+    ["managepos [on/off]", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
     ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
     ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
     ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
@@ -922,24 +930,24 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["execute_play", "Start the replay of the active recordings, or abort the running one (also its countdown)."],
     ["execute_pause", "Pause / unpause the running replay."],
     ["execute_loop [on/off]", "Toggle LOOP: the replay starts over when it ends or all its bots are dead."],
-    ["execute_manage", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths."],
-    ["execute_import", "Open/close IMPORT REPLAY: loads the replays of a file saved with EXPORT REPLAY."],
-    ["execute_export", "Open/close EXPORT REPLAY: writes all replays to the console, to save them as a file."],
+    ["execute_manage [on/off]", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths."],
+    ["execute_import [on/off]", "Open/close IMPORT REPLAY: loads the replays of a file saved with EXPORT REPLAY."],
+    ["execute_export [on/off]", "Open/close EXPORT REPLAY: writes all replays to the console, to save them as a file."],
     ["execute_clear_last", "Clear the last recorded execute."],
     ["execute_clear_all", "Clear all recorded executes."],
     ["settings [--setting value ...]", "View or change settings."],
     ["settings --addspawn { ... }", "Add/update a custom spawn."],
     ["settings --clearspawns", "Remove all custom spawns for this map."],
-    ["prac_toolbar", "Toggle the on-screen toolbar (bind to a key!)."],
+    ["prac_toolbar [on/off]", "Toggle the on-screen toolbar (bind to a key!)."],
     ["menu_left",  "Navigate left / select previous item in the active menu."],
     ["menu_right", "Navigate right / select next item in the active menu."],
     ["menu_use",   "Activate the selected item in the active menu."],
     ["prac_toolbar_focus", "Toggle toolbar focus row."],
-    ["prac_teleport", "Open/close the Teleport menu directly."],
-    ["prac_settings", "Toggle the fullscreen settings window."],
+    ["prac_teleport [on/off]", "Open/close the Teleport menu directly."],
+    ["prac_settings [on/off]", "Toggle the fullscreen settings window."],
     ["-prac_hud", "Close the toolbar and settings window."],
     ["-practiceutils", "Clean up all entities created by the script."],
-    ["weaponmenu / wmenu", "Open/close the weapon/buy menu. Every player can open its own with .weaponsmenu in the chat."],
+    ["weaponmenu / wmenu [on/off]", "Open/close the weapon/buy menu. Every player can open its own with .weaponsmenu in the chat."],
 ];
 
 // ============================================================================
@@ -1135,10 +1143,15 @@ class TextUtil {
         return undefined;
     }
 
-    /** No argument toggles `currentState`; on / true / 1 / yes switch on, anything else off. */
-    static parseToggleState(argStr: string | null | undefined, currentState: boolean): boolean {
-        if ((argStr ?? "").trim() === "") return !currentState;
+    /** No argument: undefined; on / true / 1 / yes: true, anything else false. */
+    static parseOnOff(argStr: string | null | undefined): boolean | undefined {
+        if ((argStr ?? "").trim() === "") return undefined;
         return TextUtil.parseBool(argStr) === true;
+    }
+
+    /** No argument toggles `currentState`, else `parseOnOff`. */
+    static parseToggleState(argStr: string | null | undefined, currentState: boolean): boolean {
+        return TextUtil.parseOnOff(argStr) ?? !currentState;
     }
 
     static truncateName(name: string | null | undefined, max: number = 16): string {
@@ -1597,6 +1610,13 @@ class Commands {
         });
     }
 
+    /** A menu: `cmd` opens / closes it (`toggle`), `cmd 1` / `cmd 0` (on / off ...) only opens / closes it. */
+    registerMenuCommand(name: string, isOpen: () => boolean, toggle: () => void) {
+        this.registerCommand(name, (argStr) => {
+            if (TextUtil.parseToggleState(argStr, isOpen()) !== isOpen()) toggle();
+        });
+    }
+
     /** A held bot button (crosshair or by name): toggled, or set with 0 / 1. */
     registerBotStateCommand(name: string, anchorState: BotButton, onText: string, offText: string) {
         this.registerCommand(name, (argStr) => {
@@ -1803,7 +1823,7 @@ class Menus {
         for (const [state, hint] of HINTS_BY_PRIORITY) {
             if (STATE_ACCESSORS[state]()) return Menus.hintText(hint);
         }
-        return DEFAULT_HINT;
+        return SETTINGS.reload_open_toolbar.value ? DEFAULT_HINT : "";
     }
 
     /** A hint with a key ("[RELOAD] ...") is for the host only: only the host has the menus. */
@@ -1830,6 +1850,7 @@ class Menus {
 const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>> = {
     xray:                  () => glow.updateAll(),
     toolbar_help:          () => toolbar.refreshSelection(),
+    reload_open_toolbar:   () => hudLayouts.refreshHints(),
     postriangles:          () => markers.applyTriangleVisibility(),
     spawnsquares:          () => markers.applySquareVisibility(),
     noblind:               () => flashbangs.removeBalloons(),
@@ -7966,22 +7987,28 @@ class Toolbar {
         Sounds.play("click");
     }
 
-    /** prac_toolbar: closes the menu in the toolbar's place (not the lineup menus, nor while recording), else the toolbar. */
-    toggle() {
+    /**
+     * prac_toolbar: closes the menu in the toolbar's place (not the lineup menus, nor while recording), else the toolbar.
+     * `on` (prac_toolbar 1 / 0): such a menu closes too, then the toolbar shows / stays closed (also once the buy menu closes).
+     */
+    toggle(on?: boolean) {
         if (Menus.isOpen("settings") || Menus.isOpen("weaponMenu")) return;
-        if (Menus.isAnyOpen("replay")) { replayTransfer.closeMenu(); return; }
-        if (Menus.isActive("recording") || Menus.isAnyOpen("lineup")) return;
-        if (Menus.isOpen("teleport")) { teleportMenu.close(); return; }
+        const back = on !== false;
         const submenu = TOOLBAR_SUBMENUS.find(m => m.open);
-        if (submenu) submenu.closeMenu();
-        else if (this.isOpen) this.close();
-        else this.open();
+        if (Menus.isAnyOpen("replay")) replayTransfer.closeMenu(false, back);
+        else if (Menus.isActive("recording") || Menus.isAnyOpen("lineup")) return;
+        else if (Menus.isOpen("teleport")) { if (back) teleportMenu.close(); else teleportMenu.close(false); }
+        else if (submenu) submenu.closeMenu(back);
+        else if (on === undefined) on = !this.isOpen;
+        if (on === false) this.hidForBuyMenu = false;
+        if (on === true && !this.isOpen) this.open();
+        else if (on === false && this.isOpen) this.close();
     }
 
-    /** The host's keys while no menu is open: [RELOAD] opens; on the toolbar [USE] presses, [RELOAD] goes up a row or closes. */
+    /** The host's keys while no menu is open: [RELOAD] opens (reload_open_toolbar); on the toolbar [USE] presses, [RELOAD] goes up a row or closes. */
     input(pawn: CSPlayerPawn, slot: number) {
         if (!this.isOpen) {
-            if (pawn.WasInputJustPressed(CSInputs.RELOAD)) this.open();
+            if (SETTINGS.reload_open_toolbar.value && pawn.WasInputJustPressed(CSInputs.RELOAD)) this.open();
             return;
         }
         // At a spawn square or position triangle USE teleports there: no toolbar button too.
@@ -9827,16 +9854,16 @@ class ConsoleCommands {
 
     private static registerLineupCommands() {
         commands.registerCommand("lineup_target", ConsoleCommands.lineupTarget);
-        commands.registerCommand("lineup_scan", () => lineupScanMenu.toggleMenu());
+        commands.registerMenuCommand("lineup_scan", () => lineupScanMenu.open, () => lineupScanMenu.toggleMenu());
         commands.registerCommand("lineup_abort", ConsoleCommands.lineupAbort);
-        commands.registerCommand("lineup_menu", () => lineupResultMenu.toggleMenu());
+        commands.registerMenuCommand("lineup_menu", () => lineupResultMenu.open, () => lineupResultMenu.toggleMenu());
         commands.registerCommand("lineup_dump", ConsoleCommands.lineupDump);
         commands.registerCommand("lineup_clear", ConsoleCommands.lineupClear);
     }
 
     private static registerRethrowCommands() {
-        commands.registerCommand("rethrow_history", () => grenadeHistoryMenu.toggleMenu());
-        commands.registerCommand("csafap_export", () => csafapExportMenu.toggleMenu());
+        commands.registerMenuCommand("rethrow_history", () => grenadeHistoryMenu.open, () => grenadeHistoryMenu.toggleMenu());
+        commands.registerMenuCommand("csafap_export", () => csafapExportMenu.open, () => csafapExportMenu.toggleMenu());
         commands.registerCommand("screenshot_callback", () => csafapExportMenu.onScreenshot());
         commands.registerCommand("pu_build_info", (argStr) => csafapExportMenu.onBuildInfo(argStr.trim()));
         commands.registerCommand("rethrow", (argStr) => {
@@ -9853,7 +9880,7 @@ class ConsoleCommands {
         commands.registerCommand("printpos", ConsoleCommands.printPos);
         commands.registerCommand("printplayerpos", ConsoleCommands.printPlayerPos);
         commands.registerCommand("clearpos", ConsoleCommands.clearPos);
-        commands.registerCommand("managepos", () => positionManageMenu.toggleMenu());
+        commands.registerMenuCommand("managepos", () => positionManageMenu.open, () => positionManageMenu.toggleMenu());
         commands.registerCommand("listspawns", ConsoleCommands.listSpawns);
         commands.registerCommand("swap", ConsoleCommands.swapPositions);
         commands.registerCommand("tp", ConsoleCommands.teleportTo);
@@ -9901,9 +9928,9 @@ class ConsoleCommands {
         commands.registerCommand("execute_record",     () => replayRecorder.record());
         commands.registerCommand("execute_play",       () => replayRecorder.replay());
         commands.registerCommand("execute_pause",      () => replayRecorder.pause());
-        commands.registerCommand("execute_manage",     () => replayManageMenu.toggleMenu());
-        commands.registerCommand("execute_import",     () => replayTransfer.toggleImportMenu());
-        commands.registerCommand("execute_export",     () => replayTransfer.toggleExportMenu());
+        commands.registerMenuCommand("execute_manage", () => replayManageMenu.open, () => replayManageMenu.toggleMenu());
+        commands.registerMenuCommand("execute_import", () => replayTransfer.importOpen, () => replayTransfer.toggleImportMenu());
+        commands.registerMenuCommand("execute_export", () => replayTransfer.exportOpen, () => replayTransfer.toggleExportMenu());
         commands.registerCommand("execute_clear_last", () => replayRecorder.clearLast());
         commands.registerCommand("execute_clear_all",  () => replayRecorder.clearAll());
         // `execute_loop` toggles, `execute_loop on` / `off` sets it.
@@ -9911,14 +9938,16 @@ class ConsoleCommands {
     }
 
     private static registerUiCommands() {
-        commands.registerCommand("prac_toolbar",       () => toolbar.toggle());
-        commands.registerCommand("prac_settings",      () => settings.toggleMenu());
+        commands.registerCommand("prac_toolbar",       (argStr) => toolbar.toggle(TextUtil.parseOnOff(argStr)));
+        commands.registerMenuCommand("prac_settings",  () => Menus.isOpen("settings"), () => settings.toggleMenu());
         commands.registerCommand("menu_left",          () => toolbar.move(-1));
         commands.registerCommand("menu_right",         () => toolbar.move(1));
         commands.registerCommand("menu_use",           () => toolbar.activate());
         commands.registerCommand("prac_toolbar_focus", () => toolbar.toggleFocus());
-        commands.registerCommand("prac_teleport",      () => teleportMenu.toggle());
-        for (const alias of ["weaponmenu", "wmenu", "prac_weaponmenu"]) commands.registerCommand(alias, () => weapons.toggleMenu());
+        commands.registerMenuCommand("prac_teleport",  () => teleportMenu.isOpen, () => teleportMenu.toggle());
+        for (const alias of ["weaponmenu", "wmenu", "prac_weaponmenu"]) {
+            commands.registerMenuCommand(alias, () => weapons.isMenuOpen(HOST_SLOT), () => weapons.toggleMenu());
+        }
         // Fired many times per tick by the cfg-remapped mouse axes (+remapmouse); the first argument is the movement.
         commands.registerCommand("pu_mouse_x", (argStr) => overlayMover.addMouseDelta(parseFloat(TextUtil.splitArgs(argStr)[0] ?? ""), 0));
         commands.registerCommand("pu_mouse_y", (argStr) => overlayMover.addMouseDelta(0, parseFloat(TextUtil.splitArgs(argStr)[0] ?? "")));
