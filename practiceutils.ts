@@ -1330,6 +1330,9 @@ class ConsoleFile {
     static readonly READ_START_TIMEOUT_TICKS = 32;
     /** Between "clear" and the first line written. */
     static readonly CLEAR_DELAY_TICKS = 3;
+    /** A shorter file is filled up with empty lines to this many: after a clear the console sometimes shows no text otherwise. */
+    private static readonly MIN_LINES = 100;
+    private static readonly EMPTY_LINE = `echoln " ";`;
     /** The engine's log channels are silenced while writing, so "Save to Log" holds only the file's lines. */
     private static readonly QUIET_COMMANDS = [
         `log_flags General -donotecho`,
@@ -1362,6 +1365,14 @@ class ConsoleFile {
 
     /** A comment line is quoted: unquoted, the console takes "//" for a comment and prints nothing. */
     static writeLine(line: string) { Console.ServerCommand(line.startsWith("//") ? `echoln "${line}"` : `echoln ${line}`); }
+
+    /** After the last of `lineCount` lines: empty ones up to MIN_LINES, as many to a command as fit. */
+    static fillUp(lineCount: number) {
+        const perCommand = Math.floor(ConsoleUtil.MAX_COMMAND_LENGTH / ConsoleFile.EMPTY_LINE.length);
+        for (let missing = ConsoleFile.MIN_LINES - lineCount; missing > 0; missing -= perCommand) {
+            Console.ServerCommand(ConsoleFile.EMPTY_LINE.repeat(Math.min(missing, perCommand)));
+        }
+    }
 
     /** `path` below cfg/. */
     static read(path: string) { Console.ServerCommand(`exec_async "${path}"`); }
@@ -2532,6 +2543,7 @@ class SettingsTransfer {
         this.tickCounter++;
         if (this.exportOpen && this.exportDelayTicks > 0 && --this.exportDelayTicks === 0) {
             for (const line of this.exportLines) ConsoleFile.writeLine(line);
+            ConsoleFile.fillUp(this.exportLines.length);
             ConsoleUtil.hostCommand("showconsole");
         }
         if (this.readPhase === "awaitBegin" && this.tickCounter >= this.readDeadline) {
@@ -7565,7 +7577,9 @@ class ReplayTransfer {
         if (this.exportDelayTicks > 0) { this.exportDelayTicks--; return; }
         const total = this.exportLines.length;
         const end = Math.min(total, this.exportIndex + ReplayTransfer.LINES_PER_TICK);
+        const lastLines = this.exportIndex < end && end === total;
         for (; this.exportIndex < end; this.exportIndex++) ConsoleFile.writeLine(this.exportLines[this.exportIndex]);
+        if (lastLines) ConsoleFile.fillUp(total);
         const layout = hudLayouts.getLayout();
         const barFull = layout ? this.exportBar.advance(layout, 100 * this.exportIndex / Math.max(1, total)) : true;
         // Everything written and the bar full: it shows a moment, then the instructions and the console open.
