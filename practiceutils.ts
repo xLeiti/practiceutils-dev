@@ -408,6 +408,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
         new: [
             "Strafe graph (LOGGING > Strafe): your speed, accuracy, shots and jumps of the last 5s",
             "Keypress overlay toggle in the toolbar (LOGGING > Keypress)",
+            "Console commands for toolbar buttons that had none: clearnades, csafap_export, execute_import and execute_export",
         ],
         changed: [
             "The strafe graph replaces counter-strafe logging; the keypress overlay settings moved to LOGGING",
@@ -804,10 +805,7 @@ const TOOLBAR_BUTTONS = new Map<string, (pawn: CSPlayerPawn | null) => void>([
         players.setNoclip(pawn, on);
         Feedback.click(`> Noclip ${TextUtil.onOff(on)}.`);
     }],
-    ["pu_button_clear_grenades",          () => {
-        GrenadeCatalog.killAll();
-        Feedback.report("> Cleared all grenades.", "feedback");
-    }],
+    ["pu_button_clear_grenades",          () => commands.invokeCommand("clearnades")],
     ["pu_button_repair_props",            () => propRestorer.repairProps()],
     ["pu_button_rethrow_last",            () => commands.invokeCommand("rethrow")],
     ["pu_button_rethrow_smoke",           () => commands.invokeCommand("rethrow", "smoke")],
@@ -877,6 +875,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["lineup_dump", "Print all found lineups into the console."],
     ["lineup_clear", "Clear all zones and lineup results."],
     ["rethrow_history", "Open/close the grenade rethrow history menu."],
+    ["csafap_export", "Open/close EXPORT TO CSAFAP: guides you through creating a CSAFAP lineup."],
     ["screenshot_callback", "Bind it together with your screenshot key, e.g. bind f12 \"<what f12 runs now>; screenshot_callback\": EXPORT TO CSAFAP's photo mode then ends half a second after the screenshot."],
     ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
     ["backpos", "Teleport back to where you were before your last teleport (again: back there)."],
@@ -918,11 +917,14 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["autorepair_props [on/off]", "Toggle Autorepair Props (a recorded map prop is respawned as soon as it breaks)."],
     ["tp [source] <target>", "Teleport source to target (default source is you)."],
     ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
+    ["clearnades", "Clear all grenades, smokes and fires included."],
     ["execute_record", "Start/stop recording an execute."],
     ["execute_play", "Start the replay of the active recordings, or abort the running one (also its countdown)."],
     ["execute_pause", "Pause / unpause the running replay."],
     ["execute_loop [on/off]", "Toggle LOOP: the replay starts over when it ends or all its bots are dead."],
     ["execute_manage", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths."],
+    ["execute_import", "Open/close IMPORT REPLAY: loads the replays of a file saved with EXPORT REPLAY."],
+    ["execute_export", "Open/close EXPORT REPLAY: writes all replays to the console, to save them as a file."],
     ["execute_clear_last", "Clear the last recorded execute."],
     ["execute_clear_all", "Clear all recorded executes."],
     ["settings [--setting value ...]", "View or change settings."],
@@ -7525,6 +7527,10 @@ class ReplayTransfer {
         Sounds.play("click");
     }
 
+    toggleExportMenu() { if (this.exportOpen) this.closeMenu(); else this.openExportMenu(); }
+
+    toggleImportMenu() { if (this.importOpen) this.closeMenu(); else this.openImportMenu(); }
+
     /** Closes whichever menu is open; an import stops (the rest of its file is ignored). `quiet`: no click. */
     closeMenu(quiet: boolean = false, reopenToolbar: boolean = true) {
         if (!this.exportOpen && !this.importOpen) return;
@@ -9816,6 +9822,7 @@ class ConsoleCommands {
 
     private static registerRethrowCommands() {
         commands.registerCommand("rethrow_history", () => grenadeHistoryMenu.toggleMenu());
+        commands.registerCommand("csafap_export", () => csafapExportMenu.toggleMenu());
         commands.registerCommand("screenshot_callback", () => csafapExportMenu.onScreenshot());
         commands.registerCommand("pu_build_info", (argStr) => csafapExportMenu.onBuildInfo(argStr.trim()));
         commands.registerCommand("rethrow", (argStr) => {
@@ -9881,6 +9888,8 @@ class ConsoleCommands {
         commands.registerCommand("execute_play",       () => replayRecorder.replay());
         commands.registerCommand("execute_pause",      () => replayRecorder.pause());
         commands.registerCommand("execute_manage",     () => replayManageMenu.toggleMenu());
+        commands.registerCommand("execute_import",     () => replayTransfer.toggleImportMenu());
+        commands.registerCommand("execute_export",     () => replayTransfer.toggleExportMenu());
         commands.registerCommand("execute_clear_last", () => replayRecorder.clearLast());
         commands.registerCommand("execute_clear_all",  () => replayRecorder.clearAll());
         // `execute_loop` toggles, `execute_loop on` / `off` sets it.
@@ -9911,6 +9920,7 @@ class ConsoleCommands {
     }
 
     private static registerCleanupCommands() {
+        commands.registerCommand("clearnades", ConsoleCommands.clearNades);
         commands.registerCommand("repair_props", () => propRestorer.repairProps());
         commands.registerCommand("list_props", (argStr) => propRestorer.listProps(argStr));
         commands.registerCommand("-prac_hud", ConsoleCommands.closeHud);
@@ -10147,6 +10157,11 @@ class ConsoleCommands {
     private static spectateStop() {
         if (!spectator.hasSessions()) { Console.Log("> Nobody is spectating."); return; }
         spectator.stopAll("command");
+    }
+
+    private static clearNades() {
+        GrenadeCatalog.killAll();
+        Feedback.report("> Cleared all grenades.", "feedback");
     }
 
     private static kickBots() {
