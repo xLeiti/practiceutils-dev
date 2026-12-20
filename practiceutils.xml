@@ -957,7 +957,6 @@
                                 <Button id="pu_feed_filter_flash" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:feed_filter}" /></Button>
                                 <Button id="pu_feed_filter_airtime" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:feed_filter}" /></Button>
                                 <Button id="pu_feed_filter_spotted" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:feed_filter}" /></Button>
-                                <Button id="pu_feed_filter_strafe" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:feed_filter}" /></Button>
                             </Panel>
                             <Panel class="PuFeed__Fill" />
                             <Button id="pu_feed_dump" class="PuSettings__Button PuSettings__Button--small"><Label class="PuSettings__ButtonLabel" text="DUMP TO CONSOLE" /></Button>
@@ -973,243 +972,243 @@
                         </Panel>
                         <Panel id="pu_feed_row_0" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_0" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_0" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_0" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_0" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_0" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_0" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_0" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_0_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_0" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_0" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_1" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_1" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_1" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_1" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_1" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_1" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_1" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_1" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_1_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_1" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_1" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_2" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_2" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_2" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_2" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_2" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_2" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_2" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_2" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_2_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_2" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_2" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_3" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_3" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_3" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_3" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_3" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_3" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_3" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_3" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_3_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_3" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_3" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_4" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_4" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_4" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_4" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_4" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_4" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_4" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_4" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_4_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_4" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_4" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_5" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_5" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_5" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_5" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_5" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_5" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_5" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_5" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_5_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_5" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_5" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_6" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_6" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_6" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_6" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_6" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_6" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_6" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_6" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_6_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_6" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_6" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_7" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_7" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_7" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_7" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_7" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_7" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_7" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_7" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_7_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_7" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_7" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_8" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_8" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_8" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_8" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_8" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_8" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_8" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_8" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_8_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_8" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_8" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_9" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_9" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_9" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_9" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_9" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_9" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_9" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_9" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_9_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_9" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_9" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_10" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_10" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_10" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_10" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_10" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_10" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_10" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_10" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_10_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_10" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_10" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_11" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_11" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_11" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_11" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_11" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_11" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_11" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_11" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_11_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_11" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_11" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_12" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_12" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_12" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_12" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_12" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_12" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_12" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_12" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_12_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_12" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_12" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_13" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_13" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_13" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_13" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_13" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_13" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_13" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_13" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_13_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_13" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_13" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_14" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_14" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_14" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_14" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_14" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_14" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_14" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_14" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_14_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_14" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_14" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_15" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_15" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_15" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_15" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_15" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_15" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_15" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_15" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_15_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_15" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_15" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_16" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_16" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_16" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_16" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_16" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_16" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_16" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_16" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_16_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_16" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_16" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_17" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_17" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_17" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_17" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_17" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_17" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_17" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_17" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_17_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_17" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_17" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_18" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_18" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_18" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_18" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_18" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_18" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_18" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_18" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_18_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_18" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_18" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                         <Panel id="pu_feed_row_19" class="PuFeed__Row Hidden">
                             <Label class="PuFeed__Clock" text="{s:feed_clock}" />
-                            <Label id="pu_feed_time_19" class="PuMessage__Time Hidden" text="{s:feed_time}" />
-                            <Panel id="pu_feed_icon_19" class="PuMessage__Icon" />
-                            <Label id="pu_feed_part_0_19" class="PuMessage__Text Hidden" text="{s:feed_part_0}" />
-                            <Label id="pu_feed_part_1_19" class="PuMessage__Text Hidden" text="{s:feed_part_1}" />
-                            <Label id="pu_feed_part_2_19" class="PuMessage__Text Hidden" text="{s:feed_part_2}" />
-                            <Label id="pu_feed_part_3_19" class="PuMessage__Text Hidden" text="{s:feed_part_3}" />
-                            <Label id="pu_feed_part_4_19" class="PuMessage__Text Hidden" text="{s:feed_part_4}" />
-                            <Panel id="pu_feed_part_4_19_img" class="PuMessage__InlineIcon" />
-                            <Label id="pu_feed_part_5_19" class="PuMessage__Text Hidden" text="{s:feed_part_5}" />
+                            <Label class="PuMessage__Time" text="{s:feed_time}" />
+                            <Panel class="PuMessage__Icon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:feed_part_0}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:feed_part_1}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:feed_part_2}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:feed_part_3}" />
+                            <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:feed_part_4}" />
+                            <Panel id="pu_feed_img_19" class="PuMessage__InlineIcon" />
+                            <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:feed_part_5}" />
                         </Panel>
                     </Panel>
 
@@ -1812,6 +1811,36 @@
         </Panel>
             </Panel>
 
+            <!-- ============================ STRAFE GRAPH MOVE BOX ============================ -->
+            <!-- Where the strafe graph's MOVE box (drawn in practiceutils_graph.xml) is clicked: invisible, moved like the graph. -->
+            <Panel id="pu_sg_mover" class="PuStrafeGraph Hidden" hittest="false">
+                <Panel id="pu_sg_mover_shift_10" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--10" hittest="false">
+                <Panel id="pu_sg_mover_shift_9" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--9" hittest="false">
+                <Panel id="pu_sg_mover_shift_8" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--8" hittest="false">
+                <Panel id="pu_sg_mover_shift_7" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--7" hittest="false">
+                <Panel id="pu_sg_mover_shift_6" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--6" hittest="false">
+                <Panel id="pu_sg_mover_shift_5" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--5" hittest="false">
+                <Panel id="pu_sg_mover_shift_4" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--4" hittest="false">
+                <Panel id="pu_sg_mover_shift_3" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--3" hittest="false">
+                <Panel id="pu_sg_mover_shift_2" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--2" hittest="false">
+                <Panel id="pu_sg_mover_shift_1" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--1" hittest="false">
+                <Panel id="pu_sg_mover_shift_0" class="PuStrafeGraph__Shift PuStrafeGraph__Shift--0" hittest="false">
+                    <Panel class="PuStrafeGraph__Panel" hittest="false">
+                        <Button id="pu_strafe_graph_box" class="PuMoveHit PuStrafeGraph__Box" />
+                    </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+                </Panel>
+            </Panel>
+
             <!-- ============================ TOOLBAR ============================ -->
             <Panel id="pu_toolbar" class="PuToolbar Hidden">
                 <!-- What the selected category / button does (TOOLBAR_HELP); Hidden while its text is empty -->
@@ -2172,9 +2201,14 @@
                                         <Label class="PuToolbar__ButtonLabel" text="Spotted · {s:print_spotted_value}" />
                                     </Button>
                                     <Panel class="PuToolbar__Spacer" />
-                                    <Button id="pu_toggle_print_counterstrafe" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                    <Button id="pu_toggle_keypresses" class="PuToolbar__Button PuToolbar__Button--toggle">
+                                        <Label class="PuToolbar__ButtonLabel PuToolbar__GhostLabel" text="Keypress · SPEC" />
+                                        <Label class="PuToolbar__ButtonLabel" text="Keypress · {s:keypresses_value}" />
+                                    </Button>
+                                    <Panel class="PuToolbar__Spacer" />
+                                    <Button id="pu_toggle_strafe_graph" class="PuToolbar__Button PuToolbar__Button--toggle">
                                         <Label class="PuToolbar__ButtonLabel PuToolbar__GhostLabel" text="Strafe · OFF" />
-                                        <Label class="PuToolbar__ButtonLabel" text="Strafe · {s:print_counterstrafe_value}" />
+                                        <Label class="PuToolbar__ButtonLabel" text="Strafe · {s:strafe_graph_value}" />
                                     </Button>
                                     <Panel class="PuToolbar__Spacer" />
                                 </Panel>
@@ -3218,7 +3252,7 @@
                     <Panel class="PuMenu__Content">
                         <Panel class="PuMenu__Row PuTransfer__BarRowSlim Focused">
                             <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
-                                <Panel id="pu_replay_export_bar_fill" class="PuTransfer__BarFill PuPct PuPct--0" />
+                                <Panel id="pu_replay_export_bar_fill" class="PuTransfer__BarFill PuPct" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -3362,7 +3396,7 @@
                     <Panel class="PuMenu__Content">
                         <Panel class="PuMenu__Row PuTransfer__BarRowSlim Focused">
                             <Panel class="PuTransfer__BarTrack PuTransfer__BarTrack--wide">
-                                <Panel id="pu_replay_import_bar_fill" class="PuTransfer__BarFill PuPct PuPct--0" />
+                                <Panel id="pu_replay_import_bar_fill" class="PuTransfer__BarFill PuPct" />
                             </Panel>
                         </Panel>
                     </Panel>
@@ -3419,230 +3453,230 @@
 
             <Panel id="pu_message_feed" class="PuMessageFeed">
                 <Panel id="pu_message_row_0" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_0" class="PuMessage__Time Hidden" text="{s:message_time_0}" />
-                    <Panel id="pu_message_icon_0" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_0" class="PuMessage__Text" text="{s:message_part_0_0}" />
-                    <Label id="pu_message_part_1_0" class="PuMessage__Text" text="{s:message_part_1_0}" />
-                    <Label id="pu_message_part_2_0" class="PuMessage__Text" text="{s:message_part_2_0}" />
-                    <Label id="pu_message_part_3_0" class="PuMessage__Text" text="{s:message_part_3_0}" />
-                    <Label id="pu_message_part_4_0" class="PuMessage__Text" text="{s:message_part_4_0}" />
-                    <Panel id="pu_message_part_4_0_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_0" class="PuMessage__Text" text="{s:message_part_5_0}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_0" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_1" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_1" class="PuMessage__Time Hidden" text="{s:message_time_1}" />
-                    <Panel id="pu_message_icon_1" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_1" class="PuMessage__Text" text="{s:message_part_0_1}" />
-                    <Label id="pu_message_part_1_1" class="PuMessage__Text" text="{s:message_part_1_1}" />
-                    <Label id="pu_message_part_2_1" class="PuMessage__Text" text="{s:message_part_2_1}" />
-                    <Label id="pu_message_part_3_1" class="PuMessage__Text" text="{s:message_part_3_1}" />
-                    <Label id="pu_message_part_4_1" class="PuMessage__Text" text="{s:message_part_4_1}" />
-                    <Panel id="pu_message_part_4_1_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_1" class="PuMessage__Text" text="{s:message_part_5_1}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_1" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_2" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_2" class="PuMessage__Time Hidden" text="{s:message_time_2}" />
-                    <Panel id="pu_message_icon_2" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_2" class="PuMessage__Text" text="{s:message_part_0_2}" />
-                    <Label id="pu_message_part_1_2" class="PuMessage__Text" text="{s:message_part_1_2}" />
-                    <Label id="pu_message_part_2_2" class="PuMessage__Text" text="{s:message_part_2_2}" />
-                    <Label id="pu_message_part_3_2" class="PuMessage__Text" text="{s:message_part_3_2}" />
-                    <Label id="pu_message_part_4_2" class="PuMessage__Text" text="{s:message_part_4_2}" />
-                    <Panel id="pu_message_part_4_2_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_2" class="PuMessage__Text" text="{s:message_part_5_2}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_2" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_3" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_3" class="PuMessage__Time Hidden" text="{s:message_time_3}" />
-                    <Panel id="pu_message_icon_3" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_3" class="PuMessage__Text" text="{s:message_part_0_3}" />
-                    <Label id="pu_message_part_1_3" class="PuMessage__Text" text="{s:message_part_1_3}" />
-                    <Label id="pu_message_part_2_3" class="PuMessage__Text" text="{s:message_part_2_3}" />
-                    <Label id="pu_message_part_3_3" class="PuMessage__Text" text="{s:message_part_3_3}" />
-                    <Label id="pu_message_part_4_3" class="PuMessage__Text" text="{s:message_part_4_3}" />
-                    <Panel id="pu_message_part_4_3_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_3" class="PuMessage__Text" text="{s:message_part_5_3}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_3" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_4" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_4" class="PuMessage__Time Hidden" text="{s:message_time_4}" />
-                    <Panel id="pu_message_icon_4" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_4" class="PuMessage__Text" text="{s:message_part_0_4}" />
-                    <Label id="pu_message_part_1_4" class="PuMessage__Text" text="{s:message_part_1_4}" />
-                    <Label id="pu_message_part_2_4" class="PuMessage__Text" text="{s:message_part_2_4}" />
-                    <Label id="pu_message_part_3_4" class="PuMessage__Text" text="{s:message_part_3_4}" />
-                    <Label id="pu_message_part_4_4" class="PuMessage__Text" text="{s:message_part_4_4}" />
-                    <Panel id="pu_message_part_4_4_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_4" class="PuMessage__Text" text="{s:message_part_5_4}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_4" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_5" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_5" class="PuMessage__Time Hidden" text="{s:message_time_5}" />
-                    <Panel id="pu_message_icon_5" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_5" class="PuMessage__Text" text="{s:message_part_0_5}" />
-                    <Label id="pu_message_part_1_5" class="PuMessage__Text" text="{s:message_part_1_5}" />
-                    <Label id="pu_message_part_2_5" class="PuMessage__Text" text="{s:message_part_2_5}" />
-                    <Label id="pu_message_part_3_5" class="PuMessage__Text" text="{s:message_part_3_5}" />
-                    <Label id="pu_message_part_4_5" class="PuMessage__Text" text="{s:message_part_4_5}" />
-                    <Panel id="pu_message_part_4_5_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_5" class="PuMessage__Text" text="{s:message_part_5_5}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_5" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_6" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_6" class="PuMessage__Time Hidden" text="{s:message_time_6}" />
-                    <Panel id="pu_message_icon_6" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_6" class="PuMessage__Text" text="{s:message_part_0_6}" />
-                    <Label id="pu_message_part_1_6" class="PuMessage__Text" text="{s:message_part_1_6}" />
-                    <Label id="pu_message_part_2_6" class="PuMessage__Text" text="{s:message_part_2_6}" />
-                    <Label id="pu_message_part_3_6" class="PuMessage__Text" text="{s:message_part_3_6}" />
-                    <Label id="pu_message_part_4_6" class="PuMessage__Text" text="{s:message_part_4_6}" />
-                    <Panel id="pu_message_part_4_6_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_6" class="PuMessage__Text" text="{s:message_part_5_6}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_6" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_7" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_7" class="PuMessage__Time Hidden" text="{s:message_time_7}" />
-                    <Panel id="pu_message_icon_7" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_7" class="PuMessage__Text" text="{s:message_part_0_7}" />
-                    <Label id="pu_message_part_1_7" class="PuMessage__Text" text="{s:message_part_1_7}" />
-                    <Label id="pu_message_part_2_7" class="PuMessage__Text" text="{s:message_part_2_7}" />
-                    <Label id="pu_message_part_3_7" class="PuMessage__Text" text="{s:message_part_3_7}" />
-                    <Label id="pu_message_part_4_7" class="PuMessage__Text" text="{s:message_part_4_7}" />
-                    <Panel id="pu_message_part_4_7_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_7" class="PuMessage__Text" text="{s:message_part_5_7}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_7" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_8" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_8" class="PuMessage__Time Hidden" text="{s:message_time_8}" />
-                    <Panel id="pu_message_icon_8" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_8" class="PuMessage__Text" text="{s:message_part_0_8}" />
-                    <Label id="pu_message_part_1_8" class="PuMessage__Text" text="{s:message_part_1_8}" />
-                    <Label id="pu_message_part_2_8" class="PuMessage__Text" text="{s:message_part_2_8}" />
-                    <Label id="pu_message_part_3_8" class="PuMessage__Text" text="{s:message_part_3_8}" />
-                    <Label id="pu_message_part_4_8" class="PuMessage__Text" text="{s:message_part_4_8}" />
-                    <Panel id="pu_message_part_4_8_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_8" class="PuMessage__Text" text="{s:message_part_5_8}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_8" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_9" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_9" class="PuMessage__Time Hidden" text="{s:message_time_9}" />
-                    <Panel id="pu_message_icon_9" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_9" class="PuMessage__Text" text="{s:message_part_0_9}" />
-                    <Label id="pu_message_part_1_9" class="PuMessage__Text" text="{s:message_part_1_9}" />
-                    <Label id="pu_message_part_2_9" class="PuMessage__Text" text="{s:message_part_2_9}" />
-                    <Label id="pu_message_part_3_9" class="PuMessage__Text" text="{s:message_part_3_9}" />
-                    <Label id="pu_message_part_4_9" class="PuMessage__Text" text="{s:message_part_4_9}" />
-                    <Panel id="pu_message_part_4_9_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_9" class="PuMessage__Text" text="{s:message_part_5_9}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_9" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_10" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_10" class="PuMessage__Time Hidden" text="{s:message_time_10}" />
-                    <Panel id="pu_message_icon_10" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_10" class="PuMessage__Text" text="{s:message_part_0_10}" />
-                    <Label id="pu_message_part_1_10" class="PuMessage__Text" text="{s:message_part_1_10}" />
-                    <Label id="pu_message_part_2_10" class="PuMessage__Text" text="{s:message_part_2_10}" />
-                    <Label id="pu_message_part_3_10" class="PuMessage__Text" text="{s:message_part_3_10}" />
-                    <Label id="pu_message_part_4_10" class="PuMessage__Text" text="{s:message_part_4_10}" />
-                    <Panel id="pu_message_part_4_10_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_10" class="PuMessage__Text" text="{s:message_part_5_10}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_10" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_11" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_11" class="PuMessage__Time Hidden" text="{s:message_time_11}" />
-                    <Panel id="pu_message_icon_11" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_11" class="PuMessage__Text" text="{s:message_part_0_11}" />
-                    <Label id="pu_message_part_1_11" class="PuMessage__Text" text="{s:message_part_1_11}" />
-                    <Label id="pu_message_part_2_11" class="PuMessage__Text" text="{s:message_part_2_11}" />
-                    <Label id="pu_message_part_3_11" class="PuMessage__Text" text="{s:message_part_3_11}" />
-                    <Label id="pu_message_part_4_11" class="PuMessage__Text" text="{s:message_part_4_11}" />
-                    <Panel id="pu_message_part_4_11_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_11" class="PuMessage__Text" text="{s:message_part_5_11}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_11" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_12" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_12" class="PuMessage__Time Hidden" text="{s:message_time_12}" />
-                    <Panel id="pu_message_icon_12" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_12" class="PuMessage__Text" text="{s:message_part_0_12}" />
-                    <Label id="pu_message_part_1_12" class="PuMessage__Text" text="{s:message_part_1_12}" />
-                    <Label id="pu_message_part_2_12" class="PuMessage__Text" text="{s:message_part_2_12}" />
-                    <Label id="pu_message_part_3_12" class="PuMessage__Text" text="{s:message_part_3_12}" />
-                    <Label id="pu_message_part_4_12" class="PuMessage__Text" text="{s:message_part_4_12}" />
-                    <Panel id="pu_message_part_4_12_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_12" class="PuMessage__Text" text="{s:message_part_5_12}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_12" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_13" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_13" class="PuMessage__Time Hidden" text="{s:message_time_13}" />
-                    <Panel id="pu_message_icon_13" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_13" class="PuMessage__Text" text="{s:message_part_0_13}" />
-                    <Label id="pu_message_part_1_13" class="PuMessage__Text" text="{s:message_part_1_13}" />
-                    <Label id="pu_message_part_2_13" class="PuMessage__Text" text="{s:message_part_2_13}" />
-                    <Label id="pu_message_part_3_13" class="PuMessage__Text" text="{s:message_part_3_13}" />
-                    <Label id="pu_message_part_4_13" class="PuMessage__Text" text="{s:message_part_4_13}" />
-                    <Panel id="pu_message_part_4_13_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_13" class="PuMessage__Text" text="{s:message_part_5_13}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_13" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_14" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_14" class="PuMessage__Time Hidden" text="{s:message_time_14}" />
-                    <Panel id="pu_message_icon_14" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_14" class="PuMessage__Text" text="{s:message_part_0_14}" />
-                    <Label id="pu_message_part_1_14" class="PuMessage__Text" text="{s:message_part_1_14}" />
-                    <Label id="pu_message_part_2_14" class="PuMessage__Text" text="{s:message_part_2_14}" />
-                    <Label id="pu_message_part_3_14" class="PuMessage__Text" text="{s:message_part_3_14}" />
-                    <Label id="pu_message_part_4_14" class="PuMessage__Text" text="{s:message_part_4_14}" />
-                    <Panel id="pu_message_part_4_14_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_14" class="PuMessage__Text" text="{s:message_part_5_14}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_14" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_15" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_15" class="PuMessage__Time Hidden" text="{s:message_time_15}" />
-                    <Panel id="pu_message_icon_15" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_15" class="PuMessage__Text" text="{s:message_part_0_15}" />
-                    <Label id="pu_message_part_1_15" class="PuMessage__Text" text="{s:message_part_1_15}" />
-                    <Label id="pu_message_part_2_15" class="PuMessage__Text" text="{s:message_part_2_15}" />
-                    <Label id="pu_message_part_3_15" class="PuMessage__Text" text="{s:message_part_3_15}" />
-                    <Label id="pu_message_part_4_15" class="PuMessage__Text" text="{s:message_part_4_15}" />
-                    <Panel id="pu_message_part_4_15_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_15" class="PuMessage__Text" text="{s:message_part_5_15}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_15" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_16" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_16" class="PuMessage__Time Hidden" text="{s:message_time_16}" />
-                    <Panel id="pu_message_icon_16" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_16" class="PuMessage__Text" text="{s:message_part_0_16}" />
-                    <Label id="pu_message_part_1_16" class="PuMessage__Text" text="{s:message_part_1_16}" />
-                    <Label id="pu_message_part_2_16" class="PuMessage__Text" text="{s:message_part_2_16}" />
-                    <Label id="pu_message_part_3_16" class="PuMessage__Text" text="{s:message_part_3_16}" />
-                    <Label id="pu_message_part_4_16" class="PuMessage__Text" text="{s:message_part_4_16}" />
-                    <Panel id="pu_message_part_4_16_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_16" class="PuMessage__Text" text="{s:message_part_5_16}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_16" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_17" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_17" class="PuMessage__Time Hidden" text="{s:message_time_17}" />
-                    <Panel id="pu_message_icon_17" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_17" class="PuMessage__Text" text="{s:message_part_0_17}" />
-                    <Label id="pu_message_part_1_17" class="PuMessage__Text" text="{s:message_part_1_17}" />
-                    <Label id="pu_message_part_2_17" class="PuMessage__Text" text="{s:message_part_2_17}" />
-                    <Label id="pu_message_part_3_17" class="PuMessage__Text" text="{s:message_part_3_17}" />
-                    <Label id="pu_message_part_4_17" class="PuMessage__Text" text="{s:message_part_4_17}" />
-                    <Panel id="pu_message_part_4_17_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_17" class="PuMessage__Text" text="{s:message_part_5_17}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_17" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_18" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_18" class="PuMessage__Time Hidden" text="{s:message_time_18}" />
-                    <Panel id="pu_message_icon_18" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_18" class="PuMessage__Text" text="{s:message_part_0_18}" />
-                    <Label id="pu_message_part_1_18" class="PuMessage__Text" text="{s:message_part_1_18}" />
-                    <Label id="pu_message_part_2_18" class="PuMessage__Text" text="{s:message_part_2_18}" />
-                    <Label id="pu_message_part_3_18" class="PuMessage__Text" text="{s:message_part_3_18}" />
-                    <Label id="pu_message_part_4_18" class="PuMessage__Text" text="{s:message_part_4_18}" />
-                    <Panel id="pu_message_part_4_18_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_18" class="PuMessage__Text" text="{s:message_part_5_18}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_18" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
                 <Panel id="pu_message_row_19" class="PuMessageFeed__Row">
-                    <Label id="pu_message_time_19" class="PuMessage__Time Hidden" text="{s:message_time_19}" />
-                    <Panel id="pu_message_icon_19" class="PuMessage__Icon" />
-                    <Label id="pu_message_part_0_19" class="PuMessage__Text" text="{s:message_part_0_19}" />
-                    <Label id="pu_message_part_1_19" class="PuMessage__Text" text="{s:message_part_1_19}" />
-                    <Label id="pu_message_part_2_19" class="PuMessage__Text" text="{s:message_part_2_19}" />
-                    <Label id="pu_message_part_3_19" class="PuMessage__Text" text="{s:message_part_3_19}" />
-                    <Label id="pu_message_part_4_19" class="PuMessage__Text" text="{s:message_part_4_19}" />
-                    <Panel id="pu_message_part_4_19_img" class="PuMessage__InlineIcon" />
-                    <Label id="pu_message_part_5_19" class="PuMessage__Text" text="{s:message_part_5_19}" />
+                    <Label class="PuMessage__Time" text="{s:message_time}" />
+                    <Panel class="PuMessage__Icon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part0" text="{s:message_part_0}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part1" text="{s:message_part_1}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part2" text="{s:message_part_2}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part3" text="{s:message_part_3}" />
+                    <Label class="PuMessage__Text PuMessage__Text--part4" text="{s:message_part_4}" />
+                    <Panel id="pu_message_img_19" class="PuMessage__InlineIcon" />
+                    <Label class="PuMessage__Text PuMessage__Text--part5" text="{s:message_part_5}" />
                 </Panel>
             </Panel>
 
             <!-- ============================ KEYPRESS OVERLAY (setting: keypresses) ============================ -->
-            <!-- Full-screen click catcher, only visible while the overlay is picked up (click anywhere = drop) -->
-            <Button id="pu_keys_catcher" class="PuKeysCatcher" />
+            <!-- MOVE: full-screen click catcher, only visible while an overlay is picked up (click anywhere = drop) -->
+            <Button id="pu_move_catcher" class="PuMoveCatcher" />
             <Panel id="pu_keys" class="PuKeys Hidden" hittest="false">
                 <Panel class="PuKeys__YStack" hittest="false">
                     <Panel id="pu_keys_y_bit_0" class="PuKeys__YBit PuKeys__YBit--0" hittest="false" />
@@ -3986,8 +4020,8 @@
                                 <Label class="PuMouseButton__Sub" text="attack2" />
                             </Panel>
                         </Panel>
-                        <Button id="pu_keys_box" class="PuKeys__Box">
-                            <Label class="PuKeys__BoxLabel" text="{s:keys_pos}" />
+                        <Button id="pu_keys_box" class="PuMoveBox PuKeys__Box">
+                            <Label class="PuMoveBox__Label" text="{s:move_pos}" />
                         </Button>
                     </Panel>
                 </Panel>

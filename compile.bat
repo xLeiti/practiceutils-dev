@@ -5,6 +5,7 @@ set "RC=..\..\..\..\game\bin\win64\resourcecompiler.exe"
 
 "%RC%" -i "practiceutils.js"
 "%RC%" -i "practiceutils.xml"
+"%RC%" -i "practiceutils_graph.xml"
 "%RC%" -i "practiceutils.css"
 
 if exist "sounds" (
