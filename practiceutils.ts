@@ -412,6 +412,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
         changed: [
             "The strafe graph replaces counter-strafe logging; the keypress overlay settings moved to LOGGING",
             "The toolbar makes way for the buy menu and comes back when it closes",
+            "EXPORT TO CSAFAP reads your crosshair with fewer, shorter commands that no longer show up in the console's autocomplete",
         ],
         fixed: [
             "Loading bar and TP menu glitches, and better HUD stability",
@@ -842,26 +843,28 @@ const TOOLBAR_BUTTONS = new Map<string, (pawn: CSPlayerPawn | null) => void>([
 
 /**
  * The host's crosshair cvars a static cross (cl_crosshairstyle 4) uses, read when EXPORT TO CSAFAP opens (CrosshairReader),
- * in this order, and the whole numbers each is read for. The style 2 ones (cl_crosshair_dynamic_*) don't change a static cross.
+ * in this order, the whole numbers each is read for and the command answering its value: one character, 2 bytes in UTF-8
+ * (short lines; nobody types it, autocomplete doesn't offer it). The style 2 ones (cl_crosshair_dynamic_*) don't change a
+ * static cross.
  */
-const CROSSHAIR_CVARS: [name: string, min: number, max: number][] = [
-    ["cl_crosshair_screen_height", 240, 4320],
-    ["cl_crosshair_drawoutline", 0, 2],
-    ["cl_crosshair_gap", 0, 100],               // below 0 looks like 0, above 100 makes no sense: not found, 0 is used
-    ["cl_crosshair_length", 0, 255],
-    ["cl_crosshair_recoil", 0, 1],
-    ["cl_crosshair_t", 0, 1],
-    ["cl_crosshair_thickness", 0, 32],
-    ["cl_crosshaircolor_a", 0, 255],
-    ["cl_crosshaircolor_b", 0, 255],
-    ["cl_crosshaircolor_g", 0, 255],
-    ["cl_crosshaircolor_r", 0, 255],
-    ["cl_crosshairdot", 0, 1],
-    ["cl_crosshairoutline_a", 0, 255],
-    ["cl_crosshairoutline_b", 0, 255],
-    ["cl_crosshairoutline_g", 0, 255],
-    ["cl_crosshairoutline_r", 0, 255],
-    ["cl_crosshairstyle", 0, 9],
+const CROSSHAIR_CVARS: [name: string, min: number, max: number, answer: string][] = [
+    ["cl_crosshair_screen_height", 240, 4320, "ɐ"],
+    ["cl_crosshair_drawoutline", 0, 2, "ɒ"],
+    ["cl_crosshair_gap", 0, 100, "ɘ"],               // below 0 looks like 0, above 100 makes no sense: not found, 0 is used
+    ["cl_crosshair_length", 0, 255, "ɚ"],
+    ["cl_crosshair_recoil", 0, 1, "ɜ"],
+    ["cl_crosshair_t", 0, 1, "ɝ"],
+    ["cl_crosshair_thickness", 0, 32, "ɞ"],
+    ["cl_crosshaircolor_a", 0, 255, "ɟ"],
+    ["cl_crosshaircolor_b", 0, 255, "ɡ"],
+    ["cl_crosshaircolor_g", 0, 255, "ɢ"],
+    ["cl_crosshaircolor_r", 0, 255, "ɤ"],
+    ["cl_crosshairdot", 0, 1, "ɥ"],
+    ["cl_crosshairoutline_a", 0, 255, "ɦ"],
+    ["cl_crosshairoutline_b", 0, 255, "ɧ"],
+    ["cl_crosshairoutline_g", 0, 255, "ɪ"],
+    ["cl_crosshairoutline_r", 0, 255, "ɫ"],
+    ["cl_crosshairstyle", 0, 9, "ɬ"],
 ];
 
 
@@ -1142,6 +1145,16 @@ class TextUtil {
     }
 
     static onOff(on: boolean): "ON" | "OFF" { return on ? "ON" : "OFF"; }
+
+    /** `text`'s UTF-8 bytes: the console's limits count bytes. */
+    static byteLength(text: string): number {
+        let bytes = 0;
+        for (const ch of text) {
+            const code = ch.codePointAt(0)!;
+            bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+        }
+        return bytes;
+    }
 
     /** "n / total", `n` padded with non-breaking spaces to the digits of `total`: in a mono font the "/" stays put. */
     static ofTotal(n: number, total: number): string {
@@ -9633,14 +9646,17 @@ class HudClickRouter {
 
 /**
  * Reads the host's crosshair (CROSSHAIR_CVARS) when EXPORT TO CSAFAP opens, for photo mode. Scripts can't read client cvars,
- * so `toggle <cvar> ";xm <t>" v1 ";xc<i> v1" v2 ...` does: the entry after the current value runs xc<i> with it (a value
- * that isn't listed runs xm and the cvar keeps it). Toggles of up to MAX_ARGS values go out BATCH_CHARACTERS per tick;
- * the Console log channel is quiet meanwhile unless debug mode is on.
+ * so `toggle <cvar> ";ɭ <t>" v1 ";<answer> v1" v2 ...` does: the entry after the current value runs the cvar's answer with
+ * it (a value that isn't listed runs MISS_COMMAND, the cvar keeps it). Numbers in answers are base 36 (shorter); BATCH_BYTES
+ * go out a tick, the Console log channel quiet meanwhile unless debug mode is on.
  */
 class CrosshairReader {
+    /** Answers a toggle that doesn't list the cvar's value, with the toggle's number. */
+    static readonly MISS_COMMAND = "ɭ";
+    /** Arguments a console line holds at most. */
     private static readonly MAX_ARGS = 64;
-    /** The game ran the first 67 toggles (33,155 characters) sent in one tick and dropped the rest: about half of that per tick. */
-    private static readonly BATCH_CHARACTERS = 16000;
+    /** The game ran the first 67 toggles (33,155 bytes) sent in one tick and dropped the rest: about half of that per tick. */
+    private static readonly BATCH_BYTES = 16000;
     /** No answer for this long after the last batch: what came back is all there is. */
     private static readonly TIMEOUT_TICKS = 128;
 
@@ -9662,20 +9678,23 @@ class CrosshairReader {
     /** The toggles that read every cvar of CROSSHAIR_CVARS. */
     static buildToggles(): CrosshairToggle[] {
         const toggles: CrosshairToggle[] = [];
-        CROSSHAIR_CVARS.forEach(([name, min, max], cvar) => {
+        CROSSHAIR_CVARS.forEach(([name, min, max, answer], cvar) => {
             let value = min;
             while (value <= max) {
                 const from = value;
-                let line = `toggle ${name} ";xm ${toggles.length}"`;
+                let line = `toggle ${name} ";${CrosshairReader.MISS_COMMAND} ${toggles.length.toString(36)}"`;
+                let bytes = TextUtil.byteLength(line);
                 let args = 3;
                 while (value <= max) {
-                    const pair = ` ${value} ";xc${cvar} ${value}"`;
-                    if (args + 2 > CrosshairReader.MAX_ARGS || line.length + pair.length > ConsoleUtil.MAX_COMMAND_LENGTH) break;
+                    const pair = ` ${value} ";${answer} ${value.toString(36)}"`;
+                    const pairBytes = TextUtil.byteLength(pair);
+                    if (args + 2 > CrosshairReader.MAX_ARGS || bytes + pairBytes > ConsoleUtil.MAX_COMMAND_LENGTH) break;
                     line += pair;
+                    bytes += pairBytes;
                     args += 2;
                     value++;
                 }
-                toggles.push({ line, cvar, from, to: value - 1 });
+                toggles.push({ line, bytes, cvar, from, to: value - 1 });
             }
         });
         return toggles;
@@ -9697,30 +9716,30 @@ class CrosshairReader {
         this.sendBatch();
     }
 
-    /** The next toggles, up to BATCH_CHARACTERS (at least one). */
+    /** The next toggles, up to BATCH_BYTES (at least one). */
     private sendBatch() {
-        let characters = 0;
+        let bytes = 0;
         while (this.next < this.toggles.length) {
-            const line = this.toggles[this.next].line;
-            if (characters > 0 && characters + line.length > CrosshairReader.BATCH_CHARACTERS) break;
-            characters += line.length;
-            Console.ServerCommand(line);
+            const toggle = this.toggles[this.next];
+            if (bytes > 0 && bytes + toggle.bytes > CrosshairReader.BATCH_BYTES) break;
+            bytes += toggle.bytes;
+            Console.ServerCommand(toggle.line);
             this.next++;
         }
         this.lastBatchTick = this.ticks;
     }
 
-    /** xc<cvar> <value>: the cvar has this value (its toggle is the one listing it). */
-    onValue(cvar: number, value: string) {
-        if (!this.running) return;
-        this.values[cvar] = value;
-        const n = parseInt(value, 10);
-        this.answer(this.toggles.findIndex(t => t.cvar === cvar && t.from <= n && n <= t.to));
+    /** The cvar's answer: it has this value (base 36; its toggle is the one listing it). */
+    onValue(cvar: number, arg: string) {
+        const value = parseInt(arg, 36);
+        if (!this.running || Number.isNaN(value)) return;
+        this.values[cvar] = String(value);
+        this.answer(this.toggles.findIndex(t => t.cvar === cvar && t.from <= value && value <= t.to));
     }
 
-    /** xm <toggle>: the cvar's value isn't in that toggle. */
+    /** MISS_COMMAND <toggle> (base 36): the cvar's value isn't in that toggle. */
     onMiss(toggle: string) {
-        if (this.running) this.answer(parseInt(toggle, 10));
+        if (this.running) this.answer(parseInt(toggle, 36));
     }
 
     /** Every tick: the next batch; gives up TIMEOUT_TICKS after the last one. */
@@ -9753,8 +9772,8 @@ class CrosshairReader {
         if (!complete) Console.Log("> EXPORT TO CSAFAP: your crosshair could not be read completely, so the pictures keep it.");
         if (!SETTINGS.debugmode.value) return;
         const debug = (text: string) => ConsoleUtil.debug(`[crosshair] ${text}`);
-        const characters = this.toggles.reduce((n, t) => n + t.line.length, 0);
-        debug(`${this.toggles.length} toggles (${characters} characters) sent over ${this.lastBatchTick + 1} ticks, `
+        const bytes = this.toggles.reduce((n, t) => n + t.bytes, 0);
+        debug(`${this.toggles.length} toggles (${bytes} bytes) sent over ${this.lastBatchTick + 1} ticks, `
             + `${this.answered.size} answered, the last ${this.lastAnswerTick} ticks after the first batch.`);
         CROSSHAIR_CVARS.forEach(([name], i) => debug(`${name} = ${this.values[i] ?? "(not read)"}`));
         const silent = this.toggles.filter((_, i) => !this.answered.has(i)).map(t => `${CROSSHAIR_CVARS[t.cvar][0]} ${t.from}-${t.to}`);
@@ -9764,8 +9783,8 @@ class CrosshairReader {
     }
 }
 
-/** One toggle of CrosshairReader: it lists the values from..to of CROSSHAIR_CVARS[cvar]. */
-type CrosshairToggle = { line: string, cvar: number, from: number, to: number };
+/** One toggle of CrosshairReader: it lists the values from..to of CROSSHAIR_CVARS[cvar]; `bytes`: its line's. */
+type CrosshairToggle = { line: string, bytes: number, cvar: number, from: number, to: number };
 
 /** Registers every console command, grouped by topic. Handlers are small static methods. */
 class ConsoleCommands {
@@ -9887,10 +9906,8 @@ class ConsoleCommands {
     }
 
     private static registerCrosshairCommand() {
-        // The answers of CrosshairReader's toggles: xc<i> <value> for CROSSHAIR_CVARS[i], xm <toggle> for a value that isn't
-        // listed (short names: thousands of them).
-        CROSSHAIR_CVARS.forEach((_, i) => commands.registerCommand(`xc${i}`, (argStr) => crosshairReader.onValue(i, argStr.trim())));
-        commands.registerCommand("xm", (argStr) => crosshairReader.onMiss(argStr.trim()));
+        CROSSHAIR_CVARS.forEach(([, , , answer], i) => commands.registerCommand(answer, (argStr) => crosshairReader.onValue(i, argStr.trim())));
+        commands.registerCommand(CrosshairReader.MISS_COMMAND, (argStr) => crosshairReader.onMiss(argStr.trim()));
     }
 
     private static registerCleanupCommands() {
