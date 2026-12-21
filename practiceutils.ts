@@ -406,11 +406,13 @@ type ChangelogEntry = {
 const CHANGELOG: readonly ChangelogEntry[] = [
         {
         version: "2.0.1",
-        date: "UNRELEASED",
+        date: "21. DECEMBER 2026",
         new: [
-            "Strafe graph (LOGGING > Strafe): your speed, accuracy, shots and jumps of the last 5s",
+            "Strafe graph (LOGGING > Strafe): your speed, accuracy, shots, hits and jumps of the last 5s, with top speed and perfs",
             "Keypress overlay toggle in the toolbar (LOGGING > Keypress)",
             "Console commands for toolbar buttons that had none: clearnades, csafap_export, execute_import and execute_export",
+            "LINEUPFINDER: the scan's yaw and pitch range is drawn on screen while you line up the reference throw",
+            "Setting to stop [RELOAD] from opening the toolbar: bind prac_toolbar instead",
         ],
         changed: [
             "The strafe graph replaces counter-strafe logging; the keypress overlay settings moved to LOGGING",
@@ -419,6 +421,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
         ],
         fixed: [
             "Fixed loading bar and TP menu glitches",
+            "Fixed the settings window being cut off on some resolutions",
             "Various stability improvements",
         ],
     },
