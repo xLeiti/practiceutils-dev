@@ -4195,8 +4195,8 @@
     -s2-mix-blend-mode: multiply;
 }
 
-/* A shot at its column's point: Mark--ok a green circle, Mark--miss a red ×. A jump (On): a caret under the data,
-   coloured by the hop (StrafeGraph.hopOf; none: white). */
+/* A shot at its column's point: Mark--ok a green circle, Mark--hit (it hit a player) a green +: the × upright and smaller,
+   Mark--miss a red ×. A jump (On): a caret under the data, coloured by the hop (StrafeGraph.hopOf; none: white). */
 .PuStrafeGraph__Mark
 {
     x: -2.94px;
@@ -4207,10 +4207,12 @@
     transform: translateY( 118px );
 }
 .PuStrafeGraph__Mark--ok,
+.PuStrafeGraph__Mark--hit,
 .PuStrafeGraph__Mark--miss,
 .PuStrafeGraph__Jump.On { visibility: visible; }
 .PuStrafeGraph__Mark--ok .PuStrafeGraph__XEdge,
 .PuStrafeGraph__Mark--ok .PuStrafeGraph__XBar,
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__Dot,
 .PuStrafeGraph__Mark--miss .PuStrafeGraph__Dot { visibility: collapse; }
 .PuStrafeGraph__Dot   { x: 4px; y: -5px; width: 10px; height: 10px; border: 2px solid pu-bg-solid; border-radius: 50%; background-color: pu-green; }
 .PuStrafeGraph__XEdge { x: 1.5px; y: -4px; width: 15px; height: 8px; border-radius: 4px; background-color: pu-bg-solid; }
@@ -4219,6 +4221,12 @@
 .PuStrafeGraph__XBar--a { transform: rotateZ( 45deg ); }
 .PuStrafeGraph__XEdge--b,
 .PuStrafeGraph__XBar--b { transform: rotateZ( -45deg ); }
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XEdge--a,
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XBar--a { transform: rotateZ( 0deg ); }
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XEdge--b,
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XBar--b { transform: rotateZ( 90deg ); }
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XEdge { x: 2.5px; y: -3.5px; width: 13px; height: 7px; border-radius: 3.5px; }
+.PuStrafeGraph__Mark--hit .PuStrafeGraph__XBar { x: 4.5px; y: -1.5px; width: 9px; height: 3px; border-radius: 1.5px; background-color: pu-green; }
 .PuStrafeGraph__Jump
 {
     x: -2.94px;
@@ -4260,8 +4268,9 @@
     );
     -s2-mix-blend-mode: multiply;
 }
-.PuStrafeGraph__Track { x: 5px; y: 35.28px; width: 7px; height: 82.72px; background-color: pu-white-10; }
-.PuStrafeGraph__FillClip { x: 5px; y: 8px; width: 7px; height: 110px; overflow: clip; }
+/* Track and fill reach 1px under the data's bottom, as the line at 0 does (its core 1px each side of its middle). */
+.PuStrafeGraph__Track { x: 5px; y: 35.28px; width: 7px; height: 83.72px; background-color: pu-white-10; }
+.PuStrafeGraph__FillClip { x: 5px; y: 8px; width: 7px; height: 111px; overflow: clip; }
 .PuStrafeGraph__FillFrame { y: -8px; width: 100%; height: 126px; overflow: noclip; }
 .PuStrafeGraph__Level
 {
@@ -4270,10 +4279,18 @@
     transition-duration: 0.031s;
     transition-timing-function: linear;
 }
-.PuStrafeGraph__Fill { width: 100%; height: 110px; background-color: pu-grey-95; }
+.PuStrafeGraph__Fill { width: 100%; height: 111px; background-color: pu-grey-95; }
 .PuStrafeGraph__HeadAnchor { x: 5px; width: 7px; height: 1px; overflow: noclip; }
 .PuStrafeGraph__Head { x: -4px; y: -3.5px; width: 15px; height: 7px; border: 1px solid pu-bg-solid; background-color: pu-grey-95; }
 .PuStrafeGraph__Tick { x: 2px; y: 88.84px; width: 13px; height: 2px; background-color: pu-green; }
+
+/* Over the speed: the top speed in view, in the line's colour at its height (its flags on Max, as the bar's); under it the
+   green hops in a row. Smaller and faded (the outline with them): the speed stays what is read first. */
+.PuStrafeGraph__Max,
+.PuStrafeGraph__Perfs { x: 785px; width: 55px; height: fit-children; flow-children: down; opacity: 0.6; }
+.PuStrafeGraph__Max { y: 33px; }
+.PuStrafeGraph__Perfs { y: 140px; }
+.PuStrafeGraph__SpeedNum--small { font-size: 16px; }
 
 /* The speed right of the bar, u/s under it from the same left edge (a digit more moves only the right end). */
 .PuStrafeGraph__Speed { x: 785px; y: 36px; width: 55px; height: 110px; }
@@ -4635,6 +4652,99 @@
 .PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__Level { y: 24.72px; }
 .PuStrafeGraph__Chunk .PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 { transform: translateY( 43.2px ); }
 .PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__Level { y: 43.2px; }
+.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #ec8644; }
+.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9ad4c; }
+.PuGraphLevel--b2.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #ea9848; }
+.PuGraphLevel--b1.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eb8e46; }
+.PuGraphLevel--b0.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #ec8845; }
+.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ec8344; }
+.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #c75ca4; }
+.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b2.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e6d554; }
+.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e6d053; }
+.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e7c551; }
+.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9b04d; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9ab4b; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9a54a; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #ea9b48; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eb9647; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eb9046; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eb8b45; }
+.PuGraphLevel--b0.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ec8143; }
+.PuGraphLevel--b1.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ed7b42; }
+.PuGraphLevel--b2.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ed7140; }
+.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ef5c3c; }
+.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #dc486c; }
+.PuGraphLevel--b0.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #b170db; }
+.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e6d253; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e7cd52; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e7c851; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e7c250; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e8b84e; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9b34d; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e9a84b; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eaa34a; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #ea9d49; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eb9347; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ec7e43; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ed7942; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ed7341; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ee6e40; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ee643e; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ef5e3c; }
+.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ef593b; }
+.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f14437; }
+.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f23935; }
+.PuGraphLevel--b0.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f23434; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e7ca52; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e8c050; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e8ba4f; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e8b54e; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #eaa049; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ed7641; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ee6b3f; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ee663e; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ef613d; }
+.PuGraphLevel--b0.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ef563b; }
+.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f0513a; }
+.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f14738; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f14137; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f13c36; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f23735; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5 .PuStrafeGraph__MaxNum { color: #e8bd4f; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #ee693f; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f0543a; }
+.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f04f39; }
+.PuGraphLevel--b0.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f04938; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f13f36; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #a878f2; }
+.PuGraphLevel--b0.PuGraphLevel--b1.PuGraphLevel--b2.PuGraphLevel--b3.PuGraphLevel--b4.PuGraphLevel--b5.PuGraphLevel--b6 .PuStrafeGraph__MaxNum { color: #f04c39; }
 .PuGraphSlope0--b0,
 .PuGraphSlope1--b0,
 .PuGraphSlope2--b0,
@@ -9755,3 +9865,960 @@
 .PuGraphSlope29--b0.PuGraphSlope29--b1.PuGraphSlope29--b3.PuGraphSlope29--b6 .PuStrafeGraph__Seg--29,
 .PuGraphSlope30--b0.PuGraphSlope30--b1.PuGraphSlope30--b3.PuGraphSlope30--b6 .PuStrafeGraph__Seg--30,
 .PuGraphSlope31--b0.PuGraphSlope31--b1.PuGraphSlope31--b3.PuGraphSlope31--b6 .PuStrafeGraph__Seg--31 { x: -32.76px; width: 38.26px; transform-origin: 36.76px 2px; transform: rotateZ( 86.65deg ); }
+
+
+/* LINEUP > SCAN's aim window (ScanArea): a # of the yaw range's and the pitch range's lines, 48px past the corners,
+   gold while their row is focused. Its numbers are flags on the root, nested frames add them up (gen_scan_area.py). Behind
+   everything else, for the host only. */
+.PuScanArea { width: 100%; height: 100%; overflow: noclip; visibility: collapse; }
+.PuScanArea.Active { visibility: visible; }
+.PuScanArea__Frame { width: 8192px; height: 8192px; overflow: noclip; }
+.PuScanArea__Center { horizontal-align: center; vertical-align: center; }
+.PuScanArea--noUp .PuScanArea__PitchLine--up,
+.PuScanArea--noDown .PuScanArea__PitchLine--down { visibility: collapse; }
+/* The turning frames: the line's start on the moving frames' centre, turned about it. */
+.PuScanArea__Ray { overflow: noclip; }
+.PuScanArea__Ray--yaw { width: 92px; height: 1608px; transform-origin: 46px 4px; }
+.PuScanArea__Ray--right,
+.PuScanArea__Ray--left { width: 1612px; height: 100px; }
+.PuScanArea__Ray--right { transform-origin: 4px 50px; }
+.PuScanArea__Ray--left { transform-origin: 1608px 50px; }
+.PuScanArea__YawR--coarse,
+.PuScanArea__YawL--coarse { x: 4050px; y: 4092px; }
+.PuScanArea__UpR--coarse,
+.PuScanArea__DownR--coarse { x: 4092px; y: 4046px; }
+.PuScanArea__UpL--coarse,
+.PuScanArea__DownL--coarse { x: 2488px; y: 4046px; }
+/* A line slides along its clip, which starts at the line's start: the length frames put its end there. */
+.PuScanArea__Clip { overflow: clip; }
+.PuScanArea__Clip--yaw { x: 42px; y: 4px; width: 8px; height: 1604px; }
+.PuScanArea__Clip--right,
+.PuScanArea__Clip--left { x: 4px; y: 46px; width: 1604px; height: 8px; }
+.PuScanArea__Len { overflow: noclip; }
+.PuScanArea__Len--yaw { width: 8px; height: 3200px; }
+.PuScanArea__Len--right,
+.PuScanArea__Len--left { width: 3200px; height: 8px; }
+.PuScanArea__LenYawR--base, .PuScanArea__LenYawL--base { y: -1600px; }
+.PuScanArea__LenUpR--base, .PuScanArea__LenDownR--base { x: -1600px; }
+.PuScanArea__LenUpL--base, .PuScanArea__LenDownL--base { x: 4px; }
+.PuScanArea__Line
+{
+    background-color: pu-white;
+    opacity: 0.55;
+    box-shadow: pu-black-82 1px 1px 1px 0px;
+    transition-property: background-color, opacity;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuScanArea__Line--yaw { x: 3px; width: 2px; height: 1600px; }
+.PuScanArea__Line--right,
+.PuScanArea__Line--left { y: 3px; width: 1600px; height: 2px; }
+.PuScanArea__Line--left { x: 1600px; }
+/* The labels: each at 0,0 of its own clipping box (the only label that showed in game sat like that). A yaw line's over
+   its top end, a pitch line's left of its left end. */
+.PuScanArea__LabelBox { width: 80px; height: 28px; overflow: clip; }
+.PuScanArea__LabelBox--yaw { x: 4056px; y: 4064px; }
+.PuScanArea__LabelBox--pitch { x: 4010px; y: 4082px; }
+.PuScanArea__Label
+{
+    width: 80px;
+    height: 28px;
+    font-size: 20px;
+    font-family: Stratum2 Mono, 'Arial Unicode MS';
+    font-weight: bold;
+    color: pu-white;
+    opacity: 0.55;
+    text-shadow: 1px 1px 1px 1 pu-black-82;
+    transition-property: color, opacity;
+    transition-duration: pu-t-fast;
+    transition-timing-function: ease-in-out;
+}
+.PuScanArea__Label--yaw { text-align: center; }
+.PuScanArea__Label--pitch { text-align: right; }
+.PuScanArea--yawFocused .PuScanArea__Line--yaw,
+.PuScanArea--pitchFocused .PuScanArea__Line--right,
+.PuScanArea--pitchFocused .PuScanArea__Line--left { background-color: pu-gold; opacity: 1; }
+.PuScanArea--yawFocused .PuScanArea__Label--yaw,
+.PuScanArea--pitchFocused .PuScanArea__Label--pitch { color: pu-gold; opacity: 1; }
+.PuScanTopX--b0 .PuScanArea__TopXR--b0 { x: 1px; }
+.PuScanTopX--b1 .PuScanArea__TopXR--b1 { x: 2px; }
+.PuScanTopX--b2 .PuScanArea__TopXR--b2 { x: 4px; }
+.PuScanTopX--b3 .PuScanArea__TopXR--b3 { x: 8px; }
+.PuScanTopX--b4 .PuScanArea__TopXR--b4 { x: 16px; }
+.PuScanTopX--b5 .PuScanArea__TopXR--b5 { x: 32px; }
+.PuScanTopX--b6 .PuScanArea__TopXR--b6 { x: 64px; }
+.PuScanTopX--b7 .PuScanArea__TopXR--b7 { x: 128px; }
+.PuScanTopX--b8 .PuScanArea__TopXR--b8 { x: 256px; }
+.PuScanTopX--b9 .PuScanArea__TopXR--b9 { x: 512px; }
+.PuScanTopX--b10 .PuScanArea__TopXR--b10 { x: 1024px; }
+.PuScanTopX--b0 .PuScanArea__TopXL--b0 { x: -1px; }
+.PuScanTopX--b1 .PuScanArea__TopXL--b1 { x: -2px; }
+.PuScanTopX--b2 .PuScanArea__TopXL--b2 { x: -4px; }
+.PuScanTopX--b3 .PuScanArea__TopXL--b3 { x: -8px; }
+.PuScanTopX--b4 .PuScanArea__TopXL--b4 { x: -16px; }
+.PuScanTopX--b5 .PuScanArea__TopXL--b5 { x: -32px; }
+.PuScanTopX--b6 .PuScanArea__TopXL--b6 { x: -64px; }
+.PuScanTopX--b7 .PuScanArea__TopXL--b7 { x: -128px; }
+.PuScanTopX--b8 .PuScanArea__TopXL--b8 { x: -256px; }
+.PuScanTopX--b9 .PuScanArea__TopXL--b9 { x: -512px; }
+.PuScanTopX--b10 .PuScanArea__TopXL--b10 { x: -1024px; }
+.PuScanArea__TopYR--base { y: -1024px; }
+.PuScanTopY--b0 .PuScanArea__TopYR--b0 { y: 1px; }
+.PuScanTopY--b1 .PuScanArea__TopYR--b1 { y: 2px; }
+.PuScanTopY--b2 .PuScanArea__TopYR--b2 { y: 4px; }
+.PuScanTopY--b3 .PuScanArea__TopYR--b3 { y: 8px; }
+.PuScanTopY--b4 .PuScanArea__TopYR--b4 { y: 16px; }
+.PuScanTopY--b5 .PuScanArea__TopYR--b5 { y: 32px; }
+.PuScanTopY--b6 .PuScanArea__TopYR--b6 { y: 64px; }
+.PuScanTopY--b7 .PuScanArea__TopYR--b7 { y: 128px; }
+.PuScanTopY--b8 .PuScanArea__TopYR--b8 { y: 256px; }
+.PuScanTopY--b9 .PuScanArea__TopYR--b9 { y: 512px; }
+.PuScanTopY--b10 .PuScanArea__TopYR--b10 { y: 1024px; }
+.PuScanArea__TopYL--base { y: -1024px; }
+.PuScanTopY--b0 .PuScanArea__TopYL--b0 { y: 1px; }
+.PuScanTopY--b1 .PuScanArea__TopYL--b1 { y: 2px; }
+.PuScanTopY--b2 .PuScanArea__TopYL--b2 { y: 4px; }
+.PuScanTopY--b3 .PuScanArea__TopYL--b3 { y: 8px; }
+.PuScanTopY--b4 .PuScanArea__TopYL--b4 { y: 16px; }
+.PuScanTopY--b5 .PuScanArea__TopYL--b5 { y: 32px; }
+.PuScanTopY--b6 .PuScanArea__TopYL--b6 { y: 64px; }
+.PuScanTopY--b7 .PuScanArea__TopYL--b7 { y: 128px; }
+.PuScanTopY--b8 .PuScanArea__TopYL--b8 { y: 256px; }
+.PuScanTopY--b9 .PuScanArea__TopYL--b9 { y: 512px; }
+.PuScanTopY--b10 .PuScanArea__TopYL--b10 { y: 1024px; }
+.PuScanYawLength--b0 .PuScanArea__LenYawR--b0 { y: 1px; }
+.PuScanYawLength--b1 .PuScanArea__LenYawR--b1 { y: 2px; }
+.PuScanYawLength--b2 .PuScanArea__LenYawR--b2 { y: 4px; }
+.PuScanYawLength--b3 .PuScanArea__LenYawR--b3 { y: 8px; }
+.PuScanYawLength--b4 .PuScanArea__LenYawR--b4 { y: 16px; }
+.PuScanYawLength--b5 .PuScanArea__LenYawR--b5 { y: 32px; }
+.PuScanYawLength--b6 .PuScanArea__LenYawR--b6 { y: 64px; }
+.PuScanYawLength--b7 .PuScanArea__LenYawR--b7 { y: 128px; }
+.PuScanYawLength--b8 .PuScanArea__LenYawR--b8 { y: 256px; }
+.PuScanYawLength--b9 .PuScanArea__LenYawR--b9 { y: 512px; }
+.PuScanYawLength--b10 .PuScanArea__LenYawR--b10 { y: 1024px; }
+.PuScanYawLength--b0 .PuScanArea__LenYawL--b0 { y: 1px; }
+.PuScanYawLength--b1 .PuScanArea__LenYawL--b1 { y: 2px; }
+.PuScanYawLength--b2 .PuScanArea__LenYawL--b2 { y: 4px; }
+.PuScanYawLength--b3 .PuScanArea__LenYawL--b3 { y: 8px; }
+.PuScanYawLength--b4 .PuScanArea__LenYawL--b4 { y: 16px; }
+.PuScanYawLength--b5 .PuScanArea__LenYawL--b5 { y: 32px; }
+.PuScanYawLength--b6 .PuScanArea__LenYawL--b6 { y: 64px; }
+.PuScanYawLength--b7 .PuScanArea__LenYawL--b7 { y: 128px; }
+.PuScanYawLength--b8 .PuScanArea__LenYawL--b8 { y: 256px; }
+.PuScanYawLength--b9 .PuScanArea__LenYawL--b9 { y: 512px; }
+.PuScanYawLength--b10 .PuScanArea__LenYawL--b10 { y: 1024px; }
+.PuScanPitch--b0 .PuScanArea__PitchUp--b0 { y: -1px; }
+.PuScanPitch--b1 .PuScanArea__PitchUp--b1 { y: -2px; }
+.PuScanPitch--b2 .PuScanArea__PitchUp--b2 { y: -4px; }
+.PuScanPitch--b3 .PuScanArea__PitchUp--b3 { y: -8px; }
+.PuScanPitch--b4 .PuScanArea__PitchUp--b4 { y: -16px; }
+.PuScanPitch--b5 .PuScanArea__PitchUp--b5 { y: -32px; }
+.PuScanPitch--b6 .PuScanArea__PitchUp--b6 { y: -64px; }
+.PuScanPitch--b7 .PuScanArea__PitchUp--b7 { y: -128px; }
+.PuScanPitch--b8 .PuScanArea__PitchUp--b8 { y: -256px; }
+.PuScanPitch--b9 .PuScanArea__PitchUp--b9 { y: -512px; }
+.PuScanPitch--b10 .PuScanArea__PitchUp--b10 { y: -1024px; }
+.PuScanPitch--b0 .PuScanArea__PitchDown--b0 { y: 1px; }
+.PuScanPitch--b1 .PuScanArea__PitchDown--b1 { y: 2px; }
+.PuScanPitch--b2 .PuScanArea__PitchDown--b2 { y: 4px; }
+.PuScanPitch--b3 .PuScanArea__PitchDown--b3 { y: 8px; }
+.PuScanPitch--b4 .PuScanArea__PitchDown--b4 { y: 16px; }
+.PuScanPitch--b5 .PuScanArea__PitchDown--b5 { y: 32px; }
+.PuScanPitch--b6 .PuScanArea__PitchDown--b6 { y: 64px; }
+.PuScanPitch--b7 .PuScanArea__PitchDown--b7 { y: 128px; }
+.PuScanPitch--b8 .PuScanArea__PitchDown--b8 { y: 256px; }
+.PuScanPitch--b9 .PuScanArea__PitchDown--b9 { y: 512px; }
+.PuScanPitch--b10 .PuScanArea__PitchDown--b10 { y: 1024px; }
+.PuScanUpLength--b0 .PuScanArea__LenUpR--b0 { x: 1px; }
+.PuScanUpLength--b1 .PuScanArea__LenUpR--b1 { x: 2px; }
+.PuScanUpLength--b2 .PuScanArea__LenUpR--b2 { x: 4px; }
+.PuScanUpLength--b3 .PuScanArea__LenUpR--b3 { x: 8px; }
+.PuScanUpLength--b4 .PuScanArea__LenUpR--b4 { x: 16px; }
+.PuScanUpLength--b5 .PuScanArea__LenUpR--b5 { x: 32px; }
+.PuScanUpLength--b6 .PuScanArea__LenUpR--b6 { x: 64px; }
+.PuScanUpLength--b7 .PuScanArea__LenUpR--b7 { x: 128px; }
+.PuScanUpLength--b8 .PuScanArea__LenUpR--b8 { x: 256px; }
+.PuScanUpLength--b9 .PuScanArea__LenUpR--b9 { x: 512px; }
+.PuScanUpLength--b10 .PuScanArea__LenUpR--b10 { x: 1024px; }
+.PuScanUpLength--b0 .PuScanArea__LenUpL--b0 { x: -1px; }
+.PuScanUpLength--b1 .PuScanArea__LenUpL--b1 { x: -2px; }
+.PuScanUpLength--b2 .PuScanArea__LenUpL--b2 { x: -4px; }
+.PuScanUpLength--b3 .PuScanArea__LenUpL--b3 { x: -8px; }
+.PuScanUpLength--b4 .PuScanArea__LenUpL--b4 { x: -16px; }
+.PuScanUpLength--b5 .PuScanArea__LenUpL--b5 { x: -32px; }
+.PuScanUpLength--b6 .PuScanArea__LenUpL--b6 { x: -64px; }
+.PuScanUpLength--b7 .PuScanArea__LenUpL--b7 { x: -128px; }
+.PuScanUpLength--b8 .PuScanArea__LenUpL--b8 { x: -256px; }
+.PuScanUpLength--b9 .PuScanArea__LenUpL--b9 { x: -512px; }
+.PuScanUpLength--b10 .PuScanArea__LenUpL--b10 { x: -1024px; }
+.PuScanDownLength--b0 .PuScanArea__LenDownR--b0 { x: 1px; }
+.PuScanDownLength--b1 .PuScanArea__LenDownR--b1 { x: 2px; }
+.PuScanDownLength--b2 .PuScanArea__LenDownR--b2 { x: 4px; }
+.PuScanDownLength--b3 .PuScanArea__LenDownR--b3 { x: 8px; }
+.PuScanDownLength--b4 .PuScanArea__LenDownR--b4 { x: 16px; }
+.PuScanDownLength--b5 .PuScanArea__LenDownR--b5 { x: 32px; }
+.PuScanDownLength--b6 .PuScanArea__LenDownR--b6 { x: 64px; }
+.PuScanDownLength--b7 .PuScanArea__LenDownR--b7 { x: 128px; }
+.PuScanDownLength--b8 .PuScanArea__LenDownR--b8 { x: 256px; }
+.PuScanDownLength--b9 .PuScanArea__LenDownR--b9 { x: 512px; }
+.PuScanDownLength--b10 .PuScanArea__LenDownR--b10 { x: 1024px; }
+.PuScanDownLength--b0 .PuScanArea__LenDownL--b0 { x: -1px; }
+.PuScanDownLength--b1 .PuScanArea__LenDownL--b1 { x: -2px; }
+.PuScanDownLength--b2 .PuScanArea__LenDownL--b2 { x: -4px; }
+.PuScanDownLength--b3 .PuScanArea__LenDownL--b3 { x: -8px; }
+.PuScanDownLength--b4 .PuScanArea__LenDownL--b4 { x: -16px; }
+.PuScanDownLength--b5 .PuScanArea__LenDownL--b5 { x: -32px; }
+.PuScanDownLength--b6 .PuScanArea__LenDownL--b6 { x: -64px; }
+.PuScanDownLength--b7 .PuScanArea__LenDownL--b7 { x: -128px; }
+.PuScanDownLength--b8 .PuScanArea__LenDownL--b8 { x: -256px; }
+.PuScanDownLength--b9 .PuScanArea__LenDownL--b9 { x: -512px; }
+.PuScanDownLength--b10 .PuScanArea__LenDownL--b10 { x: -1024px; }
+.PuScanUpLabelX--b0 .PuScanArea__LabelXUp--b0 { x: -1px; }
+.PuScanUpLabelX--b1 .PuScanArea__LabelXUp--b1 { x: -2px; }
+.PuScanUpLabelX--b2 .PuScanArea__LabelXUp--b2 { x: -4px; }
+.PuScanUpLabelX--b3 .PuScanArea__LabelXUp--b3 { x: -8px; }
+.PuScanUpLabelX--b4 .PuScanArea__LabelXUp--b4 { x: -16px; }
+.PuScanUpLabelX--b5 .PuScanArea__LabelXUp--b5 { x: -32px; }
+.PuScanUpLabelX--b6 .PuScanArea__LabelXUp--b6 { x: -64px; }
+.PuScanUpLabelX--b7 .PuScanArea__LabelXUp--b7 { x: -128px; }
+.PuScanUpLabelX--b8 .PuScanArea__LabelXUp--b8 { x: -256px; }
+.PuScanUpLabelX--b9 .PuScanArea__LabelXUp--b9 { x: -512px; }
+.PuScanUpLabelX--b10 .PuScanArea__LabelXUp--b10 { x: -1024px; }
+.PuScanArea__LabelYUp--base { y: -1024px; }
+.PuScanUpLabelY--b0 .PuScanArea__LabelYUp--b0 { y: 1px; }
+.PuScanUpLabelY--b1 .PuScanArea__LabelYUp--b1 { y: 2px; }
+.PuScanUpLabelY--b2 .PuScanArea__LabelYUp--b2 { y: 4px; }
+.PuScanUpLabelY--b3 .PuScanArea__LabelYUp--b3 { y: 8px; }
+.PuScanUpLabelY--b4 .PuScanArea__LabelYUp--b4 { y: 16px; }
+.PuScanUpLabelY--b5 .PuScanArea__LabelYUp--b5 { y: 32px; }
+.PuScanUpLabelY--b6 .PuScanArea__LabelYUp--b6 { y: 64px; }
+.PuScanUpLabelY--b7 .PuScanArea__LabelYUp--b7 { y: 128px; }
+.PuScanUpLabelY--b8 .PuScanArea__LabelYUp--b8 { y: 256px; }
+.PuScanUpLabelY--b9 .PuScanArea__LabelYUp--b9 { y: 512px; }
+.PuScanUpLabelY--b10 .PuScanArea__LabelYUp--b10 { y: 1024px; }
+.PuScanDownLabelX--b0 .PuScanArea__LabelXDown--b0 { x: -1px; }
+.PuScanDownLabelX--b1 .PuScanArea__LabelXDown--b1 { x: -2px; }
+.PuScanDownLabelX--b2 .PuScanArea__LabelXDown--b2 { x: -4px; }
+.PuScanDownLabelX--b3 .PuScanArea__LabelXDown--b3 { x: -8px; }
+.PuScanDownLabelX--b4 .PuScanArea__LabelXDown--b4 { x: -16px; }
+.PuScanDownLabelX--b5 .PuScanArea__LabelXDown--b5 { x: -32px; }
+.PuScanDownLabelX--b6 .PuScanArea__LabelXDown--b6 { x: -64px; }
+.PuScanDownLabelX--b7 .PuScanArea__LabelXDown--b7 { x: -128px; }
+.PuScanDownLabelX--b8 .PuScanArea__LabelXDown--b8 { x: -256px; }
+.PuScanDownLabelX--b9 .PuScanArea__LabelXDown--b9 { x: -512px; }
+.PuScanDownLabelX--b10 .PuScanArea__LabelXDown--b10 { x: -1024px; }
+.PuScanArea__LabelYDown--base { y: -1024px; }
+.PuScanDownLabelY--b0 .PuScanArea__LabelYDown--b0 { y: 1px; }
+.PuScanDownLabelY--b1 .PuScanArea__LabelYDown--b1 { y: 2px; }
+.PuScanDownLabelY--b2 .PuScanArea__LabelYDown--b2 { y: 4px; }
+.PuScanDownLabelY--b3 .PuScanArea__LabelYDown--b3 { y: 8px; }
+.PuScanDownLabelY--b4 .PuScanArea__LabelYDown--b4 { y: 16px; }
+.PuScanDownLabelY--b5 .PuScanArea__LabelYDown--b5 { y: 32px; }
+.PuScanDownLabelY--b6 .PuScanArea__LabelYDown--b6 { y: 64px; }
+.PuScanDownLabelY--b7 .PuScanArea__LabelYDown--b7 { y: 128px; }
+.PuScanDownLabelY--b8 .PuScanArea__LabelYDown--b8 { y: 256px; }
+.PuScanDownLabelY--b9 .PuScanArea__LabelYDown--b9 { y: 512px; }
+.PuScanDownLabelY--b10 .PuScanArea__LabelYDown--b10 { y: 1024px; }
+.PuScanLeanFine--b0 .PuScanArea__YawR--f0 { transform: rotateZ(-0.1deg); }
+.PuScanLeanFine--b1 .PuScanArea__YawR--f1 { transform: rotateZ(-0.2deg); }
+.PuScanLeanFine--b2 .PuScanArea__YawR--f2 { transform: rotateZ(-0.4deg); }
+.PuScanLeanFine--b3 .PuScanArea__YawR--f3 { transform: rotateZ(-0.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3 .PuScanArea__YawR--coarse { transform: rotateZ(90deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4 .PuScanArea__YawR--coarse { transform: rotateZ(88.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawR--coarse { transform: rotateZ(86.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawR--coarse { transform: rotateZ(85.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawR--coarse { transform: rotateZ(83.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(82deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(80.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(78.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(77.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(75.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(74deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(72.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(70.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(69.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawR--coarse { transform: rotateZ(67.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(66deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(64.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(62.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(61.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(59.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(58deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(56.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(54.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(53.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(51.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(50deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(48.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(46.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(45.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(43.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(42deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(40.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(38.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(37.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawR--coarse { transform: rotateZ(35.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(34deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(32.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(30.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(29.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(27.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(26deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(24.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(22.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(21.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(19.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(18deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(16.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(14.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(13.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(11.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(10deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(8.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(6.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(5.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(3.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(0.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-1.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-2.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-4.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-7.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-9.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-10.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-12.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-14deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-15.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-17.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-18.8deg); }
+.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawR--coarse { transform: rotateZ(-20.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-22deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-23.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-25.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-26.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-28.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-30deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-31.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-33.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-34.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-36.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-38deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-39.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-41.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-42.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-44.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-46deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-47.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-49.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-50.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-52.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-54deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-55.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-57.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-58.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-60.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-62deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-63.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-65.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-66.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-68.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-70deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-71.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-73.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-74.8deg); }
+.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-76.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-78deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-79.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-81.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-82.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-84.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-86deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-87.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawR--coarse { transform: rotateZ(-89.2deg); }
+.PuScanLeanFine--b0 .PuScanArea__YawL--f0 { transform: rotateZ(0.1deg); }
+.PuScanLeanFine--b1 .PuScanArea__YawL--f1 { transform: rotateZ(0.2deg); }
+.PuScanLeanFine--b2 .PuScanArea__YawL--f2 { transform: rotateZ(0.4deg); }
+.PuScanLeanFine--b3 .PuScanArea__YawL--f3 { transform: rotateZ(0.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3 .PuScanArea__YawL--coarse { transform: rotateZ(-90deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4 .PuScanArea__YawL--coarse { transform: rotateZ(-88.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawL--coarse { transform: rotateZ(-86.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawL--coarse { transform: rotateZ(-85.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4 .PuScanArea__YawL--coarse { transform: rotateZ(-83.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-82deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-80.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-78.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-77.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-75.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-74deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-72.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-70.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-69.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5 .PuScanArea__YawL--coarse { transform: rotateZ(-67.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-66deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-64.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-62.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-61.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-59.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-58deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-56.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-54.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-53.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-51.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-50deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-48.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-46.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-45.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-43.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-42deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-40.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-38.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-37.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6 .PuScanArea__YawL--coarse { transform: rotateZ(-35.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-34deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-32.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-30.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-29.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-27.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-26deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-24.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-22.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-21.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-19.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-18deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-16.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-14.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-13.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-11.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-10deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-8.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-6.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-5.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-3.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(-0.4deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(1.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(2.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(4.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(7.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(9.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(10.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(12.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(14deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(15.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(17.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(18.8deg); }
+.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b7 .PuScanArea__YawL--coarse { transform: rotateZ(20.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(22deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(23.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(25.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(26.8deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(28.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(30deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(31.6deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(33.2deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(34.8deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(36.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(38deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(39.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(41.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(42.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(44.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(46deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(47.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(49.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(50.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(52.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(54deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(55.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(57.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(58.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(60.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(62deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(63.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(65.2deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(66.8deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b4.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(68.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(70deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(71.6deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(73.2deg); }
+.PuScanLeanCoarse--b3.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(74.8deg); }
+.PuScanLeanCoarse--b4.PuScanLeanCoarse--b5.PuScanLeanCoarse--b6.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(76.4deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b1.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(78deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(79.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b2.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(81.2deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(82.8deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(84.4deg); }
+.PuScanLeanCoarse--b2.PuScanLeanCoarse--b3.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(86deg); }
+.PuScanLeanCoarse--b0.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(87.6deg); }
+.PuScanLeanCoarse--b1.PuScanLeanCoarse--b4.PuScanLeanCoarse--b7.PuScanLeanCoarse--b8 .PuScanArea__YawL--coarse { transform: rotateZ(89.2deg); }
+.PuScanUpTiltFine--b0 .PuScanArea__UpR--f0 { transform: rotateZ(0.1deg); }
+.PuScanUpTiltFine--b1 .PuScanArea__UpR--f1 { transform: rotateZ(0.2deg); }
+.PuScanUpTiltFine--b2 .PuScanArea__UpR--f2 { transform: rotateZ(0.4deg); }
+.PuScanUpTiltFine--b3 .PuScanArea__UpR--f3 { transform: rotateZ(0.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3 .PuScanArea__UpR--coarse { transform: rotateZ(-90deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4 .PuScanArea__UpR--coarse { transform: rotateZ(-88.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpR--coarse { transform: rotateZ(-86.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpR--coarse { transform: rotateZ(-85.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpR--coarse { transform: rotateZ(-83.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-82deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-80.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-78.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-77.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-75.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-74deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-72.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-70.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-69.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpR--coarse { transform: rotateZ(-67.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-66deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-64.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-62.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-61.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-59.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-58deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-56.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-54.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-53.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-51.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-50deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-48.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-46.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-45.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-43.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-42deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-40.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-38.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-37.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpR--coarse { transform: rotateZ(-35.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-34deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-32.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-30.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-29.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-27.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-26deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-24.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-22.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-21.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-19.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-18deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-16.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-14.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-13.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-11.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-10deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-8.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-6.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-5.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-3.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(-0.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(1.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(2.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(4.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(7.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(9.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(10.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(12.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(14deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(15.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(17.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(18.8deg); }
+.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpR--coarse { transform: rotateZ(20.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(22deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(23.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(25.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(26.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(28.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(30deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(31.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(33.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(34.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(36.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(38deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(39.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(41.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(42.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(44.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(46deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(47.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(49.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(50.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(52.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(54deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(55.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(57.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(58.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(60.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(62deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(63.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(65.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(66.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(68.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(70deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(71.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(73.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(74.8deg); }
+.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(76.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(78deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(79.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(81.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(82.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(84.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(86deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(87.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpR--coarse { transform: rotateZ(89.2deg); }
+.PuScanUpTiltFine--b0 .PuScanArea__UpL--f0 { transform: rotateZ(-0.1deg); }
+.PuScanUpTiltFine--b1 .PuScanArea__UpL--f1 { transform: rotateZ(-0.2deg); }
+.PuScanUpTiltFine--b2 .PuScanArea__UpL--f2 { transform: rotateZ(-0.4deg); }
+.PuScanUpTiltFine--b3 .PuScanArea__UpL--f3 { transform: rotateZ(-0.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3 .PuScanArea__UpL--coarse { transform: rotateZ(90deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4 .PuScanArea__UpL--coarse { transform: rotateZ(88.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpL--coarse { transform: rotateZ(86.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpL--coarse { transform: rotateZ(85.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4 .PuScanArea__UpL--coarse { transform: rotateZ(83.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(82deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(80.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(78.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(77.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(75.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(74deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(72.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(70.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(69.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5 .PuScanArea__UpL--coarse { transform: rotateZ(67.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(66deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(64.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(62.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(61.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(59.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(58deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(56.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(54.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(53.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(51.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(50deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(48.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(46.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(45.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(43.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(42deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(40.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(38.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(37.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6 .PuScanArea__UpL--coarse { transform: rotateZ(35.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(34deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(32.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(30.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(29.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(27.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(26deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(24.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(22.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(21.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(19.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(18deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(16.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(14.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(13.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(11.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(10deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(8.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(6.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(5.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(3.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(0.4deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-1.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-2.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-4.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-7.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-9.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-10.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-12.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-14deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-15.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-17.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-18.8deg); }
+.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b7 .PuScanArea__UpL--coarse { transform: rotateZ(-20.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-22deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-23.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-25.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-26.8deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-28.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-30deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-31.6deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-33.2deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-34.8deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-36.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-38deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-39.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-41.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-42.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-44.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-46deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-47.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-49.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-50.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-52.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-54deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-55.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-57.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-58.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-60.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-62deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-63.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-65.2deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-66.8deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-68.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-70deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-71.6deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-73.2deg); }
+.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-74.8deg); }
+.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b5.PuScanUpTiltCoarse--b6.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-76.4deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-78deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-79.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-81.2deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-82.8deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-84.4deg); }
+.PuScanUpTiltCoarse--b2.PuScanUpTiltCoarse--b3.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-86deg); }
+.PuScanUpTiltCoarse--b0.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-87.6deg); }
+.PuScanUpTiltCoarse--b1.PuScanUpTiltCoarse--b4.PuScanUpTiltCoarse--b7.PuScanUpTiltCoarse--b8 .PuScanArea__UpL--coarse { transform: rotateZ(-89.2deg); }
+.PuScanDownTiltFine--b0 .PuScanArea__DownR--f0 { transform: rotateZ(0.1deg); }
+.PuScanDownTiltFine--b1 .PuScanArea__DownR--f1 { transform: rotateZ(0.2deg); }
+.PuScanDownTiltFine--b2 .PuScanArea__DownR--f2 { transform: rotateZ(0.4deg); }
+.PuScanDownTiltFine--b3 .PuScanArea__DownR--f3 { transform: rotateZ(0.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3 .PuScanArea__DownR--coarse { transform: rotateZ(-90deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4 .PuScanArea__DownR--coarse { transform: rotateZ(-88.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownR--coarse { transform: rotateZ(-86.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownR--coarse { transform: rotateZ(-85.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownR--coarse { transform: rotateZ(-83.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-82deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-80.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-78.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-77.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-75.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-74deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-72.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-70.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-69.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownR--coarse { transform: rotateZ(-67.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-66deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-64.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-62.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-61.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-59.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-58deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-56.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-54.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-53.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-51.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-50deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-48.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-46.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-45.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-43.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-42deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-40.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-38.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-37.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownR--coarse { transform: rotateZ(-35.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-34deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-32.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-30.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-29.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-27.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-26deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-24.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-22.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-21.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-19.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-18deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-16.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-14.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-13.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-11.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-10deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-8.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-6.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-5.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-3.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(-0.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(1.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(2.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(4.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(7.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(9.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(10.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(12.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(14deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(15.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(17.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(18.8deg); }
+.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownR--coarse { transform: rotateZ(20.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(22deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(23.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(25.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(26.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(28.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(30deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(31.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(33.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(34.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(36.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(38deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(39.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(41.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(42.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(44.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(46deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(47.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(49.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(50.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(52.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(54deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(55.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(57.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(58.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(60.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(62deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(63.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(65.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(66.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(68.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(70deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(71.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(73.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(74.8deg); }
+.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(76.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(78deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(79.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(81.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(82.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(84.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(86deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(87.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownR--coarse { transform: rotateZ(89.2deg); }
+.PuScanDownTiltFine--b0 .PuScanArea__DownL--f0 { transform: rotateZ(-0.1deg); }
+.PuScanDownTiltFine--b1 .PuScanArea__DownL--f1 { transform: rotateZ(-0.2deg); }
+.PuScanDownTiltFine--b2 .PuScanArea__DownL--f2 { transform: rotateZ(-0.4deg); }
+.PuScanDownTiltFine--b3 .PuScanArea__DownL--f3 { transform: rotateZ(-0.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3 .PuScanArea__DownL--coarse { transform: rotateZ(90deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4 .PuScanArea__DownL--coarse { transform: rotateZ(88.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownL--coarse { transform: rotateZ(86.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownL--coarse { transform: rotateZ(85.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4 .PuScanArea__DownL--coarse { transform: rotateZ(83.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(82deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(80.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(78.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(77.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(75.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(74deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(72.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(70.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(69.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5 .PuScanArea__DownL--coarse { transform: rotateZ(67.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(66deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(64.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(62.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(61.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(59.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(58deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(56.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(54.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(53.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(51.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(50deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(48.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(46.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(45.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(43.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(42deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(40.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(38.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(37.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6 .PuScanArea__DownL--coarse { transform: rotateZ(35.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(34deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(32.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(30.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(29.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(27.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(26deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(24.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(22.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(21.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(19.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(18deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(16.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(14.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(13.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(11.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(10deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(8.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(6.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(5.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(3.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(0.4deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-1.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-2.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-4.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-7.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-9.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-10.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-12.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-14deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-15.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-17.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-18.8deg); }
+.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b7 .PuScanArea__DownL--coarse { transform: rotateZ(-20.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-22deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-23.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-25.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-26.8deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-28.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-30deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-31.6deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-33.2deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-34.8deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-36.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-38deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-39.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-41.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-42.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-44.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-46deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-47.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-49.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-50.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-52.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-54deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-55.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-57.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-58.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-60.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-62deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-63.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-65.2deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-66.8deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-68.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-70deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-71.6deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-73.2deg); }
+.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-74.8deg); }
+.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b5.PuScanDownTiltCoarse--b6.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-76.4deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-78deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-79.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-81.2deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-82.8deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-84.4deg); }
+.PuScanDownTiltCoarse--b2.PuScanDownTiltCoarse--b3.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-86deg); }
+.PuScanDownTiltCoarse--b0.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-87.6deg); }
+.PuScanDownTiltCoarse--b1.PuScanDownTiltCoarse--b4.PuScanDownTiltCoarse--b7.PuScanDownTiltCoarse--b8 .PuScanArea__DownL--coarse { transform: rotateZ(-89.2deg); }

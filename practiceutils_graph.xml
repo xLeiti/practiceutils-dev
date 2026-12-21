@@ -818,6 +818,14 @@
                                     <Label class="PuStrafeGraph__SpeedUnit" text="u/s" />
                                 </Panel>
                             </Panel>
+                            <Panel id="pu_sg_max" class="PuStrafeGraph__Max" hittest="false">
+                                <Label class="PuStrafeGraph__SpeedNum PuStrafeGraph__SpeedNum--small PuStrafeGraph__MaxNum" text="{s:sg_max}" />
+                                <Label class="PuStrafeGraph__SpeedUnit" text="max" />
+                            </Panel>
+                            <Panel class="PuStrafeGraph__Perfs" hittest="false">
+                                <Label class="PuStrafeGraph__SpeedNum PuStrafeGraph__SpeedNum--small" text="{s:sg_perfs}" />
+                                <Label class="PuStrafeGraph__SpeedUnit" text="PERFS" />
+                            </Panel>
                         </Panel>
                         <!-- The MOVE box: drawn here (this layout is on top), clicked in practiceutils.xml's pu_strafe_graph_box. -->
                         <Panel id="pu_sg_box" class="PuMoveBox PuStrafeGraph__Box" hittest="false">

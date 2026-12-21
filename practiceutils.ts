@@ -1038,6 +1038,12 @@ class MathUtil {
 
     static cycleIndex(cur: number, d: number, tot: number) { return tot === 0 ? 0 : MathUtil.wrapIndex(cur + d, tot); }
 
+    /** How many bits of `code` are on. */
+    static ones(code: number): number { let n = 0; for (let c = code; c; c &= c - 1) n++; return n; }
+
+    /** The codes of `bits` bits with `ones` of them on, ascending: none's flags are part of another's. */
+    static codesWithOnes(bits: number, ones: number): number[] { return [...Array(1 << bits).keys()].filter(c => MathUtil.ones(c) === ones); }
+
     /** `n`'s Gray code: a step of one flips one bit (as on/off flags: one class change). */
     static grayCode(n: number): number { return n ^ (n >> 1); }
 
@@ -2675,8 +2681,8 @@ class Cvars {
         if (lineupScanner.isScanning) return;
         const regen = Console.GetConvarBoolean("sv_regeneration_force_on");
         if (regen !== undefined) SETTINGS.autoregen.value = regen;
-        // EXPORT TO CSAFAP turns both off while its menu is open: that is no change of the settings.
-        if (csafapExportMenu.gameVisualsOff) return;
+        // EXPORT TO CSAFAP and LINEUP > SCAN turn both off for a while: that is no change of the settings.
+        if (csafapExportMenu.gameVisualsOff || lineupScanner.gameVisualsOff) return;
         const pip = Console.GetConvarBoolean("sv_grenade_trajectory_prac_pipreview");
         if (pip !== undefined) SETTINGS.pip_preview.value = pip;
         const trails = Console.GetConvarNumber("sv_grenade_trajectory_prac_trailtime");
@@ -2688,6 +2694,12 @@ class Cvars {
     applyPipPreview(on: boolean) { Console.SetConvar("sv_grenade_trajectory_prac_pipreview", on ? 1 : 0); }
 
     applyGrenadeTrails(on: boolean) { Console.SetConvar("sv_grenade_trajectory_prac_trailtime", on ? 8 : 0); }
+
+    /** The PIP preview and the grenade trails: off for a while (their settings stay), or as their settings say. */
+    applyGameVisuals(on: boolean) {
+        this.applyPipPreview(on && SETTINGS.pip_preview.value);
+        this.applyGrenadeTrails(on && SETTINGS.grenade_trails.value);
+    }
 
     botMimicOn(): boolean { return (Console.GetConvarNumber("bot_mimic") ?? 0) > 0; }
 
@@ -4026,6 +4038,8 @@ class LineupScanner {
     private refThrow: RefThrow = LineupScanner.emptyRefThrow();
     /** Grenades already there before the reference throw, and any thrown since by others. */
     private knownProjectiles = new Set<Entity>();
+    /** The PIP preview and the grenade trails are off: from letting go of the reference throw to the end of its scan. */
+    gameVisualsOff = false;
 
     private static emptyZones(): Zone[] { return Array.from({ length: MAX_ZONES }, () => ({ points: [], min: null, max: null })); }
 
@@ -4120,6 +4134,18 @@ class LineupScanner {
         this.isWaitingForReference = true;
     }
 
+    /** The scan setup closes: no reference throw is waited for any more (one just caught starts its scan). */
+    stopWaiting() {
+        if (!this.isWaitingForReference) return;
+        this.isWaitingForReference = false;
+        if (this.gameVisualsOff) this.setGameVisuals(true);
+    }
+
+    private setGameVisuals(on: boolean) {
+        this.gameVisualsOff = !on;
+        cvars.applyGameVisuals(on);
+    }
+
     /** `lineup_clear`: no zones, no lineups. */
     clear() {
         this.zones = LineupScanner.emptyZones();
@@ -4149,6 +4175,10 @@ class LineupScanner {
      * starts; a MOVING / UNKNOWN throw only gets the error sound.
      */
     catchReferenceThrow(pawn: CSPlayerPawn) {
+        // Let go: PIP and trails off before the grenade comes (its PIP stayed through the scan); a new pin: on again.
+        const record = throwTracker.throwRecords.get(HOST_SLOT);
+        if (record?.pinPulled && this.gameVisualsOff) this.setGameVisuals(true);
+        if (record?.release?.time === Instance.GetGameTime() && !this.gameVisualsOff) this.setGameVisuals(false);
         const found = this.findNewGrenade(pawn);
         if (!found || !found.ent.IsValid()) return;
         const engineSpawn = found.ent.GetAbsOrigin();
@@ -4157,6 +4187,7 @@ class LineupScanner {
         const thrown = throwTracker.classifyThrow(HOST_SLOT);
         if (thrown.status !== "ok") {
             Sounds.play("error");
+            this.setGameVisuals(true);
             return;
         }
         this.scannedGrenadeClass = found.cls;
@@ -4262,11 +4293,13 @@ class LineupScanner {
         markers.syncTriangles();
     }
 
-    /** Queues one throw per angle around the host's aim, then runs at host_timescale lineup_scan_speed, muted and without bots. */
+    /** A throw per angle around the host's aim, run at lineup_scan_speed: muted, without bots, keypress overlay and strafe graph. */
     private startScan(pawn: CSPlayerPawn) {
         this.scanPreState = this.captureScanPreState();
         Console.SetConvar("sv_grenade_trajectory_time_spectator", 0);
         botManager.kickAll();
+        keypressDisplay.hide();
+        strafeGraph.removeLayout();
         const step = this.angleStep;
         const ang = pawn.GetEyeAngles();
         const yawCount = LineupScanner.angleSteps(this.yawRange, step);
@@ -4290,8 +4323,7 @@ class LineupScanner {
         this.scanFuseTicks = GrenadeCatalog.defByType(this.scanType)?.fuseTicks;
         this.scanStartRealMs = Date.now();
         this.showProgress();
-        cvars.applyPipPreview(false);
-        cvars.applyGrenadeTrails(false);
+        this.setGameVisuals(false);
         Console.SetConvar("host_timescale", SETTINGS.lineup_scan_speed.value);
         Console.ServerCommand(`volume 0`);
         Console.Log(`> Scan [${ThrowTracker.formatThrowName(this.throwType, this.throwClick)}]: ${this.totalScanAngles} projections.`);
@@ -4305,8 +4337,7 @@ class LineupScanner {
         for (const p of this.activeProjectiles) if (p.ent.IsValid()) p.ent.Kill();
         EntityUtil.killByName(`${LineupScanner.SIM_PREFIX}*`);
         Console.SetConvar("host_timescale", 1.0);
-        cvars.applyPipPreview(SETTINGS.pip_preview.value);
-        cvars.applyGrenadeTrails(SETTINGS.grenade_trails.value);
+        this.setGameVisuals(true);
         const done = this.totalScanAngles - this.scanQueue.length - this.activeProjectiles.length;
         this.isScanning = false;
         this.scanQueue = [];
@@ -8318,6 +8349,123 @@ class LineupTargetMenu extends ToolbarSubmenu {
     }
 }
 
+/**
+ * LINEUP > SCAN's aim window while it waits for the reference throw: a # of the yaw and pitch range's lines, gold while
+ * their row is focused. On the crosshair (the scan is centred on the aim at the throw), shaped by the view's pitch. Its
+ * numbers go as flags on pu_scan_area, nested frames add them up (gen_scan_area.py).
+ */
+class ScanArea {
+    private static readonly PANEL = "pu_scan_area";
+    /** HUD px per unit of tan at fov 90, at any aspect ratio (540 / tan(73.74° / 2)); at fov f: this / tan(f / 2). */
+    private static readonly FOCAL_90 = 720;
+    /** Angles go in 0.1° from -90°: the low FINE_BITS as flags, the rest as one of the codes with 4 of 9 flags (css). */
+    private static readonly ANGLE_BASE = 900;
+    private static readonly FINE_BITS = 4;
+    private static readonly COARSE_CODES = MathUtil.codesWithOnes(9, 4);
+    /** How far the lines run past the window's corners (px). */
+    private static readonly OVER = 48;
+    /** The HUD from its centre (px): half its height, at most half its width (32:9). The yaw lines' labels need TOP_ROOM. */
+    private static readonly HUD_HALF_H = 540;
+    private static readonly HUD_HALF_W = 1920;
+    private static readonly TOP_ROOM = 32;
+    /** Frame reach (px): y from -Y_BASE, x up to X_REACH (a yaw line there: hidden), the pitch lines' middle, a line. */
+    private static readonly Y_BASE = 1024;
+    private static readonly X_REACH = 2047;
+    private static readonly PITCH_REACH = 2047;
+    private static readonly LINE_REACH = 1600;
+    /** A pitch line ends at the yaw line, or at its last point this near the crosshair (px), looked for in END_STEPS. */
+    private static readonly END_REACH = 2000;
+    private static readonly END_STEPS = 64;
+    /** No line beyond what the view can look at (degrees above / below level). */
+    private static readonly MAX_ELEVATION = 89;
+    private static readonly PITCH_LINES = [["Up", 1], ["Down", -1]] as const;
+
+    /** Each tick while LINEUP > SCAN is open; `row`: the menu's focused row (0 yaw, 1 pitch, 2 step). */
+    update(pawn: CSPlayerPawn, row: number) {
+        const layout = hudLayouts.getLayout();
+        if (!layout) return;
+        const S = ScanArea;
+        const H = hudLayouts;
+        const flags = (prefix: string, value: number) => H.setCachedFlags(layout, S.PANEL, prefix, value);
+        const turn = (prefix: string, degrees: number) => {
+            const code = Math.round(degrees * 10) + S.ANGLE_BASE;
+            flags(`${prefix}Fine--b`, code & ((1 << S.FINE_BITS) - 1));
+            flags(`${prefix}Coarse--b`, S.COARSE_CODES[code >> S.FINE_BITS]);
+        };
+        const focal = S.FOCAL_90 / Math.tan((toolbar.zoomOn ? ZOOM_FOV : 90) / 2 * DEG2RAD);
+        const up = -pawn.GetEyeAngles().pitch;
+        const upRad = up * DEG2RAD;
+        const yaw = Math.min(lineupScanner.yawRange, 89.9);
+        const pitch = lineupScanner.pitchRange;
+        // Pitch lines: each half straight from (0, -/+ middle) to the yaw line and on; the label left of the left end.
+        const middle = Math.round(Math.min(focal * Math.tan(pitch * DEG2RAD), S.PITCH_REACH));
+        flags("PuScanPitch--b", middle);
+        for (const [line, sign] of S.PITCH_LINES) {
+            const end = S.lineEnd(up, up + sign * pitch, yaw, focal);
+            H.setCachedClass(layout, S.PANEL, `PuScanArea--no${line}`, end === null);
+            if (!end) continue;
+            const dy = end.y + sign * middle;
+            const tilt = Math.atan2(dy, end.x);
+            const length = Math.round(Math.min(Math.hypot(end.x, dy) + S.OVER, S.LINE_REACH));
+            turn(`PuScan${line}Tilt`, tilt / DEG2RAD);
+            flags(`PuScan${line}Length--b`, length);
+            flags(`PuScan${line}LabelX--b`, Math.round(length * Math.cos(tilt)));
+            flags(`PuScan${line}LabelY--b`, Math.round(MathUtil.clamp(-sign * middle + length * Math.sin(tilt), -S.Y_BASE, S.Y_BASE - 1)) + S.Y_BASE);
+        }
+        // Yaw lines: through (±edge, 0), leaning to v (straight above / below); each hangs from its top end, cut to the HUD.
+        const tanYaw = Math.tan(yaw * DEG2RAD);
+        const t = tanYaw * Math.sin(upRad);
+        const edge = focal * tanYaw * Math.cos(upRad);
+        const stretch = Math.hypot(1, t);
+        const corner = (sign: number) => Math.abs(up + sign * pitch) > S.MAX_ELEVATION ? null : S.toScreen(-yaw, up + sign * pitch, up, focal);
+        const above = corner(1), below = corner(-1);
+        let top = Math.max(above ? above.y - S.OVER / stretch : -Infinity, -S.HUD_HALF_H + S.TOP_ROOM);
+        let bottom = Math.min(below ? below.y + S.OVER / stretch : Infinity, S.HUD_HALF_H);
+        if (upRad > 0) top = Math.max(top, -focal / Math.tan(upRad));
+        if (upRad < 0) bottom = Math.min(bottom, -focal / Math.tan(upRad));
+        if (t > 0) bottom = Math.min(bottom, (S.HUD_HALF_W - edge) / t);
+        if (t < 0) top = Math.max(top, (S.HUD_HALF_W - edge) / t);
+        const shown = top < bottom && edge + top * t <= S.HUD_HALF_W;
+        flags("PuScanTopX--b", shown ? Math.round(edge + top * t) : S.X_REACH);
+        flags("PuScanTopY--b", shown ? Math.round(top) + S.Y_BASE : S.Y_BASE);
+        flags("PuScanYawLength--b", shown ? Math.round(Math.min((bottom - top) * stretch, S.LINE_REACH)) : 0);
+        turn("PuScanLean", Math.atan(t) / DEG2RAD);
+        H.setCachedClass(layout, S.PANEL, "PuScanArea--yawFocused", row === 0);
+        H.setCachedClass(layout, S.PANEL, "PuScanArea--pitchFocused", row === 1);
+        H.setCachedText(layout, S.PANEL, "scan_yaw", `${lineupScanner.yawRange}°`);
+        H.setCachedText(layout, S.PANEL, "scan_pitch_up", `+${pitch}°`);
+        H.setCachedText(layout, S.PANEL, "scan_pitch_down", `-${pitch}°`);
+        H.setCachedHostClass(layout, S.PANEL, "Active", true);
+    }
+
+    hide() {
+        const layout = hudLayouts.getLayout();
+        if (layout) hudLayouts.setCachedHostClass(layout, ScanArea.PANEL, "Active", false);
+    }
+
+    /** The right end of the line at `elevation` (degrees above level): at the yaw line, or its last point near enough; null: none. */
+    private static lineEnd(up: number, elevation: number, yaw: number, focal: number): { x: number, y: number } | null {
+        const S = ScanArea;
+        if (Math.abs(elevation) > S.MAX_ELEVATION) return null;
+        let end: { x: number, y: number } | null = null;
+        for (let k = 1; k <= S.END_STEPS; k++) {
+            const p = S.toScreen(-yaw * k / S.END_STEPS, elevation, up, focal);
+            if (!p || Math.abs(p.x) > S.END_REACH || Math.abs(p.y) > S.END_REACH) break;
+            end = p;
+        }
+        return end;
+    }
+
+    /** A direction (yaw from the aim, + left; degrees above level) on the HUD, from the crosshair, y down; null: behind. */
+    private static toScreen(yaw: number, elevation: number, up: number, focal: number): { x: number, y: number } | null {
+        const [y, e, u] = [yaw * DEG2RAD, elevation * DEG2RAD, up * DEG2RAD];
+        const dx = Math.cos(e) * Math.cos(y), dy = Math.cos(e) * Math.sin(y), dz = Math.sin(e);
+        const ahead = dx * Math.cos(u) + dz * Math.sin(u);
+        if (ahead <= 1e-6) return null;
+        return { x: -focal * dy / ahead, y: -focal * (dz * Math.cos(u) - dx * Math.sin(u)) / ahead };
+    }
+}
+
 /** LINEUP > SCAN: the scan's yaw and pitch range and step; the host's next grenade is the reference throw and starts it. */
 class LineupScanMenu extends ToolbarSubmenu {
     /** What one press of the arrows changes, and the limits (degrees). */
@@ -8346,7 +8494,16 @@ class LineupScanMenu extends ToolbarSubmenu {
         this.render();
     }
 
-    protected onClose() { lineupScanner.isWaitingForReference = false; }
+    protected onClose() {
+        lineupScanner.stopWaiting();
+        scanArea.hide();
+    }
+
+    /** The aim window on the HUD. */
+    draw() {
+        const pawn = players.getHostPawn();
+        if (pawn) scanArea.update(pawn, this.row);
+    }
 
     private render() {
         const layout = hudLayouts.getLayout();
@@ -9401,8 +9558,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
         const off = this.open;
         if (off === this.gameVisualsOff) return;
         this.gameVisualsOff = off;
-        cvars.applyPipPreview(off ? false : SETTINGS.pip_preview.value);
-        cvars.applyGrenadeTrails(off ? false : SETTINGS.grenade_trails.value);
+        cvars.applyGameVisuals(!off);
     }
 
     /** pu_build_info false/true: r_show_build_info as it was when the menu opened (`onOpen`). */
@@ -10573,6 +10729,14 @@ class KeypressDisplay {
         }
     }
 
+    /** A lineup scan starts: the overlay closes for everybody (`update` opens it again after the scan). */
+    hide() {
+        const layout = hudLayouts.getLayout();
+        if (!layout) return;
+        const views = [this.hostView, ...[...this.viewerViews.values()].filter(view => view.slot !== HOST_SLOT)];
+        for (const view of views) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", true);
+    }
+
     /** Takes back everything `updateViewers` set for one player (no value: back to the all-player state). */
     private clearViewer(layout: HudLayout, slot: number) {
         for (const key of KeypressDisplay.KEYS) layout.SetHasClassForPlayer(slot, key.panelId, "Pressed");
@@ -10635,8 +10799,8 @@ type StrafeSample = {
     accurate: boolean,
     onGround: boolean,
 };
-/** A sample's events: a shot; a jump, its caret's class (hopOf; "" white, null: no jump). */
-type StrafeEvents = { shot: boolean, jump: string | null };
+/** A sample's events: a shot, whether it hit a player; a jump, its caret's class (hopOf; "" white, null: no jump). */
+type StrafeEvents = { shot: boolean, hit: boolean, jump: string | null };
 
 /**
  * strafe_graph: the host's speed (spectating: the watched player's) over the last 5.5 s with its shots and jumps, in a layout
@@ -10655,12 +10819,14 @@ class StrafeGraph {
     private static readonly HUD_PANEL = "pu_sg_hud";
     private static readonly ROOT_PANEL = "pu_strafe_graph";
     private static readonly BAR_PANEL = "pu_sg_bar";
+    private static readonly MAX_PANEL = "pu_sg_max";
     private static readonly GUN_PANEL = "pu_sg_gun";
     private static readonly STEPS_PANEL = "pu_sg_steps";
     private static readonly TICKS_PER_SECOND = 64;
-    /** Columns per chunk (0.5 s, a sample a tick) and chunks (css Chunk--at0..14). */
+    /** Columns per chunk (0.5 s, a sample a tick) and chunks (css Chunk--at0..14); columns in view (5.5 s: the max is of them). */
     private static readonly CHUNK = 32;
     private static readonly CHUNKS = 15;
+    private static readonly VIEW = 352;
     /** The place of the chunk being drawn; the next waits at the place after it, the oldest leaps to the last place. */
     private static readonly DRAWN_AT = 12;
     /** A column is drawn this many samples before it slides into view (css LAG). */
@@ -10681,6 +10847,8 @@ class StrafeGraph {
     private static readonly KEPT_SHARE = 0.97;
     private static readonly HOP_CAP = 286;
     private static readonly GAIN = 1;
+    /** A hop that gained speed (green): a perf. */
+    private static readonly HOP_GAIN = "PuStrafeGraph__Jump--gain";
     /** overlapsToolbar (HUD pixels, as the css): the graph's size, the toolbar's min-width, bottom and help line's top. */
     private static readonly GRAPH_W = 840;
     private static readonly GRAPH_H = 171;
@@ -10755,7 +10923,7 @@ class StrafeGraph {
     private lastChunk = -1;
     /** The height the line has reached, the next column's start (null: the line starts). */
     private drawnLevel: number | null = null;
-    /** The newest LAG samples as drawn: the readout shows the one at the plot's edge. */
+    /** The newest samples as drawn (VIEW + LAG): the readout shows the one at the plot's edge, the max is of those in view. */
     private readonly recent: StrafeSample[] = [];
     /** Per chunk slot: the shot marks in use, its jump mark in use, hidden until drawn over (Stale). */
     private readonly marksUsed = new Array<number>(StrafeGraph.CHUNKS).fill(0);
@@ -10764,7 +10932,12 @@ class StrafeGraph {
     /** The MOVE box's click target was shown for placing (it goes back to the XML's state when that ends). */
     private boxShown = false;
     /** The subject's shot since the last sample: the next sample takes its speed (the line runs through its mark). */
-    private pendingShot: { speed: number, onGround: boolean, landing: boolean } | null = null;
+    private pendingShot: { speed: number, onGround: boolean, landing: boolean, hit: boolean } | null = null;
+    /** The tick the subject's last hit on a player came, for a shot whose OnGunFire comes after it. */
+    private hitAt: number | null = null;
+    /** Green hops in a row; the last run's count stays until a green hop starts a new run. */
+    private perfs = 0;
+    private perfRunOver = false;
     /** The subject's jump since the last sample (since: ticks after its landing; null: none since the jump before). */
     private pendingJump: { since: number | null } | null = null;
     /** The ticks of the subject's last landing and jump (null: none seen). */
@@ -10815,6 +10988,7 @@ class StrafeGraph {
         const fresh = last === null || sample < last || sample - last > StrafeGraph.MAX_CATCH_UP;
         const now = this.readSample(subject, top, gun, sample, fresh);
         const jump = this.readHop(subject);
+        this.countPerf(jump);
         if (fresh) this.startOver(layout, sample);
         else if (this.standsStill(now, jump)) {
             this.base += sample - last;      // the next sample goes on from the last one drawn
@@ -10824,7 +10998,7 @@ class StrafeGraph {
         }
         else for (let n = last + 1; n < sample; n++) this.drawSample(layout, n - this.base, now.sample, null);
         this.setFlag(layout, StrafeGraph.ROOT_PANEL, "Paused", false);
-        this.drawSample(layout, sample - this.base, now.sample, { shot: now.shot, jump });
+        this.drawSample(layout, sample - this.base, now.sample, { shot: now.shot, hit: now.hit, jump });
         this.lastSample = sample;
         if (sample % StrafeGraph.READOUT_EVERY === 0) this.drawReadout(layout);
     }
@@ -10842,6 +11016,8 @@ class StrafeGraph {
     /** A new subject (or none): what was kept of the last one goes, the line starts over. */
     private forgetSubject() {
         this.lastSample = null;
+        this.perfs = 0;
+        this.perfRunOver = false;
         this.pendingShot = null;
         this.pendingJump = null;
         this.landedAt = null;
@@ -10863,12 +11039,20 @@ class StrafeGraph {
         return hop;
     }
 
+    /** A hop (null: no jump): a green one adds to the perfs, any other ends their run (its count stays until the next green one). */
+    private countPerf(hop: string | null) {
+        if (hop === null) return;
+        if (hop !== StrafeGraph.HOP_GAIN) { this.perfRunOver = true; return; }
+        this.perfs = this.perfRunOver ? 1 : this.perfs + 1;
+        this.perfRunOver = false;
+    }
+
     /** A jump's caret class ("" white): `since` ticks after landing (null: none since the jump before), `speed` after it. */
     private hopOf(since: number | null, speed: number): string {
         const S = StrafeGraph;
         if (since === null || since > S.MISSED_HOP_TICKS) return "";
         if (speed < S.KEPT_SHARE * Math.min(this.landSpeed, S.HOP_CAP)) return "PuStrafeGraph__Jump--lost";
-        return this.jumpSpeed !== null && speed >= this.jumpSpeed + S.GAIN ? "PuStrafeGraph__Jump--gain" : "PuStrafeGraph__Jump--kept";
+        return this.jumpSpeed !== null && speed >= this.jumpSpeed + S.GAIN ? S.HOP_GAIN : "PuStrafeGraph__Jump--kept";
     }
 
     /** The game's tick: a sample's number. */
@@ -10886,11 +11070,20 @@ class StrafeGraph {
         if (!subject || this.pendingShot || weapon.GetOwner() !== subject) return;
         const name = weapons.dataName(weapon);
         if (!name || StrafeGraph.TOP_SPEEDS[name] === undefined) return;
+        const tick = StrafeGraph.tickNow();
         this.pendingShot = {
             speed: StrafeGraph.speedOf(subject),
             onGround: subject.GetGroundEntity() !== undefined,
-            landing: this.isLanding(name, StrafeGraph.tickNow()),
+            landing: this.isLanding(name, tick),
+            hit: this.hitAt === tick,
         };
+    }
+
+    /** OnPlayerDamage: the subject's shot since the last sample hit a player (`attacker`: for bullets the gun's owner). */
+    onPlayerDamage(attacker: Entity | undefined) {
+        if (!this.subject || attacker !== this.subject) return;
+        this.hitAt = StrafeGraph.tickNow();
+        if (this.pendingShot) this.pendingShot.hit = true;
     }
 
     /** OnPlayerJump: the subject's jump is kept for the next sample's mark, with the ticks since its landing. */
@@ -10936,15 +11129,13 @@ class StrafeGraph {
     }
 
     /** The flags a code has on. */
-    private static ones(code: number): number { let n = 0; for (let c = code; c; c &= c - 1) n++; return n; }
-
     private static gunCodes(): Map<string, number> {
-        const codes = [...Array(256).keys()].filter(c => StrafeGraph.ones(c) === 4);
+        const codes = MathUtil.codesWithOnes(8, 4);
         return new Map(StrafeGraph.GUN_ICONS.map((name, i) => [`PuIcon--${name}`, codes[i]]));
     }
 
     private static slopeCodes(): number[] {
-        const ones = StrafeGraph.ones;
+        const ones = MathUtil.ones;
         const byOnes = [...Array(1 << StrafeGraph.SLOPE_FLAGS).keys()].sort((a, b) => ones(a) - ones(b) || a - b);
         const S = StrafeGraph.SLOPE;
         return [...Array(2 * S + 1).keys()].map(i => byOnes[i > S ? 2 * (i - S) - 1 : 2 * (S - i)]);
@@ -10982,7 +11173,7 @@ class StrafeGraph {
 
     /** The speed now, or at the shot since the last sample; after a gun switch on the old scale (the speed lags a tick). */
     private readSample(subject: CSPlayerPawn, top: number | null, gun: string | null, tick: number, fresh: boolean):
-        { sample: StrafeSample, shot: boolean } {
+        { sample: StrafeSample, shot: boolean, hit: boolean } {
         const shot = this.pendingShot;
         this.pendingShot = null;
         const speed = shot ? shot.speed : StrafeGraph.speedOf(subject);
@@ -10995,7 +11186,7 @@ class StrafeGraph {
         const level = StrafeGraph.levelOf(speed, drawScale, slow);
         const limited = top !== null;
         const accurate = (slow || !limited) && onGround && !landing;
-        return { sample: { speed, level, limited, accurate, onGround }, shot: shot !== null };
+        return { sample: { speed, level, limited, accurate, onGround }, shot: shot !== null, hit: shot?.hit ?? false };
     }
 
     /** Where a chunk slot is while `chunk` is drawn: 0 the oldest (left) ... DRAWN_AT the one drawn, then waiting, then leapt. */
@@ -11056,11 +11247,11 @@ class StrafeGraph {
         const code = StrafeGraph.SLOPE_CODES[change + StrafeGraph.SLOPE];
         this.setFlags(layout, `pu_sg_${slot}_${col}`, `PuGraphSlope${col}--b`, code);
         const drawn = { ...s, level: from + change };
-        if (events?.shot && s.limited) this.addMark(layout, slot, col, drawn);
+        if (events?.shot && s.limited) this.addMark(layout, slot, col, drawn, events.hit);
         if (events && events.jump !== null) this.addJump(layout, slot, col, events.jump);
         this.drawnLevel = drawn.level;
         this.recent.push(drawn);
-        if (this.recent.length > StrafeGraph.LAG) this.recent.shift();
+        if (this.recent.length > StrafeGraph.VIEW + StrafeGraph.LAG) this.recent.shift();
     }
 
     /** Where a mark at a column goes: its chunk, or in its first SPILL columns the older one (x: CHUNK columns further). */
@@ -11070,8 +11261,8 @@ class StrafeGraph {
         return spill ? { into: older, x: col + StrafeGraph.CHUNK } : { into: slot, x: col };
     }
 
-    /** A shot's mark on the column's point. */
-    private addMark(layout: HudLayout, slot: number, col: number, s: StrafeSample) {
+    /** A shot's mark on the column's point: an accurate one that hit a player is a + (Mark--hit). */
+    private addMark(layout: HudLayout, slot: number, col: number, s: StrafeSample, hit: boolean) {
         const { into, x } = this.markPlace(slot, col);
         const i = this.marksUsed[into];
         if (i >= StrafeGraph.MARKS) return;
@@ -11079,7 +11270,7 @@ class StrafeGraph {
         const mark = `pu_sg_${into}_m${i}`;
         this.setFlags(layout, mark, "PuGraphX--b", x);
         this.setFlags(layout, mark, "PuGraphLevel--b", MathUtil.grayCode(s.level));
-        this.setVariant(layout, mark, "kind", s.accurate ? "PuStrafeGraph__Mark--ok" : "PuStrafeGraph__Mark--miss");
+        this.setVariant(layout, mark, "kind", !s.accurate ? "PuStrafeGraph__Mark--miss" : hit ? "PuStrafeGraph__Mark--hit" : "PuStrafeGraph__Mark--ok");
     }
 
     /** A jump's caret under the data (no tint there: no spill), one a chunk; `hop` its class ("" white). */
@@ -11104,13 +11295,22 @@ class StrafeGraph {
         this.setFlags(layout, StrafeGraph.GUN_PANEL, "PuGraphGun--b", gun ? StrafeGraph.GUN_CODES.get(TextUtil.weaponIconClass(gun)) ?? 0 : 0);
     }
 
-    /** The bar, the number and the state: the sample the line's visible end heads for (the bar glides there with it). */
+    /** The bar, number and state of the sample the line's visible end heads for; the top speed in view (its height's colour), the perfs. */
     private drawReadout(layout: HudLayout) {
-        const behind = Math.min(this.recent.length - 1, StrafeGraph.LAG - StrafeGraph.READOUT_EVERY);
-        const s = this.recent[this.recent.length - 1 - behind];
-        this.setFlags(layout, StrafeGraph.BAR_PANEL, "PuGraphLevel--b", MathUtil.grayCode(s.level));
-        this.setText(layout, StrafeGraph.ROOT_PANEL, "sg_speed", String(Math.round(s.speed)));
-        this.setFlag(layout, StrafeGraph.ROOT_PANEL, "Inaccurate", !s.accurate);
+        const S = StrafeGraph;
+        const end = this.recent.length - 1 - Math.min(this.recent.length - 1, S.LAG - S.READOUT_EVERY);
+        const s = this.recent[end];
+        this.setFlags(layout, S.BAR_PANEL, "PuGraphLevel--b", MathUtil.grayCode(s.level));
+        this.setText(layout, S.ROOT_PANEL, "sg_speed", String(Math.round(s.speed)));
+        this.setFlag(layout, S.ROOT_PANEL, "Inaccurate", !s.accurate);
+        let max = s;
+        for (let i = Math.max(0, end - S.VIEW + 1); i < end; i++) {
+            const r = this.recent[i];
+            if (r.speed > max.speed || (r.speed === max.speed && r.level > max.level)) max = r;     // equal: the highest drawn (a spike the line lags)
+        }
+        this.setFlags(layout, S.MAX_PANEL, "PuGraphLevel--b", MathUtil.grayCode(max.level));
+        this.setText(layout, S.ROOT_PANEL, "sg_max", String(Math.round(max.speed)));
+        this.setText(layout, S.ROOT_PANEL, "sg_perfs", String(this.perfs));
     }
 
     /** The MOVE box while the graph is placed (in the graph's layout). */
@@ -11861,7 +12061,9 @@ class GameLoop {
         } else {
             targetHints.update();
             GameLoop.tickNormally(pawn, now);
-            // Frozen during a scan: the host does not move, and the overlays show the last values.
+        }
+        // Not during a scan, nor on the tick it starts (it closed the overlays; they open here again after it).
+        if (!lineupScanner.isScanning) {
             overlayMover.update();
             keypressDisplay.update(pawn);
             strafeGraph.update(pawn);
@@ -12605,8 +12807,7 @@ class GameEvents {
 
     private static applyConvarDefaults() {
         cvars.applyAutoregen(SETTINGS.autoregen.value);
-        cvars.applyPipPreview(SETTINGS.pip_preview.value);
-        cvars.applyGrenadeTrails(SETTINGS.grenade_trails.value);
+        cvars.applyGameVisuals(true);
     }
 
     // ---- grenades & guns ------------------------------------------------------------
@@ -12692,6 +12893,7 @@ class GameEvents {
     private static registerPlayerDamage() {
         Instance.OnPlayerDamage(({ player, damage, inflictor, weapon, hitGroup }) => {
             if (!player) return;
+            strafeGraph.onPlayerDamage(inflictor);
             if (SETTINGS.godmode.value) player.SetHealth(100);
             armorMending.onDamage(player);
 
@@ -12761,6 +12963,7 @@ const spottedDetector = new SpottedDetector();
 const teleportMenu = new TeleportMenu();
 const lineupTargetMenu = new LineupTargetMenu();
 const lineupScanMenu = new LineupScanMenu();
+const scanArea = new ScanArea();
 const desubtickedJumpThrow = new DesubtickedJumpThrow();
 const lineupResultMenu = new LineupResultMenu();
 const toolbar = new Toolbar();

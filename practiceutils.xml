@@ -8,6 +8,284 @@
         <!-- Everything in one panel the script can address (the root may have no id); EXPORT TO CSAFAP hides it for the host (PhotoHidden). -->
         <Panel id="pu_hud" class="PuHud">
 
+            <!-- ============================ LINEUP > SCAN: AIM WINDOW (ScanArea) ============================
+                 A # of the yaw range's and the pitch range's lines; frames: gen_scan_area.py. -->
+            <Panel id="pu_scan_area" class="PuScanArea" hittest="false">
+                <Panel class="PuScanArea__Frame PuScanArea__Center">
+                    <!-- the yaw range's lines -->
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXL--b10">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--base">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYL--b10">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawL--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawL--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawL--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawL--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawL--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--yaw">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawL--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--yaw" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__LabelBox PuScanArea__LabelBox--yaw">
+                        <Label class="PuScanArea__Label PuScanArea__Label--yaw" text="{s:scan_yaw}" />
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopXR--b10">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--base">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__TopYR--b10">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawR--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawR--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawR--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawR--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--yaw PuScanArea__YawR--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--yaw">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--yaw PuScanArea__LenYawR--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--yaw" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__LabelBox PuScanArea__LabelBox--yaw">
+                        <Label class="PuScanArea__Label PuScanArea__Label--yaw" text="{s:scan_yaw}" />
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    <!-- the pitch range's upper line -->
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchLine PuScanArea__PitchLine--up">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchUp--b10">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__UpR--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__UpR--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__UpR--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__UpR--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__UpR--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--right">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenUpR--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--right" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__UpL--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__UpL--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__UpL--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__UpL--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__UpL--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--left">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenUpL--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--left" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXUp--b10">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--base">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYUp--b10">
+                    <Panel class="PuScanArea__LabelBox PuScanArea__LabelBox--pitch">
+                        <Label class="PuScanArea__Label PuScanArea__Label--pitch" text="{s:scan_pitch_up}" />
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    <!-- the pitch range's lower line -->
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchLine PuScanArea__PitchLine--down">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__PitchDown--b10">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__DownR--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__DownR--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__DownR--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__DownR--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--right PuScanArea__DownR--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--right">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--right PuScanArea__LenDownR--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--right" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__DownL--coarse">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__DownL--f0">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__DownL--f1">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__DownL--f2">
+                    <Panel class="PuScanArea__Ray PuScanArea__Ray--left PuScanArea__DownL--f3">
+                    <Panel class="PuScanArea__Clip PuScanArea__Clip--left">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--base">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b0">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b1">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b2">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b3">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b4">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b5">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b6">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b7">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b8">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b9">
+                    <Panel class="PuScanArea__Len PuScanArea__Len--left PuScanArea__LenDownL--b10">
+                    <Panel class="PuScanArea__Line PuScanArea__Line--left" />
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelXDown--b10">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--base">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b0">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b1">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b2">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b3">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b4">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b5">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b6">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b7">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b8">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b9">
+                    <Panel class="PuScanArea__Frame PuScanArea__LabelYDown--b10">
+                    <Panel class="PuScanArea__LabelBox PuScanArea__LabelBox--pitch">
+                        <Label class="PuScanArea__Label PuScanArea__Label--pitch" text="{s:scan_pitch_down}" />
+                    </Panel>
+                    </Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel></Panel>
+                    </Panel>
+                </Panel>
+            </Panel>
+
             <!-- ============================ SETTINGS WINDOW ============================
                  Tabs, pages, footer and export bar; SettingsWindow fills the pages. -->
             <Panel id="pu_settings" class="PuWindow PuSettings Hidden">
