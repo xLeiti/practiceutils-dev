@@ -1104,8 +1104,8 @@ class MathUtil {
 
 /** Console output and the host's own commands. */
 class ConsoleUtil {
-    /** The game ignores longer console lines ("Command too long" at 512: its 512 bytes hold the terminating zero). */
-    static readonly MAX_COMMAND_LENGTH = 511;
+    /** The game ignores longer commands ("WARNING: Command too long... ignoring!" from 511 on). */
+    static readonly MAX_COMMAND_LENGTH = 510;
 
     /** Printed only in debug mode. */
     static debug(text: string) { if (SETTINGS.debugmode.value) Console.Log(text); }
@@ -1352,6 +1352,8 @@ class ConsoleFile {
     /** A shorter file is filled up with empty lines to this many: after a clear the console sometimes shows no text otherwise. */
     private static readonly MIN_LINES = 100;
     private static readonly EMPTY_LINE = `echoln " ";`;
+    /** Written last: spaces as long as a command may be; with it, a right-click anywhere in the console opens its menu. */
+    private static readonly SPACES_LINE = `echoln "${" ".repeat(ConsoleUtil.MAX_COMMAND_LENGTH - `echoln ""`.length)}"`;
     /** The engine's log channels are silenced while writing, so "Save to Log" holds only the file's lines. */
     private static readonly QUIET_COMMANDS = [
         `log_flags General -donotecho`,
@@ -1385,12 +1387,13 @@ class ConsoleFile {
     /** A comment line is quoted: unquoted, the console takes "//" for a comment and prints nothing. */
     static writeLine(line: string) { Console.ServerCommand(line.startsWith("//") ? `echoln "${line}"` : `echoln ${line}`); }
 
-    /** After the last of `lineCount` lines: empty ones up to MIN_LINES, as many to a command as fit. */
+    /** After the last of `lineCount` lines: empty ones up to MIN_LINES, as many to a command as fit, then SPACES_LINE. */
     static fillUp(lineCount: number) {
         const perCommand = Math.floor(ConsoleUtil.MAX_COMMAND_LENGTH / ConsoleFile.EMPTY_LINE.length);
         for (let missing = ConsoleFile.MIN_LINES - lineCount; missing > 0; missing -= perCommand) {
             Console.ServerCommand(ConsoleFile.EMPTY_LINE.repeat(Math.min(missing, perCommand)));
         }
+        Console.ServerCommand(ConsoleFile.SPACES_LINE);
     }
 
     /** `path` below cfg/. */

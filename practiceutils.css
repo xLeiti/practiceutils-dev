@@ -880,10 +880,11 @@
     background-color: pu-black-38;
     border-bottom: 1px solid pu-white-7;
 }
-/* The brand and the right part (FEED, CHANGELOG) are equally wide, so the tabs stay centred on the window. */
+/* The brand and the right part (FEED, CHANGELOG) share what the tabs leave, equally: the tabs stay centred on the window
+   and keep their size when it is narrow. */
 .PuSettings__Brand
 {
-    width: 280px;
+    width: fill-parent-flow( 1.0 );
     vertical-align: center;
     font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';
     font-size: 24px;
@@ -891,7 +892,7 @@
     letter-spacing: 3px;
     color: pu-grey-95;
 }
-.PuSettings__TabsWrap { width: fill-parent-flow( 1.0 ); height: 100%; }
+.PuSettings__TabsWrap { width: fit-children; height: 100%; }
 .PuSettings__Tabs
 {
     height: 36px;
@@ -899,7 +900,7 @@
     vertical-align: center;
     flow-children: right;
 }
-.PuSettings__BarRight { width: 280px; height: 100%; }
+.PuSettings__BarRight { width: fill-parent-flow( 1.0 ); height: 100%; }
 .PuSettings__BarRightIn { height: 36px; horizontal-align: right; vertical-align: center; flow-children: right; }
 .PuSettings__Tab
 {
@@ -1672,14 +1673,17 @@
 {
     width: 100%;
     height: 212px;
-    padding: 14px 60px 0px 60px;
+    padding: 14px 32px 0px 32px;
     flow-children: down;
     background-color: #0b0c0ff7;
     border-top: 1px solid pu-gold-40;
     visibility: collapse;
 }
 .PuSettingsExport.Active { visibility: visible; }
-.PuSettingsExport__Head { width: 100%; height: 34px; flow-children: right; }
+/* Head and steps at most as wide as at 1440, centred on wider screens. */
+.PuSettingsExport__Head,
+.PuSettingsExport__Steps { width: 100%; max-width: 1376px; horizontal-align: center; }
+.PuSettingsExport__Head { height: 34px; flow-children: right; }
 .PuSettingsExport__Title
 {
     vertical-align: center;
@@ -1698,16 +1702,18 @@
     color: pu-white-55;
 }
 .PuSettingsExport__Count { width: fill-parent-flow( 1.0 ); margin-left: 10px; vertical-align: center; font-size: 13px; color: pu-white-55; }
-.PuSettingsExport__Steps { width: 100%; height: 136px; margin-top: 10px; flow-children: right; }
-.PuSettingsExport__Step { height: 100%; flow-children: down; }
-.PuSettingsExport__Step--1 { width: 270px; padding-right: 20px; }
-.PuSettingsExport__Step--2 { width: 320px; padding: 0px 20px; }
-.PuSettingsExport__Step--3 { width: 290px; padding: 0px 20px; }
-.PuSettingsExport__Step--4 { width: fill-parent-flow( 1.0 ); padding-left: 20px; }
+.PuSettingsExport__Steps { height: 136px; margin-top: 10px; flow-children: right; }
+/* The steps share the width by what each holds (its px / 100, padding included), so down to about 1000 wide each still
+   fits; everything centred in its column. */
+.PuSettingsExport__Step { height: 100%; padding: 0px 12px; flow-children: down; }
+.PuSettingsExport__Step--1 { width: fill-parent-flow( 2.48 ); }
+.PuSettingsExport__Step--2 { width: fill-parent-flow( 2.27 ); }
+.PuSettingsExport__Step--3 { width: fill-parent-flow( 2.48 ); }
+.PuSettingsExport__Step--4 { width: fill-parent-flow( 2.75 ); }
 .PuSettingsExport__StepSeparator { width: 1px; height: 100%; background-color: pu-white-16; }
-.PuSettingsExport__StepCap { height: 26px; flow-children: right; }
-/* (the PuTransfer__ rules below centre these) */
-.PuSettingsExport__Step .PuSettingsExport__StepVisual { horizontal-align: left; vertical-align: top; margin-top: 12px; }
+.PuSettingsExport__StepCap { height: 26px; horizontal-align: center; flow-children: right; }
+/* (centred by the PuTransfer__ rules below; placed from the top here) */
+.PuSettingsExport__Step .PuSettingsExport__StepVisual { vertical-align: top; margin-top: 12px; }
 .PuSettingsExport__Step .PuSettingsExport__StepVisual--path { margin-top: 24px; }
 /* step 4 is optional: its badge is grey */
 .PuSettingsExport__Step--4 .PuTransfer__Badge { border: 2px solid pu-white-40; }
@@ -1725,7 +1731,7 @@
     letter-spacing: 1px;
     color: pu-white-68;
 }
-.PuSettingsExport__FieldNote { margin-top: 8px; font-size: 12px; color: pu-white-50; }
+.PuSettingsExport__FieldNote { margin-top: 8px; horizontal-align: center; font-size: 12px; color: pu-white-50; }
 .PuSettingsExport__TestRow { width: 100%; margin-top: 14px; flow-children: right; }
 .PuSettingsExport__TestResult { width: fill-parent-flow( 1.0 ); margin-left: 14px; vertical-align: center; font-size: 15px; color: pu-white-62; }
 .PuSettingsExport.TestOk .PuSettingsExport__TestResult      { color: pu-lime; }
