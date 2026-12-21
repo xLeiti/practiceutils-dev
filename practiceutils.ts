@@ -357,7 +357,7 @@ const SETTINGS = {
         { page: "logging", section: "Message box", label: "Spotted" }),
     message_lifetime:       numberSetting("int", 8, 1, 60, "Seconds a message stays in the message feed.",
         { page: "logging", section: "Message box", label: "Message lifetime", unit: "s" }),
-    strafe_graph:           boolSetting(false, "Your speed of the last 5 s. With bhops and shots being rated.",
+    strafe_graph:           boolSetting(false, "Your speed of the last 5 s. With bhops and shots being rated. (red x: inaccurate shot, green o: accurate shot, green +: accurate shot which hit a pawn)",
         { page: "logging", section: "Strafe graph", label: "Strafe graph", move: ["strafe_graph_x", "strafe_graph_y"] }),
     strafe_graph_x:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels right of its place over the toolbar (negative: left)."),
     strafe_graph_y:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels below its place over the toolbar (negative: up)."),
@@ -4854,7 +4854,7 @@ class ReplayRecorder {
         if (prevRecs.length > 0) botPlayback.startPlayAlong(prevRecs);
         this.refreshUi();
         const recorded = this.activeRecords.length;
-        Console.Log(`> Started recording ${this.slotRangeText(plan.start, recorded)}`);
+        Feedback.success(`> Started recording ${this.slotRangeText(plan.start, recorded)}`);
         if (recorded < recordable.length) Console.Log(`> Only ${recorded} of ${recordable.length} players fit into the free slots: the others are not recorded.`);
     }
 
