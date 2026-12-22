@@ -1653,12 +1653,13 @@
 }
 .PuSettings__Button--small .PuSettings__ButtonLabel { font-size: 16px; }
 .PuSettings__Button--primary .PuSettings__ButtonLabel { color: pu-cyan-light; }
-/* gold dot on EXPORT SETTINGS while there are changes that are not exported yet */
+/* gold dot in EXPORT SETTINGS' top right corner while there are changes that are not exported yet: 5px from both edges
+   (-15px: into the button's 20px padding) */
 .PuSettings__ButtonDot
 {
     width: 10px;
     height: 10px;
-    margin: -5px -5px 0px 0px;
+    margin: 5px -15px 0px 0px;
     horizontal-align: right;
     vertical-align: top;
     border-radius: 5px;
@@ -4057,7 +4058,7 @@
 
 /* Each line's icon and number at its left end, not faded, centred on the line (the digits sit 1px high: translateY). The
    gun's icon by its flags (the PuIcon rules); the footsteps' label goes where it would hit the top speed's (Crowded). */
-.PuStrafeGraph__LineBox { width: 53px; height: 30px; }
+.PuStrafeGraph__LineBox { width: 57px; height: 30px; }
 .PuStrafeGraph__LineBox--cap { y: 21px; }
 .PuStrafeGraph__LineBox--top { y: 48.28px; }
 .PuStrafeGraph__LineBox--steps { y: -15px; }
@@ -4067,7 +4068,8 @@
 {
     x: 33px;
     vertical-align: center;
-    width: 20px;
+    width: 24px;
+    padding-right: 4px;     /* below 1080px height the last digit was cut at the box's edge */
     text-align: right;
     transform: translateY( 1px );
     font-family: Stratum2 Medium Condensed, 'Arial Unicode MS';

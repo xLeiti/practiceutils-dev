@@ -357,7 +357,7 @@ const SETTINGS = {
         { page: "logging", section: "Message box", label: "Spotted" }),
     message_lifetime:       numberSetting("int", 8, 1, 60, "Seconds a message stays in the message feed.",
         { page: "logging", section: "Message box", label: "Message lifetime", unit: "s" }),
-    strafe_graph:           boolSetting(false, "Your speed of the last 5 s. With bhops and shots being rated. (red x: inaccurate shot, green o: accurate shot, green +: accurate shot which hit a pawn)",
+    strafe_graph:           boolSetting(false, "Your speed of the last 5 s. With bhops and shots being rated.",
         { page: "logging", section: "Strafe graph", label: "Strafe graph", move: ["strafe_graph_x", "strafe_graph_y"] }),
     strafe_graph_x:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels right of its place over the toolbar (negative: left)."),
     strafe_graph_y:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels below its place over the toolbar (negative: up)."),
@@ -716,7 +716,7 @@ const TOOLBAR_HELP: Readonly<Record<string, string>> = {
     pu_button_clear_all:           "CLEAR ALL SAVED POSITIONS",   // Clear All
     pu_button_teleport:            "TELEPORT ANY PAWN TO ANY PAWN OR POSITION",   // TP
     pu_button_swap:                "SWAP YOUR POSITION WITH THE PAWN YOU ARE LOOKING AT",   // Swap
-    pu_button_banish:              "BANISH THE PAWN YOU ARE LOOKING",   // Banish
+    pu_button_banish:              "BANISH THE PAWN YOU ARE LOOKING AT",   // Banish
     pu_button_placebots:           "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
     pu_button_kickbots:            "KICK ALL BOTS",   // Kick Bots
     // BOTS UTIL
@@ -727,7 +727,7 @@ const TOOLBAR_HELP: Readonly<Record<string, string>> = {
     pu_button_bot_mimic:           "TOGGLE BOT MIMIC",   // Mimic
     pu_button_mimic_yaw:           "TOGGLE BETWEEN A YAW MIMIC OFFSET OF '0' AND '180'",   // Mimic Yaw
     pu_button_place:               "ADD AND PLACE A BOT WHERE YOU ARE LOOKING AT",   // Place
-    pu_button_bots_banish:         "BANISH THE PAWN YOU ARE LOOKING",   // Banish
+    pu_button_bots_banish:         "BANISH THE PAWN YOU ARE LOOKING AT",   // Banish
     pu_button_bots_placebots:      "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
     pu_button_bots_kickbots:       "KICK ALL BOTS",   // Kick Bots
     // MISC
@@ -1448,6 +1448,9 @@ class Players {
     /** The host's pawn, looked up once per tick. */
     private hostPawnCache: CSPlayerPawn | null = null;
     private hostPawnCacheTime = -1;
+    /** The connected players, looked up once per tick and when one comes or goes. */
+    private validPlayersCache: CSPlayerController[] = [];
+    private validPlayersCacheTime = -1;
     /** The bodies held in place right now (the countdown's freeze). */
     private frozenPawns: CSPlayerPawn[] = [];
 
@@ -1465,9 +1468,17 @@ class Players {
         return this.hostPawnCache;
     }
 
-    getValidPlayers() {
-        return Instance.GetAllPlayerControllers().filter(p => p.IsValid() && p.IsConnected());
+    /** A list for reading only: everybody gets the same one. */
+    getValidPlayers(): readonly CSPlayerController[] {
+        const now = Instance.GetGameTime();
+        if (this.validPlayersCacheTime === now) return this.validPlayersCache;
+        this.validPlayersCacheTime = now;
+        this.validPlayersCache = Instance.GetAllPlayerControllers().filter(p => p.IsValid() && p.IsConnected());
+        return this.validPlayersCache;
     }
+
+    /** Somebody connected or disconnected (that can be between two ticks): the list is looked up again. */
+    refreshValidPlayers() { this.validPlayersCacheTime = -1; }
 
     getBots() { return this.getValidPlayers().filter(c => c.IsBot()); }
 
@@ -4247,16 +4258,33 @@ class LineupScanner {
         return { trajectoryTimeSpectator: Console.GetConvarNumber("sv_grenade_trajectory_time_spectator") ?? 0, pawns };
     }
 
-    /** Shutdown: a running scan stops (its players come back). */
+    /** Shutdown: a running scan stops (its players, the game's speed and its sound come back). */
     reset() {
         if (this.isScanning) {
-            this.isScanning = false;
-            this.scanQueue = [];
-            this.activeProjectiles = [];
+            this.stopScanning();
             this.restoreScanPreState();
+            this.restoreSound();
         } else {
             this.scanPreState = null;
         }
+    }
+
+    /** The scan's grenades go; the game's speed, PIP and trails come back. */
+    private stopScanning() {
+        for (const p of this.activeProjectiles) if (p.ent.IsValid()) p.ent.Kill();
+        EntityUtil.killByName(`${LineupScanner.SIM_PREFIX}*`);
+        Console.SetConvar("host_timescale", 1.0);
+        this.setGameVisuals(true);
+        this.isScanning = false;
+        this.scanQueue = [];
+        this.activeProjectiles = [];
+    }
+
+    /** The scan was muted: the sound comes back once the last grenades' sounds are over. */
+    private async restoreSound(): Promise<void> {
+        await scheduler.waitForTicks(LineupScanner.SOUND_STOP_DELAY_TICKS);
+        Console.ServerCommand(`stopsound`);
+        Console.ServerCommand(`volume 1`);
     }
 
     /** After a scan: the bots come back, and everybody goes back where they were (the host to the reference spot). */
@@ -4340,14 +4368,8 @@ class LineupScanner {
     }
 
     async finishScan(aborted: boolean): Promise<void> {
-        for (const p of this.activeProjectiles) if (p.ent.IsValid()) p.ent.Kill();
-        EntityUtil.killByName(`${LineupScanner.SIM_PREFIX}*`);
-        Console.SetConvar("host_timescale", 1.0);
-        this.setGameVisuals(true);
         const done = this.totalScanAngles - this.scanQueue.length - this.activeProjectiles.length;
-        this.isScanning = false;
-        this.scanQueue = [];
-        this.activeProjectiles = [];
+        this.stopScanning();
         hudLayouts.refreshHints();
         Console.Log(aborted
             ? `> Scan aborted — ${done}/${this.totalScanAngles} angles, ${this.lineups.length} lineups.`
@@ -4368,9 +4390,7 @@ class LineupScanner {
                 if (hidToolbar) lineupScanMenu.showToolbarAtButton();
             });
         }
-        await scheduler.waitForTicks(LineupScanner.SOUND_STOP_DELAY_TICKS);
-        Console.ServerCommand(`stopsound`);
-        Console.ServerCommand(`volume 1`);
+        await this.restoreSound();
         Sounds.play(aborted && this.lineups.length === 0 ? "error" : "success");
     }
 
@@ -4681,7 +4701,7 @@ class ThrowTracker {
         if (def) Sounds.play(def.voice);
     }
 
-    rethrow(pawn: CSPlayerPawn, typeStr: string | null | undefined) {
+    rethrow(typeStr: string | null | undefined) {
         const key = typeStr ? typeStr.toLowerCase().trim() : "last";
         const rec = this.lastGrenades[key];
         if (!rec) { Feedback.error(`No recorded ${key} to rethrow.`); return; }
@@ -7269,7 +7289,7 @@ class Carousel {
     static animating = false;
 
     /** Writes the labels around `selectedIndex` (wrapped into range, and returned) into `${varPrefix}0..6` of the track. */
-    static fill<T>(layout: HudLayout, trackId: string, varPrefix: string, items: T[], selectedIndex: number, getName: (item: T) => string, maxLen: number): number {
+    static fill<T>(layout: HudLayout, trackId: string, varPrefix: string, items: readonly T[], selectedIndex: number, getName: (item: T) => string, maxLen: number): number {
         const idx = items.length > 0 ? MathUtil.wrapIndex(selectedIndex, items.length) : selectedIndex;
         for (let i = 0; i < Carousel.SLOTS; i++) {
             const item = Carousel.itemAt(items, idx, i - Carousel.CENTER);
@@ -7280,7 +7300,7 @@ class Carousel {
     }
 
     /** The item `offset` slots from the selected one (wrapping around); a single item is only shown in the center. */
-    private static itemAt<T>(items: T[], selectedIndex: number, offset: number): T | null {
+    private static itemAt<T>(items: readonly T[], selectedIndex: number, offset: number): T | null {
         if (items.length === 0 || (items.length === 1 && offset !== 0)) return null;
         return items[MathUtil.wrapIndex(selectedIndex + offset, items.length)];
     }
@@ -7331,7 +7351,7 @@ class TeleportMenu {
     private reopenToolbar = false;
     private highlighted: CSPlayerController | null = null;
 
-    private sources(): CSPlayerController[] { return players.getValidPlayers(); }
+    private sources(): readonly CSPlayerController[] { return players.getValidPlayers(); }
 
     private destinations(): ({ name: string, controller: CSPlayerController } | { name: string, entry: TeleportEntry })[] {
         if (this.mode === "player") return this.sources().map(controller => ({ name: controller.GetPlayerName(), controller }));
@@ -10029,8 +10049,7 @@ class ConsoleCommands {
         commands.registerCommand("screenshot_callback", () => csafapExportMenu.onScreenshot());
         commands.registerCommand("pu_build_info", (argStr) => csafapExportMenu.onBuildInfo(argStr.trim()));
         commands.registerCommand("rethrow", (argStr) => {
-            const pawn = players.getHostPawn();
-            if (pawn) throwTracker.rethrow(pawn, argStr);
+            if (players.getHostPawn()) throwTracker.rethrow(argStr);
         });
     }
 
@@ -10718,7 +10737,7 @@ class KeypressDisplay {
      * of the recording, everybody else is read from the pawn. A viewer that stops watching gets the plain state back.
      */
     private updateViewers(layout: HudLayout, watching: { slot: number, pawn: CSPlayerPawn }[]) {
-        for (const [slot, view] of this.viewerViews) {
+        for (const slot of this.viewerViews.keys()) {
             if (watching.some(w => w.slot === slot)) continue;
             this.clearViewer(layout, slot);
             this.viewerViews.delete(slot);
@@ -11593,7 +11612,7 @@ class Spectator {
         // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
         if (slot === HOST_SLOT && Menus.isActive("countdown")) players.toggleFreeze(false, [pawn]);
         // Registered before the team change, so every way out below goes through finish().
-        const session = this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now);
+        this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now);
         ConsoleUtil.debug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
         // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
         // earshot and sight first. (The position to come back to was saved above.)
@@ -11628,7 +11647,7 @@ class Spectator {
 
     /** Registers a session for a viewer that is joining (or has just joined) the spectators. */
     private beginSession(viewer: CSPlayerController, body: CSPlayerPawn, target: CSPlayerController | null, staysSpectator: boolean,
-                         team: PlayableTeam, saved: TeleportEntry, kit: Loadout | null, now: number): SpectateSession {
+                         team: PlayableTeam, saved: TeleportEntry, kit: Loadout | null, now: number) {
         const slot = viewer.GetPlayerSlot();
         const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideForMenu();
         const session: SpectateSession = {
@@ -11642,7 +11661,6 @@ class Spectator {
         this.sessions.set(slot, session);
         hudLayouts.refreshHints();
         glow.update(viewer);
-        return session;
     }
 
     /** The team change did not happen, so the pawn is still alive: back to where it was taken from. */
@@ -12861,7 +12879,10 @@ class GameEvents {
     private static registerPlayerLifecycle() {
         // The bot count only changes when somebody connects or disconnects: that is when bot_quota is checked.
         botManager.requestSync();
-        Instance.OnPlayerConnect(() => botManager.requestSync());
+        Instance.OnPlayerConnect(() => {
+            players.refreshValidPlayers();
+            botManager.requestSync();
+        });
         Instance.OnPlayerTeamChanged(({ player }) => {
             // The team button names the other team: on the next tick the controller reports the new one.
             if (player?.GetOriginalPlayerController()?.GetPlayerSlot() === HOST_SLOT) scheduler.waitForTicks(1).then(() => toolbar.refreshValues());
@@ -12882,6 +12903,7 @@ class GameEvents {
             scheduler.waitForTicks(3).then(() => { if (controller.IsValid()) glow.update(controller, true); });
         });
         Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
+            players.refreshValidPlayers();
             botManager.requestSync();
             spectator.onDisconnect(slot);
             weapons.onDisconnect(slot);
