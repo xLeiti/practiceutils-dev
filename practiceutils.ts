@@ -400,8 +400,8 @@ type ChangelogEntry = {
 };
 /**
  * The changelog, newest version first. The first entry's version is PU_VERSION: it is shown in the settings window and
- * written into exported files. The CHANGELOG page lists up to CHANGELOG_MAX_VERSIONS versions with up to
- * CHANGELOG_MAX_LINES lines each (a NEW / CHANGED / FIXED heading counts as a line).
+ * written into exported files. The CHANGELOG page lists up to SettingsWindow.MAX_CHANGELOG_VERSIONS versions with up to
+ * MAX_CHANGELOG_LINES lines each (a NEW / CHANGED / FIXED heading counts as a line).
  */
 const CHANGELOG: readonly ChangelogEntry[] = [
         {
@@ -636,7 +636,7 @@ const SQUARE_SIZE = 40;
 const SQUARE_HEIGHT_OFFSET = 12;
 /** Beam i is a fixed segment from its helper point to the anchor (0 0 0): the vector from corner i to corner i+1 is
  *  (anchor - helper), so helper i sits at minus that side vector. The beam is created at 0 0 0 and then teleported
- *  onto corner i. Rotating a square means rotating these offsets (see getSpawnSquareHelpers). */
+ *  onto corner i. Rotating a square means rotating these offsets (see Markers.squareHelpers). */
 const SQUARE_BEAM_OFFSETS: [number, number][] = [[0, -SQUARE_SIZE], [-SQUARE_SIZE, 0], [0, SQUARE_SIZE], [SQUARE_SIZE, 0]];
 /** Position triangles are equilateral with the side of a spawn square; their first corner points the way the position was saved looking. */
 const POS_TRIANGLE_RADIUS = SQUARE_SIZE / Math.sqrt(3);       // center to corner
@@ -1781,8 +1781,8 @@ const OPEN_RULES: Record<MenuId, OpenRule> = {
 const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot gives it your weapon (the weapon menu doesn't block it). */
     botWeaponEquip:      ["countdown", "positioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
-    /** USE / ATTACK at a spawn square or position triangle. */
-    markerTeleport:      ["countdown", "positioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
+    /** USE / ATTACK at a spawn square or position triangle (the host's; a countdown blocks it for everybody). */
+    markerTeleport:      ["positioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
     toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
     /**
      * [TAB] at a pawn. The toolbar closes for the spectate and comes back after. A replay's countdown doesn't block it
@@ -3941,7 +3941,7 @@ class ArmorMending {
     }
 }
 
-/** Floating damage numbers in the world: they rise for FLOATING_TEXT_LIFESPAN seconds, then go. */
+/** Floating damage numbers in the world: they rise for LIFESPAN_SECONDS, then go. */
 class FloatingTexts {
     private static readonly LIFESPAN_SECONDS = 1.1;
     private static readonly RISE = 55;
@@ -6905,10 +6905,12 @@ class Markers {
     }
 
     private teleportOnUse() {
-        if (Menus.isBlocked("markerTeleport")) return;
+        if (Menus.isActive("countdown")) return;
         for (const player of players.getValidPlayers()) {
             const pawn = player.GetPlayerPawn();
             if (!players.isValidEnt(pawn) || player.IsBot()) continue;
+            // Only the host has menus.
+            if (player.GetPlayerSlot() === HOST_SLOT && Menus.isBlocked("markerTeleport")) continue;
             if (!pawn.WasInputJustPressed(CSInputs.USE) && !pawn.WasInputJustPressed(CSInputs.ATTACK)) continue;
             const sq = this.aimedSquare(pawn);
             if (sq) {
@@ -9578,7 +9580,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
 
     /**
      * When the menu opens and closes: while it is open the PIP preview and the game's grenade trails are off (the settings stay
-     * as they are; CvarSync leaves them alone meanwhile), back as set when it closes.
+     * as they are; Cvars leaves them alone meanwhile), back as set when it closes.
      */
     private syncGameVisuals() {
         const off = this.open;
@@ -10231,7 +10233,7 @@ class ConsoleCommands {
         Console.Log(`> Total saved positions: ${history.length}`);
         history.forEach((entry, i) => {
             Console.Log(
-                `> [${i}] [${players.teamLabel(entry.team)}] ;${players.setPosCommand(entry, entry)}${TextUtil.positionTags(entry)}`
+                `> [${i + 1}] [${players.teamLabel(entry.team)}] ;${players.setPosCommand(entry, entry)}${TextUtil.positionTags(entry)}`
             );
         });
     }
@@ -11153,7 +11155,7 @@ class StrafeGraph {
         return hostPawn?.IsAlive() ? hostPawn : null;
     }
 
-    /** The flags a code has on. */
+    /** Icon class -> its code, in GUN_ICONS' order (the css has the same). */
     private static gunCodes(): Map<string, number> {
         const codes = MathUtil.codesWithOnes(8, 4);
         return new Map(StrafeGraph.GUN_ICONS.map((name, i) => [`PuIcon--${name}`, codes[i]]));
@@ -11465,6 +11467,8 @@ type SpectateSession = {
      * session goes back to play instead).
      */
     staysSpectator: boolean,
+    /** Who hears that joining failed: the viewer, for a banish the host. */
+    reportTo: number,
     /** The pawn the player had: joining the spectators leaves it behind in the level. */
     body: CSPlayerPawn,
     bodyHidden: boolean,
@@ -11612,7 +11616,7 @@ class Spectator {
         // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
         if (slot === HOST_SLOT && Menus.isActive("countdown")) players.toggleFreeze(false, [pawn]);
         // Registered before the team change, so every way out below goes through finish().
-        this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now);
+        this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now, reportTo);
         ConsoleUtil.debug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
         // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
         // earshot and sight first. (The position to come back to was saved above.)
@@ -11647,11 +11651,11 @@ class Spectator {
 
     /** Registers a session for a viewer that is joining (or has just joined) the spectators. */
     private beginSession(viewer: CSPlayerController, body: CSPlayerPawn, target: CSPlayerController | null, staysSpectator: boolean,
-                         team: PlayableTeam, saved: TeleportEntry, kit: Loadout | null, now: number) {
+                         team: PlayableTeam, saved: TeleportEntry, kit: Loadout | null, now: number, reportTo = viewer.GetPlayerSlot()) {
         const slot = viewer.GetPlayerSlot();
         const toolbarWasOpen = slot === HOST_SLOT && toolbar.hideForMenu();
         const session: SpectateSession = {
-            viewer, target, staysSpectator,
+            viewer, target, staysSpectator, reportTo,
             body, bodyHidden: false,
             phase: "joining", since: now, pawnSeen: false, graceTicks: 1, lastTarget: undefined, direction: 1, bodyJumps: 0, hintTeam: -1,
             team, saved, kit, noclip: body.IsAlive() && body.IsNoclipping(),
@@ -11692,15 +11696,15 @@ class Spectator {
         if (now - s.since <= Spectator.JOIN_TIMEOUT_SECONDS) return;
         if (s.viewer.GetTeamNumber() !== TEAM_SPECTATOR) {
             // Nothing changed for the player: no pawn was lost, so there is nothing to put back.
-            Feedback.error("Can't join the spectators.");
-            Console.Log("> Check mp_spectators_max and mp_allowspectators.");
+            Feedback.toPlayer(s.reportTo, "Can't join the spectators.", "error");
+            if (s.reportTo === HOST_SLOT) Console.Log("> Check mp_spectators_max and mp_allowspectators.");
             this.unpark(s);
             this.finish(slot, s, "join-refused");
             return;
         }
         // A player who joined the spectators itself stays there when nobody can be watched (only the session ends).
         if (s.staysSpectator) { this.finish(slot, s, "nobody-to-watch"); return; }
-        Feedback.error("Can't spectate this target.");
+        Feedback.toPlayer(s.reportTo, "Can't spectate this target.", "error");
         this.leave(slot, "observe-failed");
     }
 
@@ -11730,7 +11734,7 @@ class Spectator {
         }
         s.pawnSeen = false;
         if (now - s.since <= Spectator.RETURN_TIMEOUT_SECONDS) return;
-        Feedback.error("Not respawned: pick a team to play again.");
+        Feedback.toPlayer(slot, "Not respawned: pick a team to play again.", "error");
         this.finish(slot, s, "respawn-timeout");
     }
 
