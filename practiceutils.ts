@@ -478,7 +478,7 @@ const HOME_TIPS: readonly string[] = ["Quick-Spectate a pawn by pressing [TAB] w
 "You can export a replay to save it for future sessions or to share the file.",
 "Share your favorite lineups on CSAFAP HUB.",
 "Enable SPOTTED to see how map geometry and clever positioning affects peeking.",
-"Enable the STRAFE graph to see how many perfs you can hit a row.",
+"Enable the STRAFE graph to see how many perfs you can hit in a row.",
 "You don't want to open the toolbar with [RELOAD]? Turn it off in the settings and bind 'prac_toolbar 1' to a key.",
 "See how good in sync your counter-strafing and shooting is with the STRAFE graph. Become a 34% maxxing pro.",
 "Bind 'clearnades' to a key to remove all active grenades.",
