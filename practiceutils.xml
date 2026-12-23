@@ -1224,6 +1224,58 @@
                                 </Panel>
                             </Panel>
                         </Panel>
+                        <Panel id="pu_setting_row_15" class="PuSettingRow Hidden">
+                            <Panel class="PuSettingRow__Head">
+                                <Label class="PuSettingRow__HeadTitle" text="{s:setting_head}" />
+                                <Label class="PuSettingRow__HeadDefault" text="DEFAULT" />
+                            </Panel>
+                            <Panel class="PuSettingRow__Main">
+                                <Panel class="PuSettingRow__Text">
+                                    <Label class="PuSettingRow__Label" text="{s:setting_label}" />
+                                    <Label class="PuSettingRow__Desc" text="{s:setting_desc}" />
+                                </Panel>
+                                <Panel class="PuSettingRow__Control">
+                                    <Panel class="PuSettingRow__ControlIn">
+                                        <Button id="pu_setting_15_move" class="PuSettingRow__SmallButton PuSettingRow__Move"><Label class="PuSettingRow__SmallButtonLabel" text="MOVE" /></Button>
+                                        <Panel class="PuSettingRow__Swatches">
+                                            <Button id="pu_setting_15_swatch_0" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--0" /></Button>
+                                            <Button id="pu_setting_15_swatch_1" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--1" /></Button>
+                                            <Button id="pu_setting_15_swatch_2" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--2" /></Button>
+                                            <Button id="pu_setting_15_swatch_3" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--3" /></Button>
+                                            <Button id="pu_setting_15_swatch_4" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--4" /></Button>
+                                            <Button id="pu_setting_15_swatch_5" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--5" /></Button>
+                                        </Panel>
+                                        <Panel class="PuSettingRow__Choices">
+                                            <Button id="pu_setting_15_choice_0" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_0}" /></Button>
+                                            <Button id="pu_setting_15_choice_1" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_1}" /></Button>
+                                            <Button id="pu_setting_15_choice_2" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_2}" /></Button>
+                                        </Panel>
+                                        <Panel class="PuSettingRow__Stepper">
+                                            <Button id="pu_setting_15_decrease" class="PuSettingRow__StepButton"><Label class="PuSettingRow__StepButtonLabel" text="-" /></Button>
+                                            <Panel class="PuSettingRow__StepBox">
+                                                <Panel class="PuSettingRow__StepIn">
+                                                    <Label class="PuSettingRow__StepValue" text="{s:setting_value}" />
+                                                    <Label class="PuSettingRow__StepUnit" text="{s:setting_unit}" />
+                                                </Panel>
+                                            </Panel>
+                                            <Button id="pu_setting_15_increase" class="PuSettingRow__StepButton"><Label class="PuSettingRow__StepButtonLabel" text="+" /></Button>
+                                        </Panel>
+                                    </Panel>
+                                </Panel>
+                                <Panel class="PuSettingRow__Default">
+                                    <Label class="PuSettingRow__DefaultText" text="{s:setting_default}" />
+                                    <Button id="pu_setting_15_reset" class="PuSettingRow__Reset">
+                                        <Image class="PuSettingRow__ResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                        <Label class="PuSettingRow__ResetText" text="{s:setting_default}" />
+                                    </Button>
+                                    <Button id="pu_setting_15_extras_reset" class="PuSettingRow__ExtrasReset">
+                                        <Image class="PuSettingRow__ExtrasResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                        <Panel id="pu_setting_15_chip" class="PuSettingRow__ExtrasResetChip" />
+                                        <Panel class="PuSettingRow__ExtrasResetScreen"><Panel class="PuSettingRow__ExtrasResetSpot" /></Panel>
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
                     </Panel>
 
                     <!-- FEED: the message feed's history, newest first, one page at a time; filters (pu_feed_filter_ID), pager, DUMP and CLEAR. -->
@@ -3959,11 +4011,11 @@
                 <Panel class="PuKeys__YStack" hittest="false">
                     <Panel id="pu_keys_y_bit_0" class="PuKeys__YBit PuKeys__YBit--0" hittest="false" />
                     <Panel id="pu_keys_y_bit_1" class="PuKeys__YBit PuKeys__YBit--1 On" hittest="false" />
-                    <Panel id="pu_keys_y_bit_2" class="PuKeys__YBit PuKeys__YBit--2 On" hittest="false" />
-                    <Panel id="pu_keys_y_bit_3" class="PuKeys__YBit PuKeys__YBit--3 On" hittest="false" />
+                    <Panel id="pu_keys_y_bit_2" class="PuKeys__YBit PuKeys__YBit--2" hittest="false" />
+                    <Panel id="pu_keys_y_bit_3" class="PuKeys__YBit PuKeys__YBit--3" hittest="false" />
                     <Panel id="pu_keys_y_bit_4" class="PuKeys__YBit PuKeys__YBit--4 On" hittest="false" />
-                    <Panel id="pu_keys_y_bit_5" class="PuKeys__YBit PuKeys__YBit--5" hittest="false" />
-                    <Panel id="pu_keys_y_bit_6" class="PuKeys__YBit PuKeys__YBit--6 On" hittest="false" />
+                    <Panel id="pu_keys_y_bit_5" class="PuKeys__YBit PuKeys__YBit--5 On" hittest="false" />
+                    <Panel id="pu_keys_y_bit_6" class="PuKeys__YBit PuKeys__YBit--6" hittest="false" />
                     <Panel id="pu_keys_y_bit_7" class="PuKeys__YBit PuKeys__YBit--7 On" hittest="false" />
                     <Panel id="pu_keys_y_bit_8" class="PuKeys__YBit PuKeys__YBit--8" hittest="false" />
                     <Panel id="pu_keys_y_bit_9" class="PuKeys__YBit PuKeys__YBit--9 On" hittest="false" />
@@ -3972,8 +4024,8 @@
                     <Panel id="pu_keys_y_bit_12" class="PuKeys__YBit PuKeys__YBit--12" hittest="false" />
                 </Panel>
                 <Panel class="PuKeys__XRow" hittest="false">
-                    <Panel id="pu_keys_x_bit_0" class="PuKeys__XBit PuKeys__XBit--0" hittest="false" />
-                    <Panel id="pu_keys_x_bit_1" class="PuKeys__XBit PuKeys__XBit--1 On" hittest="false" />
+                    <Panel id="pu_keys_x_bit_0" class="PuKeys__XBit PuKeys__XBit--0 On" hittest="false" />
+                    <Panel id="pu_keys_x_bit_1" class="PuKeys__XBit PuKeys__XBit--1" hittest="false" />
                     <Panel id="pu_keys_x_bit_2" class="PuKeys__XBit PuKeys__XBit--2 On" hittest="false" />
                     <Panel id="pu_keys_x_bit_3" class="PuKeys__XBit PuKeys__XBit--3" hittest="false" />
                     <Panel id="pu_keys_x_bit_4" class="PuKeys__XBit PuKeys__XBit--4" hittest="false" />
@@ -3986,314 +4038,157 @@
                     <Panel id="pu_keys_x_bit_11" class="PuKeys__XBit PuKeys__XBit--11" hittest="false" />
                     <Panel id="pu_keys_x_bit_12" class="PuKeys__XBit PuKeys__XBit--12" hittest="false" />
                     <Panel class="PuKeys__Content" hittest="false">
-                        <Panel class="PuKeys__Board">
-                            <Panel class="PuKeys__Row PuKeys__Row--1">
-                                <Panel class="PuKeys__Spacer">
-                                    <Label id="pu_keys_speed" class="PuKeys__SpeedNum" text="{s:keys_speed}" />
-                                    <Label class="PuKeys__SpeedUnit" text="u/s" />
-                                </Panel>
-                                <Panel id="pu_key_w" class="PuKey">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--41" />
+                        <Panel class="PuKeys__Row PuKeys__Row--1">
+                            <Panel class="PuKeys__Speed">
+                                <Label class="PuKeys__SpeedNum" text="{s:keys_speed}" />
+                                <Label class="PuKeys__SpeedUnit" text="u/s" />
+                            </Panel>
+                            <Panel id="pu_key_w" class="PuKey PuKey--letter">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
                                     </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main" text="W" />
-                                            <Label class="PuKey__Sub" text="forward" />
-                                        </Panel>
-                                    </Panel>
-                                </Panel>
-                                <Panel class="PuKeys__Coords" hittest="false">
-                                    <Panel class="PuKeys__CoordRow PuKeys__CoordRow--1" hittest="false">
-                                        <Label class="PuKeys__CoordAxis" text="X:" />
-                                        <Label id="pu_keys_x" class="PuKeys__CoordNum" text="{s:keys_x}" />
-                                    </Panel>
-                                    <Panel class="PuKeys__CoordRow PuKeys__CoordRow--2" hittest="false">
-                                        <Label class="PuKeys__CoordAxis" text="Y:" />
-                                        <Label id="pu_keys_y" class="PuKeys__CoordNum" text="{s:keys_y}" />
-                                    </Panel>
-                                    <Panel class="PuKeys__CoordRow PuKeys__CoordRow--3" hittest="false">
-                                        <Label class="PuKeys__CoordAxis" text="Z:" />
-                                        <Label id="pu_keys_z" class="PuKeys__CoordNum" text="{s:keys_z}" />
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main" text="W" />
+                                        <Label class="PuKey__Sub" text="forward" />
                                     </Panel>
                                 </Panel>
                             </Panel>
-                            <Panel class="PuKeys__Row PuKeys__Row--2">
-                                <Panel id="pu_key_shift" class="PuKey PuKey--mod">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--51" />
-                                    </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main PuKey__Main--small" text="SHIFT" />
-                                            <Label class="PuKey__Sub" text="walk" />
-                                        </Panel>
-                                    </Panel>
+                            <Panel class="PuKeys__Coords">
+                                <Panel class="PuKeys__CoordRow PuKeys__CoordRow--1">
+                                    <Label class="PuKeys__CoordAxis" text="X:" />
+                                    <Label class="PuKeys__CoordNum" text="{s:keys_x}" />
                                 </Panel>
-                                <Panel id="pu_key_a" class="PuKey">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--41" />
-                                    </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main" text="A" />
-                                            <Label class="PuKey__Sub" text="left" />
-                                        </Panel>
-                                    </Panel>
+                                <Panel class="PuKeys__CoordRow PuKeys__CoordRow--2">
+                                    <Label class="PuKeys__CoordAxis" text="Y:" />
+                                    <Label class="PuKeys__CoordNum" text="{s:keys_y}" />
                                 </Panel>
-                                <Panel id="pu_key_s" class="PuKey">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--41" />
-                                    </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main" text="S" />
-                                            <Label class="PuKey__Sub" text="back" />
-                                        </Panel>
-                                    </Panel>
+                                <Panel class="PuKeys__CoordRow PuKeys__CoordRow--3">
+                                    <Label class="PuKeys__CoordAxis" text="Z:" />
+                                    <Label class="PuKeys__CoordNum" text="{s:keys_z}" />
                                 </Panel>
-                                <Panel id="pu_key_d" class="PuKey">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--41" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--41" />
+                            </Panel>
+                        </Panel>
+                        <Panel class="PuKeys__Row PuKeys__Row--2">
+                            <Panel id="pu_key_shift" class="PuKey PuKey--mod">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
                                     </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main" text="D" />
-                                            <Label class="PuKey__Sub" text="right" />
-                                        </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main PuKey__Main--small" text="SHIFT" />
+                                        <Label class="PuKey__Sub" text="walk" />
                                     </Panel>
                                 </Panel>
                             </Panel>
-                            <Panel class="PuKeys__Row PuKeys__Row--3">
-                                <Panel id="pu_key_ctrl" class="PuKey PuKey--mod">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--51" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--51" />
+                            <Panel id="pu_key_a" class="PuKey PuKey--letter">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
                                     </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main PuKey__Main--small" text="CTRL" />
-                                            <Label class="PuKey__Sub" text="duck" />
-                                        </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main" text="A" />
+                                        <Label class="PuKey__Sub" text="left" />
                                     </Panel>
                                 </Panel>
-                                <Panel id="pu_key_space" class="PuKey PuKey--space">
-                                    <Panel class="PuKey__Fill">
-                                        <Panel class="PuKey__Strip PuOffset--14 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--13 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--12 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--11 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--10 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--9 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--8 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--7 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--6 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--5 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--4 PuWidth--141" />
-                                        <Panel class="PuKey__Strip PuOffset--3 PuWidth--141" />
+                            </Panel>
+                            <Panel id="pu_key_s" class="PuKey PuKey--letter">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
                                     </Panel>
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--left" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--top" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--right" />
-                                    <Panel class="PuOutline PuKey__Edge PuKey__Edge--bottom" />
-                                    <Panel class="PuKey__Body">
-                                        <Panel class="PuKey__Text">
-                                            <Label class="PuKey__Main PuKey__Main--mid" text="SPACE" />
-                                            <Label class="PuKey__Sub" text="jump" />
-                                        </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main" text="S" />
+                                        <Label class="PuKey__Sub" text="back" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                            <Panel id="pu_key_d" class="PuKey PuKey--letter">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
+                                    </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main" text="D" />
+                                        <Label class="PuKey__Sub" text="right" />
                                     </Panel>
                                 </Panel>
                             </Panel>
                         </Panel>
-                        <Panel id="pu_key_mouse1" class="PuMouseButton">
-                            <Panel class="PuMouseButton__Fill">
-                                <Panel class="PuMouseButton__Strip PuOffset--38 PuWidth--28" />
-                                <Panel class="PuMouseButton__Strip PuOffset--33 PuWidth--33" />
-                                <Panel class="PuMouseButton__Strip PuOffset--30 PuWidth--36" />
-                                <Panel class="PuMouseButton__Strip PuOffset--28 PuWidth--38" />
-                                <Panel class="PuMouseButton__Strip PuOffset--27 PuWidth--39" />
-                                <Panel class="PuMouseButton__Strip PuOffset--27 PuWidth--39" />
-                                <Panel class="PuMouseButton__Strip PuOffset--26 PuWidth--40" />
-                                <Panel class="PuMouseButton__Strip PuOffset--25 PuWidth--41" />
-                                <Panel class="PuMouseButton__Strip PuOffset--24 PuWidth--42" />
-                                <Panel class="PuMouseButton__Strip PuOffset--24 PuWidth--42" />
-                                <Panel class="PuMouseButton__Strip PuOffset--23 PuWidth--43" />
-                                <Panel class="PuMouseButton__Strip PuOffset--22 PuWidth--44" />
-                                <Panel class="PuMouseButton__Strip PuOffset--21 PuWidth--45" />
-                                <Panel class="PuMouseButton__Strip PuOffset--21 PuWidth--45" />
-                                <Panel class="PuMouseButton__Strip PuOffset--20 PuWidth--46" />
-                                <Panel class="PuMouseButton__Strip PuOffset--19 PuWidth--47" />
-                                <Panel class="PuMouseButton__Strip PuOffset--18 PuWidth--48" />
-                                <Panel class="PuMouseButton__Strip PuOffset--18 PuWidth--48" />
-                                <Panel class="PuMouseButton__Strip PuOffset--17 PuWidth--49" />
-                                <Panel class="PuMouseButton__Strip PuOffset--16 PuWidth--50" />
-                                <Panel class="PuMouseButton__Strip PuOffset--15 PuWidth--51" />
-                                <Panel class="PuMouseButton__Strip PuOffset--15 PuWidth--51" />
-                                <Panel class="PuMouseButton__Strip PuOffset--14 PuWidth--52" />
-                                <Panel class="PuMouseButton__Strip PuOffset--13 PuWidth--53" />
-                                <Panel class="PuMouseButton__Strip PuOffset--12 PuWidth--54" />
-                                <Panel class="PuMouseButton__Strip PuOffset--12 PuWidth--54" />
-                                <Panel class="PuMouseButton__Strip PuOffset--11 PuWidth--55" />
-                                <Panel class="PuMouseButton__Strip PuOffset--10 PuWidth--56" />
-                                <Panel class="PuMouseButton__Strip PuOffset--9 PuWidth--57" />
-                                <Panel class="PuMouseButton__Strip PuOffset--9 PuWidth--57" />
-                                <Panel class="PuMouseButton__Strip PuOffset--8 PuWidth--58" />
-                                <Panel class="PuMouseButton__Strip PuOffset--7 PuWidth--59" />
-                                <Panel class="PuMouseButton__Strip PuOffset--6 PuWidth--60" />
-                                <Panel class="PuMouseButton__Strip PuOffset--6 PuWidth--60" />
+                        <Panel class="PuKeys__Row PuKeys__Row--3">
+                            <Panel id="pu_key_ctrl" class="PuKey PuKey--mod">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
+                                    </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main PuKey__Main--small" text="CTRL" />
+                                        <Label class="PuKey__Sub" text="duck" />
+                                    </Panel>
+                                </Panel>
                             </Panel>
-                            <Panel class="PuOutline PuMouseButton__Edge1" />
-                            <Panel class="PuOutline PuMouseButton__Edge2" />
-                            <Panel class="PuOutline PuMouseButton__Edge3" />
-                            <Panel class="PuOutline PuMouseButton__Edge4" />
-                            <Panel class="PuOutline PuMouseButton__Edge5" />
-                            <Panel class="PuOutline PuMouseButton__Edge6" />
-                            <Panel class="PuOutline PuMouseButton__Edge7" />
-                            <Panel class="PuOutline PuMouseButton__Edge8" />
-                            <Panel class="PuOutline PuMouseButton__Edge9" />
-                            <Panel class="PuOutline PuMouseButton__Edge10" />
-                            <Panel class="PuMouseButton__Label PuMouseButton__Edge11">
+                            <Panel id="pu_key_space" class="PuKey PuKey--space">
+                                <Panel class="PuKey__Face">
+                                    <Panel class="PuKey__Shape">
+                                        <Panel class="PuKey__Slant" />
+                                        <Panel class="PuKey__Line PuKey__Line--top" />
+                                        <Panel class="PuKey__Line PuKey__Line--bottom" />
+                                    </Panel>
+                                    <Panel class="PuKey__Text">
+                                        <Label class="PuKey__Main PuKey__Main--mid" text="SPACE" />
+                                        <Label class="PuKey__Sub" text="jump" />
+                                    </Panel>
+                                </Panel>
+                            </Panel>
+                        </Panel>
+                        <Panel id="pu_key_mouse1" class="PuMouseButton PuMouseButton--left">
+                            <Panel class="PuMouseButton__Shape">
+                                <Panel class="PuMouseButton__Top"><Panel class="PuMouseButton__Corner" /></Panel>
+                                <Panel class="PuMouseButton__Bottom"><Panel class="PuMouseButton__Slant" /></Panel>
+                            </Panel>
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--top" />
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--inner" />
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--bottom" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--0" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--1" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--2" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--3" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--4" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--5" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--tail" />
+                            <Panel class="PuMouseButton__Text">
                                 <Label class="PuMouseButton__Main" text="M1" />
                                 <Label class="PuMouseButton__Sub" text="attack" />
                             </Panel>
                         </Panel>
-                        <Panel id="pu_key_mouse2" class="PuMouseButton">
-                            <Panel class="PuMouseButton__Fill">
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--29" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--34" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--37" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--39" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--40" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--40" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--41" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--42" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--43" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--43" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--44" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--45" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--46" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--46" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--47" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--48" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--49" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--49" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--50" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--51" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--52" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--52" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--53" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--54" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--55" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--55" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--56" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--57" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--58" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--58" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--59" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--60" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--61" />
-                                <Panel class="PuMouseButton__Strip PuOffset--76 PuWidth--61" />
+                        <Panel id="pu_key_mouse2" class="PuMouseButton PuMouseButton--right">
+                            <Panel class="PuMouseButton__Shape">
+                                <Panel class="PuMouseButton__Top"><Panel class="PuMouseButton__Corner" /></Panel>
+                                <Panel class="PuMouseButton__Bottom"><Panel class="PuMouseButton__Slant" /></Panel>
                             </Panel>
-                            <Panel class="PuOutline PuMouseButton__Edge12" />
-                            <Panel class="PuOutline PuMouseButton__Edge13" />
-                            <Panel class="PuOutline PuMouseButton__Edge14" />
-                            <Panel class="PuOutline PuMouseButton__Edge15" />
-                            <Panel class="PuOutline PuMouseButton__Edge16" />
-                            <Panel class="PuOutline PuMouseButton__Edge17" />
-                            <Panel class="PuOutline PuMouseButton__Edge18" />
-                            <Panel class="PuOutline PuMouseButton__Edge19" />
-                            <Panel class="PuOutline PuMouseButton__Edge20" />
-                            <Panel class="PuOutline PuMouseButton__Edge21" />
-                            <Panel class="PuMouseButton__Label PuMouseButton__Edge22">
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--top" />
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--inner" />
+                            <Panel class="PuMouseButton__Line PuMouseButton__Line--bottom" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--0" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--1" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--2" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--3" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--4" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--5" />
+                            <Panel class="PuMouseButton__Arc PuMouseButton__Arc--tail" />
+                            <Panel class="PuMouseButton__Text">
                                 <Label class="PuMouseButton__Main" text="M2" />
                                 <Label class="PuMouseButton__Sub" text="attack2" />
                             </Panel>

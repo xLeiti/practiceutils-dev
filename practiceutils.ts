@@ -241,7 +241,10 @@ type SettingDef = BoolSetting | NumberSetting;
 const KEYPRESS_OFF = 0;
 const KEYPRESS_SPEC_ONLY = 1;
 const KEYPRESS_ON = 2;
-/** Where the keypress overlay is for everybody but the host (the host's own position is the `keypresses_x` / `keypresses_y` setting). */
+/**
+ * Where the keypress overlay is for everybody but the host (the host's own position is the `keypresses_x` / `keypresses_y`
+ * setting): the position bits that are On in the layout.
+ */
 const KEYPRESS_DEFAULT_X = 5;
 const KEYPRESS_DEFAULT_Y = 690;
 /** The range of strafe_graph_x / _y: 11 bits and a sign (css .PuStrafeGraph__Shift--0..10 and NegX / NegY). */
@@ -337,6 +340,8 @@ const SETTINGS = {
         { page: "visuals", section: "HUD", label: "Toolbar help line" }),
     reload_open_toolbar:    boolSetting(true, "Press RELOAD to open the toolbar. If turned off, the prac_toolbar command still works: bind it to a key.",
         { page: "visuals", section: "HUD", label: "[RELOAD] Open Toolbar" }),
+    show_spread:            boolSetting(false, "Draws the current weapon's true inaccuracy + spread radius around the crosshair.",
+        { page: "visuals", section: "HUD", label: "Show spread" }),
     // ---- SOUNDS ----
     play_sounds:            boolSetting(true, "Play the script's sounds (clicks, confirmations, AI voices, beeps, grenade callouts). Off: no sounds at all.",
         { page: "sounds", section: "Sound", label: "Play Sounds" }),
@@ -361,6 +366,8 @@ const SETTINGS = {
         { page: "logging", section: "Strafe graph", label: "Strafe graph", move: ["strafe_graph_x", "strafe_graph_y"] }),
     strafe_graph_x:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels right of its place over the toolbar (negative: left)."),
     strafe_graph_y:         numberSetting("int", 0, STRAFE_GRAPH_MIN_OFFSET, STRAFE_GRAPH_MAX_OFFSET, "Strafe graph: HUD pixels below its place over the toolbar (negative: up)."),
+    strafe_graph_low_fps:   boolSetting(false, "Strafe graph: a simpler version for more fps, drawn half as often and without blur, fill and faded edges.",
+        { page: "logging", section: "Strafe graph", label: "Low FPS mode" }),
     strafe_graph_footsteps: boolSetting(true, "Strafe graph: a blue line at 135 u/s, the speed from which your steps can be heard.",
         { page: "logging", section: "Strafe graph", label: "Footstep line" }),
     strafe_graph_pause:     boolSetting(false, "Strafe graph: stops after 0.5 s standing still, so your last movement stays in view; moving, jumping or shooting starts it again.",
@@ -404,7 +411,24 @@ type ChangelogEntry = {
  * MAX_CHANGELOG_LINES lines each (a NEW / CHANGED / FIXED heading counts as a line).
  */
 const CHANGELOG: readonly ChangelogEntry[] = [
-        {
+    {
+        version: "2.0.2",
+        date: "UNRELEASED",
+        new: [
+            "Every player has their own strafe graph",
+            "Low FPS mode for the strafe graph",
+            "Setting to show your weapon's spread around the crosshair",
+        ],
+        changed: [
+            "Strafe graph and keypress overlay no longer cost other players FPS",
+            "The message feed is easier to read",
+        ],
+        fixed: [
+            "Fixed strafe graph and keypress overlay glitches on some resolutions",
+            "Various small fixes and stability improvements",
+        ],
+    },
+    {
         version: "2.0.1",
         date: "21. DECEMBER 2026",
         new: [
@@ -492,6 +516,7 @@ const HOME_LINKS: readonly { name: string, text: string, url: string }[] = [
     { name: "DISCORD", text: "For discussions and questions about PracticeUtils join the CSAFAP discord server. Read the rules and behave.", url: "https://discord.com/invite/FdRTp3XaCG" },
     { name: "YOUTUBE", text: "Here you can see new WIP features before they get officially released to PracticeUtils.",                                    url: "https://www.youtube.com/@xLeiti" },
     { name: "CSAFAP HUB", text: "The all-in-one CS2 library for meta nades, strategies, instant cheat sheets, gameplay guides and much more.",                                    url: "https://csafap.com" },
+    { name: "PracticeAim", text: "Do you want to train your aim instead? Download PracticeAim - the strafe graph in its own lightweight config.", url: "https://github.com/xLeiti/PracticeAim" },
 ];
 /** HOME page > Shoutouts (up to 6): at the bottom of the page under their heading, stops on one line, the name above, the text below. */
 const HOME_SHOUTOUTS: readonly { name: string, text: string }[] = [
@@ -910,7 +935,7 @@ const COMMAND_HELP: [command: string, description: string][] = [
     ["printnade [on/off]", "Toggle grenade flight time reporting."],
     ["printdamage [on/off]", "Toggle damage reporting."],
     ["printspotted [on/off]", "Toggle spotted reporting (who spotted whom first)."],
-    ["strafegraph [on/off]", "Toggle the strafe graph (your speed and shots of the last 5 seconds, above the toolbar)."],
+    ["strafegraph [on/off]", "Toggle everybody's strafe graph (your speed and shots of the last 5 seconds, above the toolbar)."],
     ["clearpos [index]", "Clear saved position(s). Without index clears all."],
     ["managepos [on/off]", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
     ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
@@ -1118,6 +1143,9 @@ class ConsoleUtil {
         const alias = `pu_${command.split(" ")[0]}`;
         Console.ServerCommand(`alias ${alias} ${command}; ${alias}`);
     }
+
+    /** `toggle` prints the cvar it reads: the Console log channel is quiet meanwhile. */
+    static setLogQuiet(quiet: boolean) { Console.ServerCommand(`log_flags Console ${quiet ? "+" : "-"}donotecho`); }
 }
 
 /** Argument parsing and text formatting. */
@@ -1522,6 +1550,9 @@ class Players {
         return this.getValidPlayers().find(p => (!botsOnly || p.IsBot()) && p.GetPlayerName().toLowerCase().includes(searchStr)) ?? null;
     }
 
+    /** The player's name for the message feed: some maps' bots have names that end with spaces. */
+    feedName(controller: CSPlayerController | undefined): string { return controller?.GetPlayerName().trimEnd() ?? ""; }
+
     /** The host gets the game's `noclip` (it takes effect after this tick), everybody else SetMoveType. */
     setNoclip(pawn: CSPlayerPawn, on: boolean) {
         // By the controller: right after a respawn the cached host pawn may still be the old one.
@@ -1887,6 +1918,7 @@ const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>>
     grenade_trails:        (on) => cvars.applyGrenadeTrails(on),
     follow_nades:          (on) => { if (!on) grenadeFollow.stopAll(); },
     floating_damage_text:  (on) => { if (!on) floatingTexts.clear(); },
+    show_spread:           (on) => cvars.applyShowSpread(on),
 };
 
 /** Setting values: parsing, changing (with their effects and the HUD), and opening the settings window. */
@@ -1953,6 +1985,7 @@ class Settings {
         }
         this.toolbarHidden = toolbar.hideForMenu() || toolbarWasOpen;
         this.isOpen = true;
+        cvars.readShowSpread();
         hudLayouts.setOverlay("pu_settings", true, {
             before() {
                 settingsWindow.showPage(settingsWindow.page);
@@ -2110,7 +2143,7 @@ class SettingsWindow {
         { id: "airtime", name: "AIR TIME", types: GRENADE_DEFS.map(d => d.key) },
         { id: "spotted", name: "SPOTTED",  types: ["spotted"] },
     ];
-    static readonly MAX_ROWS = 15;
+    static readonly MAX_ROWS = 16;
     static readonly MAX_CHOICES = 3;
     /** Color swatches per row (pu_setting_N_swatch_0..5): one per DAMAGE_COLORS entry. */
     static readonly MAX_SWATCHES = 6;
@@ -2686,6 +2719,10 @@ class SettingsTransfer {
 class Cvars {
     /** The cvars are read back this often. */
     private static readonly READ_SECONDS = 1.0;
+    private static readonly SPREAD_CVAR = "weapon_debug_spread_show";
+    /** The command that answers readShowSpread: 0 / 1. */
+    static readonly SPREAD_ANSWER = "pu_show_spread";
+    private static readonly QUIET_TICKS = 8;
     /** cl_bake_bomb_damage_debug as the toolbar sets it (a client cvar: it can't be read). */
     c4DamageMode = 0;
     private lastReadTime = 0;
@@ -2716,6 +2753,24 @@ class Cvars {
     applyGameVisuals(on: boolean) {
         this.applyPipPreview(on && SETTINGS.pip_preview.value);
         this.applyGrenadeTrails(on && SETTINGS.grenade_trails.value);
+    }
+
+    applyShowSpread(on: boolean) { ConsoleUtil.hostCommand(`${Cvars.SPREAD_CVAR} ${on ? 1 : 0}`); }
+
+    /**
+     * The settings window opens: show_spread takes its cvar's value, it may have been changed in the console. A client cvar, so
+     * it is read as CrosshairReader does.
+     */
+    readShowSpread() {
+        const answer = Cvars.SPREAD_ANSWER;
+        ConsoleUtil.setLogQuiet(true);
+        Console.ServerCommand(`toggle ${Cvars.SPREAD_CVAR} 0 ";${answer} 0" 1 ";${answer} 1"`);
+        scheduler.waitForTicks(Cvars.QUIET_TICKS).then(() => ConsoleUtil.setLogQuiet(false));
+    }
+
+    onShowSpread(value: string) {
+        SETTINGS.show_spread.value = value === "1";
+        settingsWindow.render();
     }
 
     botMimicOn(): boolean { return (Console.GetConvarNumber("bot_mimic") ?? 0) > 0; }
@@ -3524,11 +3579,13 @@ class LayoutEntity {
         this.creating = true;
     }
 
-    remove() {
-        if (!this.entity && !this.creating) return;
+    /** False while it is on its way: it can't be found yet, so not killed either. */
+    remove(): boolean {
+        if (this.creating && !this.get()) return false;
+        if (!this.entity) return true;
         EntityUtil.killByName(this.name);
         this.adopt(null);
-        this.creating = false;
+        return true;
     }
 
     private adopt(entity: HudLayout | null) {
@@ -4333,7 +4390,7 @@ class LineupScanner {
         Console.SetConvar("sv_grenade_trajectory_time_spectator", 0);
         botManager.kickAll();
         keypressDisplay.hide();
-        strafeGraph.removeLayout();
+        strafeGraphs.removeLayouts();
         const step = this.angleStep;
         const ang = pawn.GetEyeAngles();
         const yawCount = LineupScanner.angleSteps(this.yawRange, step);
@@ -7077,7 +7134,7 @@ class Flashbangs {
             const seconds = tier.seconds * (1 - dist / Flashbangs.MAX_DISTANCE);
             if (seconds <= Flashbangs.MIN_REPORTED_SECONDS) continue;
             hudFeed.add([
-                [controller.GetPlayerName() + " ", "grey"],
+                [players.feedName(controller) + " ", "grey"],
                 ["was flashed for ", "default"],
                 [`${seconds.toFixed(2)}s `, Flashbangs.secondsColor(seconds)],
                 [`(Dist: ${Math.round(dist)}u, Ang: ${Math.round(angle)}°)`, "grey"],
@@ -7223,15 +7280,16 @@ class SpottedDetector {
         const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
         const first = this.firstSightings.get(pair);
         if (!first || now - first.time >= SpottedDetector.PAIR_WINDOW_SECONDS) {
-            this.firstSightings.set(pair, { slot: a, name: viewer.GetPlayerName(), time: now });
+            const name = players.feedName(viewer);
+            this.firstSightings.set(pair, { slot: a, name, time: now });
             hudFeed.add([
-                [viewer.GetPlayerName(), "green"], [" spotted ", "default"], [target.GetPlayerName(), "lightRed"], [" first", "default"],
+                [name, "green"], [" spotted ", "default"], [players.feedName(target), "lightRed"], [" first", "default"],
             ], "spotted", null, pair);
             return;
         }
         if (first.slot === a) return;
         hudFeed.add([
-            [first.name, "green"], [" spotted ", "default"], [viewer.GetPlayerName(), "lightRed"], [" first", "default"],
+            [first.name, "green"], [" spotted ", "default"], [players.feedName(viewer), "lightRed"], [" first", "default"],
             [` [+${(now - first.time).toFixed(3)}s]`, "olive"],
         ], "spotted", null, pair);
         this.firstSightings.delete(pair);
@@ -9464,6 +9522,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
         hudLayouts.setPhotoHidden(true);
         ConsoleUtil.hostCommand("cl_draw_only_deathnotices 1");
         ConsoleUtil.hostCommand("r_show_build_info 0");
+        if (SETTINGS.show_spread.value) cvars.applyShowSpread(false);
         this.hudOff = CSAFAP_STEPS[this.index].key === "result";
         if (this.hudOff) {
             for (const command of ["cl_drawhud 0", "r_drawviewmodel 0"]) ConsoleUtil.hostCommand(command);
@@ -9531,6 +9590,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
         hudLayouts.setPhotoHidden(false);
         ConsoleUtil.hostCommand("cl_draw_only_deathnotices 0");
         ConsoleUtil.hostCommand(`r_show_build_info ${this.buildInfoShown ? 1 : 0}`);
+        if (SETTINGS.show_spread.value) cvars.applyShowSpread(true);
         const own = this.ownCrosshair;
         if (own) CsafapExportMenu.setCrosshair(CsafapExportMenu.CROSSHAIR.split(";").map(c => c.split(" ")[0]).map(name => `${name} ${own.get(name)}`));
         this.ownCrosshair = null;
@@ -9943,7 +10003,7 @@ class CrosshairReader {
         this.ticks = 0;
         this.lastAnswerTick = 0;
         this.quieted = !SETTINGS.debugmode.value;
-        if (this.quieted) Console.ServerCommand("log_flags Console +donotecho");
+        if (this.quieted) ConsoleUtil.setLogQuiet(true);
         this.sendBatch();
     }
 
@@ -9990,7 +10050,7 @@ class CrosshairReader {
 
     private finish() {
         this.running = false;
-        if (this.quieted) Console.ServerCommand("log_flags Console -donotecho");
+        if (this.quieted) ConsoleUtil.setLogQuiet(false);
         const crosshair = new Map<string, string>();
         const missing: string[] = [];
         CROSSHAIR_CVARS.forEach(([name, min, max], i) => {
@@ -10138,6 +10198,7 @@ class ConsoleCommands {
 
     private static registerSettingsCommand() {
         commands.registerCommand("settings", ConsoleCommands.settingsCommand);
+        commands.registerCommand(Cvars.SPREAD_ANSWER, (argStr) => cvars.onShowSpread(argStr.trim()));
     }
 
     private static registerCrosshairCommand() {
@@ -10444,7 +10505,8 @@ class ConsoleCommands {
         bots.clearAllButtons();
         floatingTexts.clear();
         hudLayouts.removeLayout();
-        strafeGraph.removeLayout();
+        strafeGraphs.removeLayouts();
+        if (SETTINGS.show_spread.value) cvars.applyShowSpread(false);
         markers.reset();
 
         menuInput.updateNav();
@@ -10640,8 +10702,9 @@ class OverlayMover {
 
 /**
  * keypresses (off / spec-only / on): the host's held keys, speed and position on the HUD keys; a spectator sees the watched
- * player's (a replaying bot's come from its recording). A key stays lit RELEASE_HOLD_TICKS after its release. The position
- * (keypresses_x / _y) is binary: spacer panels pu_keys_x_bit_0..12 / y_bit_0..12 of 1, 2, 4 ... px. MOVE drags it (OverlayMover).
+ * player's (a replaying bot's come from its recording). Only the player who sees an overlay is sent it. A key stays lit
+ * RELEASE_HOLD_TICKS after its release. The host's position (keypresses_x / _y) is binary: spacer panels pu_keys_x_bit_0..12 /
+ * y_bit_0..12 of 1, 2, 4 ... px. MOVE drags it (OverlayMover).
  */
 class KeypressDisplay {
     /** The keys the keypress overlay shows: its panel per input. */
@@ -10666,29 +10729,25 @@ class KeypressDisplay {
     /** Decimals of the X / Y / Z readout: "-9999.99" is the widest the cell right of W holds. */
     private static readonly COORD_DECIMALS = 2;
 
-    /** The host's own overlay (the all-player state: only the host's screen shows the panel). */
-    private readonly ownView = new KeyOverlayView(null);
-    /** The host's overrides: its position bits (everybody else has the default position) and whether its panel shows. */
+    /** The host's overlay: its own keys, or those of whom it spectates. */
     private readonly hostView = new KeyOverlayView(HOST_SLOT);
-    /** Per player slot: the overlay of a player who spectates. */
+    /** Per slot of another player who spectates: its overlay. */
     private readonly viewerViews = new Map<number, KeyOverlayView>();
     private ticksSinceSync = 0;
 
-    /** Sets a class on a panel for one view (and remembers it: only changes are sent). */
+    /** Sets a class on a panel for a view's player (and remembers it: only changes are sent). */
     private setClass(layout: HudLayout, view: KeyOverlayView, panelId: string, cls: string, on: boolean) {
         const key = `${panelId}.${cls}`;
         if (view.sent.get(key) === on) return;
         view.sent.set(key, on);
-        if (view.slot === null) layout.SetHasClass(panelId, cls, on);
-        else layout.SetHasClassForPlayer(view.slot, panelId, cls, on);
+        layout.SetHasClassForPlayer(view.slot, panelId, cls, on);
     }
 
     private setText(layout: HudLayout, view: KeyOverlayView, panelId: string, varName: string, text: string) {
         const key = `${panelId}.${varName}`;
         if (view.texts.get(key) === text) return;
         view.texts.set(key, text);
-        if (view.slot === null) layout.SetDialogVariableString(panelId, varName, text);
-        else layout.SetDialogVariableStringForPlayer(view.slot, panelId, varName, text);
+        layout.SetDialogVariableStringForPlayer(view.slot, panelId, varName, text);
     }
 
     /** Left of W: the horizontal speed (u/s); right of it: X / Y / Z. */
@@ -10707,25 +10766,24 @@ class KeypressDisplay {
         return Number(text) === 0 ? text.replace("-", "") : text;
     }
 
-    /** The overlay's position (the host's own, everybody else's is the default one) and the positioning box (only ever used by the host). */
+    /** The host's position and the positioning box. */
     private syncPosition(layout: HudLayout) {
-        const view = this.ownView;
+        const view = this.hostView;
         const moving = overlayMover.isMoving("keypresses_x");
         const [x, y] = overlayMover.positionOf("keypresses_x", "keypresses_y");
         for (let bit = 0; bit < KeypressDisplay.POSITION_BITS; bit++) {
-            this.setClass(layout, view, `pu_keys_x_bit_${bit}`, "On", ((KEYPRESS_DEFAULT_X >> bit) & 1) === 1);
-            this.setClass(layout, view, `pu_keys_y_bit_${bit}`, "On", ((KEYPRESS_DEFAULT_Y >> bit) & 1) === 1);
-            this.setClass(layout, this.hostView, `pu_keys_x_bit_${bit}`, "On", ((x >> bit) & 1) === 1);
-            this.setClass(layout, this.hostView, `pu_keys_y_bit_${bit}`, "On", ((y >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_x_bit_${bit}`, "On", ((x >> bit) & 1) === 1);
+            this.setClass(layout, view, `pu_keys_y_bit_${bit}`, "On", ((y >> bit) & 1) === 1);
         }
         this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "On", moving);
         this.setClass(layout, view, KeypressDisplay.BOX_PANEL, "Selected", moving && overlayMover.isCarrying);
         this.setText(layout, view, KeypressDisplay.BOX_PANEL, "move_pos", moving ? overlayMover.label() : "");
     }
 
-    /** Shows the speed and position of `pawn` and the keys of `inputs` (a `CSInputs` bit mask) in one view. */
-    private renderView(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null, inputs: number) {
+    /** Shows the speed, position and keys of `pawn` in one view. A bot that plays a recording back shows the recording's keys. */
+    private renderView(layout: HudLayout, view: KeyOverlayView, pawn: CSPlayerPawn | null) {
         this.syncSpeedAndPosition(layout, view, pawn);
+        const inputs = pawn ? botPlayback.getPlaybackInputs(pawn) ?? readInputs(pawn) : 0;
         for (const { panelId, input } of KeypressDisplay.KEYS) {
             const down = (inputs & input) !== 0;
             const left = view.holdLeft.get(panelId) ?? 0;
@@ -10734,10 +10792,19 @@ class KeypressDisplay {
         }
     }
 
-    /**
-     * The overlay of everybody who spectates: what the watched player or bot does. A bot that plays a recording back shows the keys
-     * of the recording, everybody else is read from the pawn. A viewer that stops watching gets the plain state back.
-     */
+    /** While the host spectates, its overlay is only there once it watches somebody (`watched`). */
+    private updateHost(layout: HudLayout, pawn: CSPlayerPawn | null, watched: CSPlayerPawn | undefined) {
+        const isOn = spectator.isSpectating(HOST_SLOT) ? watched !== undefined
+            : SETTINGS.keypresses.value === KEYPRESS_ON || overlayMover.isMoving("keypresses_x");
+        // It would shine through the settings window.
+        const isShown = isOn && !Menus.isOpen("settings");
+        this.setClass(layout, this.hostView, KeypressDisplay.ROOT_PANEL, "Hidden", !isShown);
+        this.syncPosition(layout);
+        if (isShown) this.renderView(layout, this.hostView, watched ?? pawn);
+        else this.hostView.holdLeft.clear();
+    }
+
+    /** The overlays of the other players who spectate: only there while they watch somebody. */
     private updateViewers(layout: HudLayout, watching: { slot: number, pawn: CSPlayerPawn }[]) {
         for (const slot of this.viewerViews.keys()) {
             if (watching.some(w => w.slot === slot)) continue;
@@ -10750,9 +10817,8 @@ class KeypressDisplay {
                 view = new KeyOverlayView(slot);
                 this.viewerViews.set(slot, view);
             }
-            // The host's panel is switched with its own settings (below); everybody else's is only open while it watches.
-            if (slot !== HOST_SLOT) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", false);
-            this.renderView(layout, view, pawn, botPlayback.getPlaybackInputs(pawn) ?? readInputs(pawn));
+            this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", false);
+            this.renderView(layout, view, pawn);
         }
     }
 
@@ -10760,17 +10826,16 @@ class KeypressDisplay {
     hide() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
-        const views = [this.hostView, ...[...this.viewerViews.values()].filter(view => view.slot !== HOST_SLOT)];
-        for (const view of views) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", true);
+        for (const view of [this.hostView, ...this.viewerViews.values()]) this.setClass(layout, view, KeypressDisplay.ROOT_PANEL, "Hidden", true);
     }
 
-    /** Takes back everything `updateViewers` set for one player (no value: back to the all-player state). */
+    /** Takes back everything `updateViewers` set for one player (no value: back to the layout's own state). */
     private clearViewer(layout: HudLayout, slot: number) {
         for (const key of KeypressDisplay.KEYS) layout.SetHasClassForPlayer(slot, key.panelId, "Pressed");
         for (const name of ["keys_speed", "keys_x", "keys_y", "keys_z"]) {
             layout.SetDialogVariableStringForPlayer(slot, KeypressDisplay.ROOT_PANEL, name);
         }
-        if (slot !== HOST_SLOT) layout.SetHasClassForPlayer(slot, KeypressDisplay.ROOT_PANEL, "Hidden");
+        layout.SetHasClassForPlayer(slot, KeypressDisplay.ROOT_PANEL, "Hidden");
     }
 
     update(pawn: CSPlayerPawn | null) {
@@ -10778,27 +10843,16 @@ class KeypressDisplay {
         if (!layout) return;
         if (++this.ticksSinceSync >= KeypressDisplay.RESYNC_TICKS) {
             this.ticksSinceSync = 0;
-            this.ownView.resend();
             this.hostView.resend();
             for (const view of this.viewerViews.values()) view.resend();
         }
-        const mode = SETTINGS.keypresses.value;
-        const watching = mode !== KEYPRESS_OFF ? spectator.getWatched() : [];
-        const hostSpectating = spectator.isSpectating(HOST_SLOT);
-        const showOwn = mode === KEYPRESS_ON || overlayMover.isMoving("keypresses_x");
-        // While the host spectates, its panel is only there once it watches somebody (before and after it would show stale values).
-        const hostVisible = hostSpectating ? watching.some(w => w.slot === HOST_SLOT) : showOwn;
-        // The host's panel (everybody else's is opened per viewer, see updateViewers).
-        this.setClass(layout, this.hostView, KeypressDisplay.ROOT_PANEL, "Hidden", !hostVisible);
-        this.syncPosition(layout);
-        this.updateViewers(layout, watching);
-        // While the host spectates, its panel shows what it watches (see updateViewers) instead of its own keys.
-        if (!showOwn || hostSpectating) return;
-        this.renderView(layout, this.ownView, pawn, pawn ? readInputs(pawn) : 0);
+        const watching = SETTINGS.keypresses.value !== KEYPRESS_OFF ? spectator.getWatched() : [];
+        this.updateHost(layout, pawn, watching.find(w => w.slot === HOST_SLOT)?.pawn);
+        this.updateViewers(layout, watching.filter(w => w.slot !== HOST_SLOT));
     }
 }
 
-/** What one overlay shows and what was last sent for it, so only changes go to the HUD. `slot` null: the all-player state. */
+/** What one player's overlay shows and what was last sent for it, so only changes go to the HUD. */
 class KeyOverlayView {
     /** The class states and texts last sent, by "panel.class" / "panel.variable". */
     readonly sent = new Map<string, boolean>();
@@ -10806,7 +10860,7 @@ class KeyOverlayView {
     /** Per key: ticks left until it shows released (RELEASE_HOLD_TICKS again on every tick it is down). */
     readonly holdLeft = new Map<string, number>();
 
-    constructor(readonly slot: number | null) {}
+    constructor(readonly slot: number) {}
 
     /** Forgets what was sent, so that everything is sent again. */
     resend() {
@@ -10829,20 +10883,26 @@ type StrafeSample = {
 /** A sample's events: a shot, whether it hit a player; a jump, its caret's class (hopOf; "" white, null: no jump). */
 type StrafeEvents = { shot: boolean, hit: boolean, jump: string | null };
 
+/** One of the graph's two versions: its layout, and how often it is drawn. */
+type GraphVersion = {
+    layout: LayoutEntity,
+    /** Ticks a column stands for (a divisor of CHUNK). */
+    columnTicks: number,
+    /** A column is drawn this many ticks before it slides into view (css). */
+    lag: number,
+};
+
 /**
- * strafe_graph: the host's speed (spectating: the watched player's) over the last 5.5 s with its shots and jumps, in a layout
- * of its own (practiceutils_graph.xml): its ids, class names and pairs don't count against the main HUD's. The line is CHUNKS
- * chunks of CHUNK nested columns, sliding left a chunk at a time. Numbers go as on/off flags (setFlags): a layout takes only
- * so many class names and keeps every panel/class pair it was sent.
+ * One player's strafe graph (StrafeGraphs): a speed over the last 5.5 s with its shots and jumps, in a layout of its own, since
+ * its ids, class names and pairs would count against the main HUD's. The line is CHUNKS chunks of CHUNK ticks in nested
+ * columns, sliding left a chunk at a time. Numbers go as on/off flags (setFlags): a layout takes only so many class names and
+ * keeps every panel/class pair it was sent.
  */
 class StrafeGraph {
     /** The MOVE box's click target: in the main layout (where clicks go), invisible; it is drawn in the graph's. */
     static readonly BOX_PANEL = "pu_strafe_graph_box";
     private static readonly MOVER_PANEL = "pu_sg_mover";
     private static readonly DRAWN_BOX_PANEL = "pu_sg_box";
-    /** The graph's own layout, there while the graph is on or placed. */
-    private static readonly LAYOUT_NAME = "pu_graph_layout";
-    private static readonly LAYOUT_PATH = "cfg/practiceutils/practiceutils_graph.vxml_c";
     private static readonly HUD_PANEL = "pu_sg_hud";
     private static readonly ROOT_PANEL = "pu_strafe_graph";
     private static readonly BAR_PANEL = "pu_sg_bar";
@@ -10850,14 +10910,12 @@ class StrafeGraph {
     private static readonly GUN_PANEL = "pu_sg_gun";
     private static readonly STEPS_PANEL = "pu_sg_steps";
     private static readonly TICKS_PER_SECOND = 64;
-    /** Columns per chunk (0.5 s, a sample a tick) and chunks (css Chunk--at0..14); columns in view (5.5 s: the max is of them). */
+    /** Ticks per chunk (0.5 s) and chunks (css Chunk--at0..14); ticks in view (5.5 s: the max is of them). */
     private static readonly CHUNK = 32;
     private static readonly CHUNKS = 15;
     private static readonly VIEW = 352;
     /** The place of the chunk being drawn; the next waits at the place after it, the oldest leaps to the last place. */
     private static readonly DRAWN_AT = 12;
-    /** A column is drawn this many samples before it slides into view (css LAG). */
-    private static readonly LAG = 4;
     /** The bar, its number and the state are set every this many samples (the bar glides in between, css 31 ms). */
     private static readonly READOUT_EVERY = 2;
     /** Heights 0..LEVELS: CAP_SPEED at the top, the gun's top speed at TOP_LEVEL, its limit at LIMIT_LEVEL (heightOf). */
@@ -10893,7 +10951,7 @@ class StrafeGraph {
     private static readonly SLOPE_CODES = StrafeGraph.slopeCodes();
     /** Marks per chunk (past the last: no mark). */
     private static readonly MARKS = 8;
-    /** A shot in a chunk's first SPILL columns is marked in the older chunk: on top there, it would cover the mark. */
+    /** A shot in a chunk's first SPILL ticks is marked in the older chunk: on top there, it would cover the mark. */
     private static readonly SPILL = 5;
     /** Missed samples drawn at most (with the newest value); after a longer gap the line starts over. */
     private static readonly MAX_CATCH_UP = 16;
@@ -10937,7 +10995,11 @@ class StrafeGraph {
         "smokegrenade", "ssg08", "taser", "tec9", "ump45", "uspSilencer", "xm1014"];
     private static readonly GUN_CODES = StrafeGraph.gunCodes();
 
-    private readonly own = new LayoutEntity(StrafeGraph.LAYOUT_NAME, StrafeGraph.LAYOUT_PATH, () => this.invalidate());
+    private readonly normal: GraphVersion;
+    /** strafe_graph_low_fps. */
+    private readonly lowFps: GraphVersion;
+    /** Its layout is there while the graph is on or placed. */
+    private version: GraphVersion;
     /** What was sent to the layout, by key (the set* helpers). */
     private readonly sent = new Map<string, string | number | boolean | null>();
     /** The pawn shown; null: the graph is hidden. */
@@ -10950,8 +11012,11 @@ class StrafeGraph {
     private lastChunk = -1;
     /** The height the line has reached, the next column's start (null: the line starts). */
     private drawnLevel: number | null = null;
-    /** The newest samples as drawn (VIEW + LAG): the readout shows the one at the plot's edge, the max is of those in view. */
+    /** The newest samples as drawn (VIEW and the version's lag): the readout shows the one at the plot's edge, the max is of those in view. */
     private readonly recent: StrafeSample[] = [];
+    /** The shot and the jump of the column that isn't full yet. */
+    private columnShot: { sample: StrafeSample, hit: boolean } | null = null;
+    private columnJump: string | null = null;
     /** Per chunk slot: the shot marks in use, its jump mark in use, hidden until drawn over (Stale). */
     private readonly marksUsed = new Array<number>(StrafeGraph.CHUNKS).fill(0);
     private readonly jumpUsed = new Array<boolean>(StrafeGraph.CHUNKS).fill(false);
@@ -10980,25 +11045,36 @@ class StrafeGraph {
     private stillSamples = 0;
     private paused = false;
 
-    /** Once per tick, not during a lineup scan (the gap after it starts the line over). */
-    update(hostPawn: CSPlayerPawn | null) {
+    /** `slot`: the player who sees it. */
+    constructor(private readonly slot: number) {
+        const layout = (name: string, file: string) => new LayoutEntity(`${name}_${slot}`, `cfg/practiceutils/${file}.vxml_c`, () => this.invalidate());
+        this.normal = { layout: layout("pu_graph_layout", "practiceutils_graph"), columnTicks: 1, lag: 4 };
+        this.lowFps = { layout: layout("pu_graph_lowfps_layout", "practiceutils_graph_lowfps"), columnTicks: 2, lag: 5 };
+        this.version = this.normal;
+    }
+
+    private get isHosts(): boolean { return this.slot === HOST_SLOT; }
+
+    /** Once per tick. `subject`: whose speed (null: nobody's, it hides). */
+    update(subject: CSPlayerPawn | null) {
         const main = hudLayouts.getLayout();
-        if (!main) return;
-        const moving = overlayMover.isMoving("strafe_graph_x");
-        this.drawHitBox(main, moving);      // also while off: the click target goes when placing ends
-        if (!SETTINGS.strafe_graph.value && !moving) {
-            this.removeLayout();
-            return;
+        const moving = this.isHosts && overlayMover.isMoving("strafe_graph_x");
+        if (main && this.isHosts) this.drawHitBox(main, moving);      // also while off: the click target goes when placing ends
+        const version = SETTINGS.strafe_graph_low_fps.value ? this.lowFps : this.normal;
+        const isOff = !main || (!SETTINGS.strafe_graph.value && !moving);
+        if (isOff || version !== this.version) {
+            if (!this.removeLayout()) return;
+            this.version = version;
+            if (isOff) return;
         }
-        const layout = this.own.get();
+        const layout = this.version.layout.get();
         if (!layout) {
-            this.own.create();
+            this.version.layout.create();
             return;
         }
-        this.own.books.update(Instance.GetGameTime());
-        const subject = StrafeGraph.findSubject(hostPawn);
-        this.setHostOverride(layout, StrafeGraph.ROOT_PANEL, "Hidden", subject ? false : null);
-        this.setHostOverride(layout, StrafeGraph.HUD_PANEL, "PhotoHidden", hudLayouts.photoHidden ? true : null);
+        this.version.layout.books.update(Instance.GetGameTime());
+        this.setVariant(layout, StrafeGraph.ROOT_PANEL, "hidden", subject ? "" : "Hidden", "Hidden");
+        this.setFlag(layout, StrafeGraph.HUD_PANEL, "PhotoHidden", this.isHosts && hudLayouts.photoHidden);
         if (subject !== this.subject) {
             this.subject = subject;
             this.forgetSubject();
@@ -11132,11 +11208,11 @@ class StrafeGraph {
         if (this.jumpedAt === tick && this.pendingJump !== null) this.pendingJump = { since: 0 };
     }
 
-    /** Off, or shutdown: the graph's layout goes (the next one starts from its file). */
-    removeLayout() {
-        this.own.remove();
+    /** Off, the other version, a scan or shutdown: the graph's layout goes; false: not yet (LayoutEntity.remove). */
+    removeLayout(): boolean {
         this.subject = null;
         this.forgetSubject();
+        return this.version.layout.remove();
     }
 
     /** A new layout entity shows the XML's state: everything is sent again and the line starts over. */
@@ -11147,12 +11223,6 @@ class StrafeGraph {
         this.marksUsed.fill(0);
         this.jumpUsed.fill(false);
         this.stale.fill(false);
-    }
-
-    /** The host's pawn, or while it spectates the pawn it watches (none while it joins or comes back). */
-    private static findSubject(hostPawn: CSPlayerPawn | null): CSPlayerPawn | null {
-        if (spectator.isSpectating(HOST_SLOT)) return spectator.getWatched().find(w => w.slot === HOST_SLOT)?.pawn ?? null;
-        return hostPawn?.IsAlive() ? hostPawn : null;
     }
 
     /** Icon class -> its code, in GUN_ICONS' order (the css has the same). */
@@ -11229,6 +11299,8 @@ class StrafeGraph {
             if (slot !== chunk % StrafeGraph.CHUNKS) this.setStale(layout, slot, true);
         }
         this.drawnLevel = null;
+        this.columnShot = null;
+        this.columnJump = null;
         this.recent.length = 0;
         this.stillSamples = 0;
         this.paused = false;
@@ -11261,50 +11333,63 @@ class StrafeGraph {
         this.jumpUsed[slot] = false;
     }
 
-    /** Graph sample `n`: its column's height change, SLOPE at most, and its marks (events null: a missed sample again). */
+    /** Graph sample `n` (events null: a missed one again). The last tick of a column draws it. */
     private drawSample(layout: HudLayout, n: number, s: StrafeSample, events: StrafeEvents | null) {
         const chunk = Math.floor(n / StrafeGraph.CHUNK);
-        const col = n % StrafeGraph.CHUNK;
         const slot = chunk % StrafeGraph.CHUNKS;
         if (chunk !== this.lastChunk) this.step(layout, chunk);
         this.lastChunk = chunk;
+        if (events?.shot && s.limited) this.columnShot = { sample: s, hit: events.hit };
+        if (events && events.jump !== null) this.columnJump = events.jump;
+        const tick = n % StrafeGraph.CHUNK;
+        const isColumnFull = (tick + 1) % this.version.columnTicks === 0;
+        this.recent.push(isColumnFull ? { ...s, level: this.drawColumn(layout, slot, tick, s) } : s);
+        if (this.recent.length > StrafeGraph.VIEW + this.version.lag) this.recent.shift();
+    }
+
+    /** The column that ends at `tick` of its chunk: its height change, SLOPE at most, and its marks; returns the height reached. */
+    private drawColumn(layout: HudLayout, slot: number, tick: number, last: StrafeSample): number {
+        const { columnTicks } = this.version;
+        const shot = this.columnShot;
+        const s = shot?.sample ?? last;      // the line runs through the shot's mark
         const from = this.drawnLevel ?? s.level;
-        if (col === 0) this.setFlags(layout, `pu_sg_${slot}_r`, "PuGraphLevel--b", MathUtil.grayCode(from));
+        if (tick < columnTicks) this.setFlags(layout, `pu_sg_${slot}_r`, "PuGraphLevel--b", MathUtil.grayCode(from));
         const change = MathUtil.clamp(s.level - from, -StrafeGraph.SLOPE, StrafeGraph.SLOPE);
-        const code = StrafeGraph.SLOPE_CODES[change + StrafeGraph.SLOPE];
-        this.setFlags(layout, `pu_sg_${slot}_${col}`, `PuGraphSlope${col}--b`, code);
-        const drawn = { ...s, level: from + change };
-        if (events?.shot && s.limited) this.addMark(layout, slot, col, drawn, events.hit);
-        if (events && events.jump !== null) this.addJump(layout, slot, col, events.jump);
-        this.drawnLevel = drawn.level;
-        this.recent.push(drawn);
-        if (this.recent.length > StrafeGraph.VIEW + StrafeGraph.LAG) this.recent.shift();
+        const level = from + change;
+        const col = Math.floor(tick / columnTicks);
+        this.setFlags(layout, `pu_sg_${slot}_${col}`, `PuGraphSlope${col}--b`, StrafeGraph.SLOPE_CODES[change + StrafeGraph.SLOPE]);
+        if (shot) this.addMark(layout, slot, tick, level, s.accurate, shot.hit);
+        if (this.columnJump !== null) this.addJump(layout, slot, tick, this.columnJump);
+        this.columnShot = null;
+        this.columnJump = null;
+        this.drawnLevel = level;
+        return level;
     }
 
-    /** Where a mark at a column goes: its chunk, or in its first SPILL columns the older one (x: CHUNK columns further). */
-    private markPlace(slot: number, col: number): { into: number, x: number } {
+    /** Where a mark at a tick goes: its chunk, or in its first SPILL ticks the older one (x: CHUNK ticks further). */
+    private markPlace(slot: number, tick: number): { into: number, x: number } {
         const older = (slot + StrafeGraph.CHUNKS - 1) % StrafeGraph.CHUNKS;
-        const spill = col < StrafeGraph.SPILL && !this.stale[older];
-        return spill ? { into: older, x: col + StrafeGraph.CHUNK } : { into: slot, x: col };
+        const spill = tick < StrafeGraph.SPILL && !this.stale[older];
+        return spill ? { into: older, x: tick + StrafeGraph.CHUNK } : { into: slot, x: tick };
     }
 
-    /** A shot's mark on the column's point: an accurate one that hit a player is a + (Mark--hit). */
-    private addMark(layout: HudLayout, slot: number, col: number, s: StrafeSample, hit: boolean) {
-        const { into, x } = this.markPlace(slot, col);
+    /** A shot's mark on the line: an accurate one that hit a player is a + (Mark--hit). */
+    private addMark(layout: HudLayout, slot: number, tick: number, level: number, accurate: boolean, hit: boolean) {
+        const { into, x } = this.markPlace(slot, tick);
         const i = this.marksUsed[into];
         if (i >= StrafeGraph.MARKS) return;
         this.marksUsed[into] = i + 1;
         const mark = `pu_sg_${into}_m${i}`;
         this.setFlags(layout, mark, "PuGraphX--b", x);
-        this.setFlags(layout, mark, "PuGraphLevel--b", MathUtil.grayCode(s.level));
-        this.setVariant(layout, mark, "kind", !s.accurate ? "PuStrafeGraph__Mark--miss" : hit ? "PuStrafeGraph__Mark--hit" : "PuStrafeGraph__Mark--ok");
+        this.setFlags(layout, mark, "PuGraphLevel--b", MathUtil.grayCode(level));
+        this.setVariant(layout, mark, "kind", !accurate ? "PuStrafeGraph__Mark--miss" : hit ? "PuStrafeGraph__Mark--hit" : "PuStrafeGraph__Mark--ok");
     }
 
     /** A jump's caret under the data (no tint there: no spill), one a chunk; `hop` its class ("" white). */
-    private addJump(layout: HudLayout, slot: number, col: number, hop: string) {
+    private addJump(layout: HudLayout, slot: number, tick: number, hop: string) {
         if (this.jumpUsed[slot]) return;
         this.jumpUsed[slot] = true;
-        this.setFlags(layout, `pu_sg_${slot}_j`, "PuGraphX--b", col);
+        this.setFlags(layout, `pu_sg_${slot}_j`, "PuGraphX--b", tick);
         this.setVariant(layout, `pu_sg_${slot}_j`, "hop", hop);
         this.setFlag(layout, `pu_sg_${slot}_j`, "On", true);
     }
@@ -11325,7 +11410,7 @@ class StrafeGraph {
     /** The bar, number and state of the sample the line's visible end heads for; the top speed in view (its height's colour), the perfs. */
     private drawReadout(layout: HudLayout) {
         const S = StrafeGraph;
-        const end = this.recent.length - 1 - Math.min(this.recent.length - 1, S.LAG - S.READOUT_EVERY);
+        const end = this.recent.length - 1 - Math.min(this.recent.length - 1, this.version.lag - S.READOUT_EVERY);
         const s = this.recent[end];
         this.setFlags(layout, S.BAR_PANEL, "PuGraphLevel--b", MathUtil.grayCode(s.level));
         this.setText(layout, S.ROOT_PANEL, "sg_speed", String(Math.round(s.speed)));
@@ -11353,25 +11438,31 @@ class StrafeGraph {
         this.boxShown = moving;
         const H = hudLayouts;
         H.setCachedHostOverride(main, StrafeGraph.MOVER_PANEL, "Hidden", moving ? false : null);
-        H.setCachedClass(main, StrafeGraph.BOX_PANEL, "On", moving);
+        H.setCachedHostClass(main, StrafeGraph.BOX_PANEL, "On", moving);
         if (!moving) return;
         const [x, y] = overlayMover.positionOf("strafe_graph_x", "strafe_graph_y");
-        H.setCachedClass(main, StrafeGraph.MOVER_PANEL, "ToolbarPlace", SETTINGS.strafe_graph_share_toolbar.value);
-        StrafeGraph.drawOffset(x, y, StrafeGraph.MOVER_PANEL, `${StrafeGraph.MOVER_PANEL}_shift_`, (id, cls, on) => H.setCachedClass(main, id, cls, on));
+        H.setCachedHostClass(main, StrafeGraph.MOVER_PANEL, "ToolbarPlace", SETTINGS.strafe_graph_share_toolbar.value);
+        StrafeGraph.drawOffset(x, y, StrafeGraph.MOVER_PANEL, `${StrafeGraph.MOVER_PANEL}_shift_`, (id, cls, on) => H.setCachedHostClass(main, id, cls, on));
     }
 
-    /** The offset, the place (ToolbarPlace) and whether anything covers the graph (Uncovered). */
+    /** The place (ToolbarPlace), whether anything covers the graph (Uncovered) and, only the host's, the offset. */
     private drawPlacement(layout: HudLayout, moving: boolean) {
+        this.setFlag(layout, StrafeGraph.ROOT_PANEL, "ToolbarPlace", SETTINGS.strafe_graph_share_toolbar.value);
+        this.setFlag(layout, StrafeGraph.ROOT_PANEL, "Uncovered", moving || !this.isCovered());
+        if (!this.isHosts) return;
         const [x, y] = overlayMover.positionOf("strafe_graph_x", "strafe_graph_y");
         StrafeGraph.drawOffset(x, y, StrafeGraph.ROOT_PANEL, "pu_sg_shift_", (id, cls, on) => this.setFlag(layout, id, cls, on));
-        const overToolbar = x === 0 && y === 0 && !moving;
-        const menuThere = overToolbar
+    }
+
+    /** A window is open over it, or a menu in its place. Of these, the other players only have the weapon menu. */
+    private isCovered(): boolean {
+        if (weapons.isMenuOpen(this.slot)) return true;
+        if (!this.isHosts) return false;
+        const x = SETTINGS.strafe_graph_x.value, y = SETTINGS.strafe_graph_y.value;
+        const menuThere = x === 0 && y === 0
             && (Menus.isOpen("teleport") || Menus.isAnyOpen("lineupAndHistory") || Menus.isAnyOpen("replay"));
-        const windowOpen = Menus.isOpen("settings") || Menus.isOpen("weaponMenu");
-        const shared = SETTINGS.strafe_graph_share_toolbar.value;
-        const underToolbar = shared && !moving && toolbar.isOpen && StrafeGraph.overlapsToolbar(x, y);
-        this.setFlag(layout, StrafeGraph.ROOT_PANEL, "ToolbarPlace", shared);
-        this.setFlag(layout, StrafeGraph.ROOT_PANEL, "Uncovered", !(menuThere || (!moving && windowOpen) || underToolbar));
+        const underToolbar = SETTINGS.strafe_graph_share_toolbar.value && toolbar.isOpen && StrafeGraph.overlapsToolbar(x, y);
+        return Menus.isOpen("settings") || menuThere || underToolbar;
     }
 
     /** An offset as classes: its sign on `root` (NegX / NegY), its bits (X / Y) on the whole-screen panels `${shiftPrefix}<bit>`. */
@@ -11391,14 +11482,7 @@ class StrafeGraph {
         return Math.abs(x) < (S.GRAPH_W + S.TOOLBAR_W) / 2 && bottom < S.TOOLBAR_TOP && bottom + S.GRAPH_H > S.TOOLBAR_BOTTOM;
     }
 
-    /** A class for the host only (null: no override kept, everybody's value): only the host's root is shown. */
-    private setHostOverride(layout: HudLayout, panelId: string, cls: string, on: boolean | null) {
-        const key = `${panelId}.${cls}@host`;
-        if ((this.sent.get(key) ?? null) === on) return;
-        if (on === null) layout.SetHasClassForPlayer(HOST_SLOT, panelId, cls);
-        else layout.SetHasClassForPlayer(HOST_SLOT, panelId, cls, on);
-        this.sent.set(key, on);
-    }
+    // Everything goes to the graph's player only: what was sent to everybody cost the others fps, though they don't see it.
 
     /** `cls` as the panel's class of `group` ("" none): only a class other than the XML's (`xmlCls`) is held. */
     private setVariant(layout: HudLayout, panelId: string, group: string, cls: string, xmlCls = "") {
@@ -11406,12 +11490,12 @@ class StrafeGraph {
         const old = (this.sent.get(key) as string | undefined) ?? xmlCls;
         if (old === cls) return;
         if (old) {
-            if (old === xmlCls) layout.SetHasClass(panelId, old, false);
-            else layout.SetHasClass(panelId, old);
+            if (old === xmlCls) layout.SetHasClassForPlayer(this.slot, panelId, old, false);
+            else layout.SetHasClassForPlayer(this.slot, panelId, old);
         }
         if (cls) {
-            if (cls === xmlCls) layout.SetHasClass(panelId, cls);
-            else layout.SetHasClass(panelId, cls, true);
+            if (cls === xmlCls) layout.SetHasClassForPlayer(this.slot, panelId, cls);
+            else layout.SetHasClassForPlayer(this.slot, panelId, cls, true);
         }
         this.sent.set(key, cls);
     }
@@ -11422,8 +11506,8 @@ class StrafeGraph {
         const old = (this.sent.get(key) as number | undefined) ?? 0;
         for (let bit = 0, diff = old ^ code; diff; bit++, diff >>= 1) {
             if (!(diff & 1)) continue;
-            if ((code >> bit) & 1) layout.SetHasClass(panelId, `${prefix}${bit}`, true);
-            else layout.SetHasClass(panelId, `${prefix}${bit}`);
+            if ((code >> bit) & 1) layout.SetHasClassForPlayer(this.slot, panelId, `${prefix}${bit}`, true);
+            else layout.SetHasClassForPlayer(this.slot, panelId, `${prefix}${bit}`);
         }
         this.sent.set(key, code);
     }
@@ -11432,8 +11516,8 @@ class StrafeGraph {
     private setFlag(layout: HudLayout, panelId: string, cls: string, on: boolean) {
         const key = `${panelId}.${cls}`;
         if ((this.sent.get(key) ?? false) === on) return;
-        if (on) layout.SetHasClass(panelId, cls, true);
-        else layout.SetHasClass(panelId, cls);
+        if (on) layout.SetHasClassForPlayer(this.slot, panelId, cls, true);
+        else layout.SetHasClassForPlayer(this.slot, panelId, cls);
         this.sent.set(key, on);
     }
 
@@ -11441,9 +11525,42 @@ class StrafeGraph {
     private setText(layout: HudLayout, panelId: string, varName: string, text: string) {
         const key = `${panelId}:${varName}`;
         if ((this.sent.get(key) ?? "") === text) return;
-        layout.SetDialogVariableString(panelId, varName, text);
+        layout.SetDialogVariableStringForPlayer(this.slot, panelId, varName, text);
         this.sent.set(key, text);
     }
+}
+
+/**
+ * strafe_graph: a graph for everybody but the bots, of the player's own speed or, while it spectates, the watched player's. The
+ * settings are the host's for everybody; only the place (strafe_graph_x / _y) is just the host's own graph's.
+ */
+class StrafeGraphs {
+    /** By player slot. */
+    private readonly graphs = new Map<number, StrafeGraph>();
+
+    /** Once per tick, not during a lineup scan (the gap after it starts the lines over). */
+    update() {
+        const viewers = new Map(players.getValidPlayers().filter(c => !c.IsBot()).map(c => [c.GetPlayerSlot(), c]));
+        for (const slot of viewers.keys()) if (!this.graphs.has(slot)) this.graphs.set(slot, new StrafeGraph(slot));
+        for (const [slot, graph] of this.graphs) {
+            const viewer = viewers.get(slot);
+            if (viewer) graph.update(StrafeGraphs.findSubject(viewer));
+            else if (graph.removeLayout()) this.graphs.delete(slot);
+        }
+    }
+
+    /** The viewer's pawn, or while it spectates the pawn it watches (none while it joins or comes back). */
+    private static findSubject(viewer: CSPlayerController): CSPlayerPawn | null {
+        const slot = viewer.GetPlayerSlot();
+        if (spectator.isSpectating(slot)) return spectator.getWatched().find(w => w.slot === slot)?.pawn ?? null;
+        const pawn = viewer.GetPlayerPawn();
+        return players.isValidEnt(pawn) && pawn.IsAlive() ? pawn : null;
+    }
+
+    forEach(call: (graph: StrafeGraph) => void) { this.graphs.forEach(graph => call(graph)); }
+
+    /** A lineup scan starts, or shutdown. */
+    removeLayouts() { this.forEach(graph => graph.removeLayout()); }
 }
 
 /** What a player carries (see Weapons.loadoutOf): kept over a respawn by spectating and by the team switch. */
@@ -12094,7 +12211,7 @@ class GameLoop {
         if (!lineupScanner.isScanning) {
             overlayMover.update();
             keypressDisplay.update(pawn);
-            strafeGraph.update(pawn);
+            strafeGraphs.update();
         }
     }
 
@@ -12754,9 +12871,9 @@ class GameEvents {
 
     // ---- shots, jumps and landings: the strafe graph's marks and accuracy ----------------------
     private static registerStrafeGraphMarks() {
-        Instance.OnGunFire(({ weapon }) => strafeGraph.onGunFire(weapon));
-        Instance.OnPlayerJump(({ player }) => strafeGraph.onPlayerJump(player));
-        Instance.OnPlayerLand(({ player }) => strafeGraph.onPlayerLand(player));
+        Instance.OnGunFire(({ weapon }) => strafeGraphs.forEach(graph => graph.onGunFire(weapon)));
+        Instance.OnPlayerJump(({ player }) => strafeGraphs.forEach(graph => graph.onPlayerJump(player)));
+        Instance.OnPlayerLand(({ player }) => strafeGraphs.forEach(graph => graph.onPlayerLand(player)));
     }
 
     // ---- chat: commands for every player; the replay import takes its file name from here ----
@@ -12925,13 +13042,13 @@ class GameEvents {
     private static registerPlayerDamage() {
         Instance.OnPlayerDamage(({ player, damage, inflictor, weapon, hitGroup }) => {
             if (!player) return;
-            strafeGraph.onPlayerDamage(inflictor);
+            strafeGraphs.forEach(graph => graph.onPlayerDamage(inflictor));
             if (SETTINGS.godmode.value) player.SetHealth(100);
             armorMending.onDamage(player);
 
             if (SETTINGS.floating_damage_text.value) floatingTexts.spawnDamage(player.GetAbsOrigin(), damage, players.isPawnDucking(player));
             if (!SETTINGS.print_damage.value) return;
-            const targetName = player.GetPlayerController()?.GetPlayerName() ?? "";
+            const targetName = players.feedName(player.GetPlayerController());
             const weaponIcon = hudFeed.getWeaponIconClass(weapon, inflictor);
             const hitGroupName = hitGroup !== CSHitGroup.INVALID ? CSHitGroup[hitGroup] ?? "" : "";
             const parts: HudPart[] = [
@@ -12976,7 +13093,7 @@ const bots = new Bots();
 const hudLayouts = new HudLayouts();
 const overlayMover = new OverlayMover();
 const keypressDisplay = new KeypressDisplay();
-const strafeGraph = new StrafeGraph();
+const strafeGraphs = new StrafeGraphs();
 const hudFeed = new HudFeed();
 const floatingTexts = new FloatingTexts();
 const armorMending = new ArmorMending();
