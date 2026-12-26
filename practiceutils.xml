@@ -1718,6 +1718,58 @@
                                 </Panel>
                             </Panel>
                         </Panel>
+                        <Panel id="pu_setting_row_24" class="PuSettingRow Hidden">
+                            <Panel class="PuSettingRow__Head">
+                                <Label class="PuSettingRow__HeadTitle" text="{s:setting_head}" />
+                                <Label class="PuSettingRow__HeadDefault" text="DEFAULT" />
+                            </Panel>
+                            <Panel class="PuSettingRow__Main">
+                                <Panel class="PuSettingRow__Text">
+                                    <Label class="PuSettingRow__Label" text="{s:setting_label}" />
+                                    <Label class="PuSettingRow__Desc" text="{s:setting_desc}" />
+                                </Panel>
+                                <Panel class="PuSettingRow__Control">
+                                    <Panel class="PuSettingRow__ControlIn">
+                                        <Button id="pu_setting_24_move" class="PuSettingRow__SmallButton PuSettingRow__Move"><Label class="PuSettingRow__SmallButtonLabel" text="MOVE" /></Button>
+                                        <Panel class="PuSettingRow__Swatches">
+                                            <Button id="pu_setting_24_swatch_0" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--0" /></Button>
+                                            <Button id="pu_setting_24_swatch_1" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--1" /></Button>
+                                            <Button id="pu_setting_24_swatch_2" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--2" /></Button>
+                                            <Button id="pu_setting_24_swatch_3" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--3" /></Button>
+                                            <Button id="pu_setting_24_swatch_4" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--4" /></Button>
+                                            <Button id="pu_setting_24_swatch_5" class="PuSettingRow__Swatch"><Panel class="PuSettingRow__SwatchColor PuSettingColor--5" /></Button>
+                                        </Panel>
+                                        <Panel class="PuSettingRow__Choices">
+                                            <Button id="pu_setting_24_choice_0" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_0}" /></Button>
+                                            <Button id="pu_setting_24_choice_1" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_1}" /></Button>
+                                            <Button id="pu_setting_24_choice_2" class="PuSettingRow__Choice"><Label class="PuSettingRow__ChoiceLabel" text="{s:setting_choice_2}" /></Button>
+                                        </Panel>
+                                        <Panel class="PuSettingRow__Stepper">
+                                            <Button id="pu_setting_24_decrease" class="PuSettingRow__StepButton"><Label class="PuSettingRow__StepButtonLabel" text="-" /></Button>
+                                            <Panel class="PuSettingRow__StepBox">
+                                                <Panel class="PuSettingRow__StepIn">
+                                                    <Label class="PuSettingRow__StepValue" text="{s:setting_value}" />
+                                                    <Label class="PuSettingRow__StepUnit" text="{s:setting_unit}" />
+                                                </Panel>
+                                            </Panel>
+                                            <Button id="pu_setting_24_increase" class="PuSettingRow__StepButton"><Label class="PuSettingRow__StepButtonLabel" text="+" /></Button>
+                                        </Panel>
+                                    </Panel>
+                                </Panel>
+                                <Panel class="PuSettingRow__Default">
+                                    <Label class="PuSettingRow__DefaultText" text="{s:setting_default}" />
+                                    <Button id="pu_setting_24_reset" class="PuSettingRow__Reset">
+                                        <Image class="PuSettingRow__ResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                        <Label class="PuSettingRow__ResetText" text="{s:setting_default}" />
+                                    </Button>
+                                    <Button id="pu_setting_24_extras_reset" class="PuSettingRow__ExtrasReset">
+                                        <Image class="PuSettingRow__ExtrasResetIcon" src="s2r://panorama/images/icons/ui/undo.vsvg" />
+                                        <Panel id="pu_setting_24_chip" class="PuSettingRow__ExtrasResetChip" />
+                                        <Panel class="PuSettingRow__ExtrasResetScreen"><Panel class="PuSettingRow__ExtrasResetSpot" /></Panel>
+                                    </Button>
+                                </Panel>
+                            </Panel>
+                        </Panel>
                     </Panel>
 
                     <!-- FEED: the message feed's history, newest first, one page at a time; filters (pu_feed_filter_ID), pager, DUMP and CLEAR. -->

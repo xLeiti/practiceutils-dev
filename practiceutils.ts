@@ -31,6 +31,8 @@ type HudLayout = Entity & {
 type GrenadeDef = { cls: string, match: string, typeName: string, name?: string, key: string, voice: SoundName, trail: [r: number, g: number, b: number], fuseTicks?: number };
 type GrenadeData = { type: GrenadeType, position: Vec3, angles: Ang3, velocity: Vec3, angularVelocity: Vec3 };
 type RecordedGrenade = GrenadeData & { time: number };
+/** A human player as the tick began. `pawn`: its body, null without one; `livePawn`: the same while it is alive. */
+type Human = { controller: CSPlayerController, slot: number, pawn: CSPlayerPawn | null, livePawn: CSPlayerPawn | null };
 type PlayerState = { eyePos: Vec3, origin: Vec3, angles: Ang3, ducking?: boolean, team: number };
 type TeleportEntry = { x: number, y: number, z: number, pitch: number, yaw: number, ducking?: boolean, weapon?: string | null, team?: number };
 /** Per-map save data: each field is a packed base64 string (see the save data codecs). */
@@ -156,7 +158,7 @@ type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration
 /** A line in the world. */
 type WorldLine = readonly [from: Vec3, to: Vec3];
 /** `freeze`: the bodies that are held in place during the countdown (default: the host's). */
-type CountdownOptions = { showIndicator?: string, maxDuration?: number, freeze?: CSPlayerPawn[] };
+type CountdownOptions = { showIndicator?: string, maxDuration?: number };
 /** A message feed color (a part's: its row's PuMessage--part<N><Color> class; default: none). */
 type HudColor = "default" | "grey" | "green" | "yellow" | "orange" | "red" | "lightRed" | "olive";
 type HudPart = [text: string | null, color: HudColor | null, icon?: string];
@@ -329,7 +331,7 @@ const SETTINGS = {
     floating_damage_color:  numberSetting("int", 0, 0, DAMAGE_COLORS.length - 1, `Color of the floating damage numbers: ${DAMAGE_COLORS.map((c, i) => `${i} ${c.name}`).join(", ")}.`),
     tab_spectate:           boolSetting(true, "Aim at a player or bot and press TAB to spectate them. If turned off, the spectate command and .spectate in the chat still work.",
         { page: "visuals", section: "World", label: "[TAB] Spectate" }),
-    use_equip_weapon:       boolSetting(true, "Aim at a bot and press USE to give it the weapon in your hand.  If turned off, the bot_weapon command and .equip in the chat still work.",
+    use_equip_weapon:       boolSetting(true, "Aim at a bot and press USE to give it the weapon in your hand. If turned off, the bot_weapon command and .equip in the chat still work.",
         { page: "visuals", section: "World", label: "[USE] Equip Weapon" }),
     pip_preview:            boolSetting(true, "Show grenade preview Picture-In-Picture camera.",
         { page: "visuals", section: "Grenades", label: "Nade PIP-cam" }),
@@ -341,6 +343,8 @@ const SETTINGS = {
         { page: "visuals", section: "HUD", label: "Toolbar help line" }),
     reload_open_toolbar:    boolSetting(true, "Press RELOAD to open the toolbar. If turned off, the prac_toolbar command still works: bind it to a key.",
         { page: "visuals", section: "HUD", label: "[RELOAD] Open Toolbar" }),
+    esc_close_menus:        boolSetting(true, "Press ESC to close PracticeUtils menus one by one. If turned off, the -prac_menu command still works: bind it to a key.",
+        { page: "visuals", section: "HUD", label: "[ESC] Close Menus" }),
     show_spread:            boolSetting(false, "Draws the current weapon's true inaccuracy + spread radius where your bullets go, with a static crosshair in the center.",
         { page: "visuals", section: "HUD", label: "Show spread" }),
     show_game_decals:       boolSetting(true, "Show the game's bullet holes and blood (r_csgo_render_decals). Only changes your own screen.",
@@ -395,7 +399,7 @@ const SETTINGS = {
     keypresses_y:           numberSetting("int", KEYPRESS_DEFAULT_Y, 0, 8191, "Keypress overlay: distance from the top screen edge in HUD pixels."),
 };
 
-/** Every setting name; misspelling one anywhere in the script is now a compile error. */
+/** Every setting name: a misspelled one is a compile error. */
 type SettingKey = keyof typeof SETTINGS;
 type BoolSettingKey = { [K in SettingKey]: (typeof SETTINGS)[K] extends BoolSetting ? K : never }[SettingKey];
 type NumberSettingKey = Exclude<SettingKey, BoolSettingKey>;
@@ -405,8 +409,10 @@ const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 const isSettingKey = (name: string): name is SettingKey => Object.prototype.hasOwnProperty.call(SETTINGS, name);
 const isBoolSettingKey = (name: string): name is BoolSettingKey => isSettingKey(name) && SETTINGS[name].type === "bool";
 const isNumberSettingKey = (name: string): name is NumberSettingKey => isSettingKey(name) && SETTINGS[name].type !== "bool";
+/** Every setting's value right now. */
+const settingValues = () => Object.fromEntries(SETTING_KEYS.map(k => [k, SETTINGS[k].value])) as Record<SettingKey, boolean | number>;
 /** The values written in SETTINGS, taken before anything (settings.log, `settings`) changes them. */
-const SETTING_DEFAULTS = Object.fromEntries(SETTING_KEYS.map(k => [k, SETTINGS[k].value])) as Record<SettingKey, boolean | number>;
+const SETTING_DEFAULTS = settingValues();
 /** Every page of the settings window: HOME, the setting pages, FEED, CHANGELOG. */
 type SettingsWindowPage = "home" | SettingsPageId | "feed" | "changelog";
 
@@ -434,11 +440,15 @@ const CHANGELOG: readonly ChangelogEntry[] = [
             "Low FPS mode for the strafe graph",
             "Show spread: your weapon's inaccuracy and spread where your bullets go, with a static crosshair",
             "Show custom impacts: a dot where bullets hit, green if the shot was accurate and red if not",
+            "Show game decals: turn it off to hide the game's bullet holes and blood",
+            "[ESC] closes the menus one by one",
         ],
         changed: [
             "Strafe graph and keypress overlay no longer cost other players FPS",
             "The paths in MANAGE REPLAYS cost less FPS",
             "The message feed is easier to read",
+            "Spawn squares and position triangles work during countdowns",
+            "The replay countdown holds everybody in place, not only the host",
         ],
         fixed: [
             "Fixed strafe graph and keypress overlay glitches on some resolutions",
@@ -592,6 +602,8 @@ const WEAPON_MENU_ITEMS = ["item_defuser", "weapon_healthshot", "weapon_taser", 
 /** Knife subclass names that have a menu tile (the plain `weapon_knife` has none). */
 const KNIFE_KEYS = Object.keys(KNIFE_SUBCLASSES).filter(k => KNIFE_SUBCLASSES[k] !== null);
 const NBSP = "\u00A0";
+/** The game's tick rate. */
+const TICKS_PER_SECOND = 64;
 const MAX_ZONES = 6;
 const ZONE_COLORS = [[0, 255, 0], [0, 255, 255], [255, 255, 0], [255, 128, 0], [255, 0, 255], [255, 80, 80]];
 const ZONE_NAMES = ["Green", "Cyan", "Yellow", "Orange", "Magenta", "Red"];
@@ -616,10 +628,12 @@ const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[]
     [235, 235, 235],   // P10 white      #ebebeb
 ];
 // --- Inputs ------------------------------------------------------------------------------
-/** Every input a pawn reports. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
-const ALL_INPUTS: readonly CSInputs[] = [
-    CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.DUCK, CSInputs.JUMP,
-    CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.RELOAD, CSInputs.SHOW_SCORES, CSInputs.LOOK_AT_WEAPON,
+/** Every input a pawn reports, with its name for the debug log. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
+const ALL_INPUTS: readonly (readonly [input: CSInputs, name: string])[] = [
+    [CSInputs.FORWARD, "FORWARD"], [CSInputs.BACK, "BACK"], [CSInputs.LEFT, "LEFT"], [CSInputs.RIGHT, "RIGHT"],
+    [CSInputs.WALK, "WALK"], [CSInputs.DUCK, "DUCK"], [CSInputs.JUMP, "JUMP"], [CSInputs.USE, "USE"],
+    [CSInputs.ATTACK, "ATTACK"], [CSInputs.ATTACK2, "ATTACK2"], [CSInputs.RELOAD, "RELOAD"],
+    [CSInputs.SHOW_SCORES, "SHOW_SCORES"], [CSInputs.LOOK_AT_WEAPON, "LOOK_AT_WEAPON"],
 ];
 
 /**
@@ -628,7 +642,7 @@ const ALL_INPUTS: readonly CSInputs[] = [
  */
 function readInputs(pawn: CSPlayerPawn): number {
     let inputs = 0;
-    for (const input of ALL_INPUTS) if (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input)) inputs |= input;
+    for (const [input] of ALL_INPUTS) if (pawn.IsInputPressed(input) || pawn.WasInputJustPressed(input)) inputs |= input;
     return inputs;
 }
 
@@ -684,282 +698,103 @@ const MANAGE_MARK_GAP = 2;
 const MANAGE_MARK_RADIUS = POS_TRIANGLE_RADIUS + 2 * MANAGE_MARK_GAP;     // center to corner (twice the inradius)
 const MANAGE_MARK_ARROW = 16;
 const MANAGE_MARK_ARROW_HEAD = 6;
-const PU_TOOLBAR_CATEGORIES = [
-    { id: "pu_category_pos", group: "pu_group_pos", buttons: [
-            "pu_button_savepos", "pu_button_loadpos", "pu_button_back", "pu_button_pos_manage", "pu_button_clear_all",
-            "pu_button_teleport", "pu_button_swap", "pu_button_banish",
-            "pu_button_placebots", "pu_button_kickbots",
-        ]},
-    { id: "pu_category_bots", group: "pu_group_bots", buttons: [
-            "pu_button_attack", "pu_button_attack2", "pu_button_use", "pu_button_duck", "pu_button_bot_mimic", "pu_button_mimic_yaw",
-            "pu_button_place",
-            "pu_button_bots_banish", "pu_button_bots_placebots", "pu_button_bots_kickbots",
-        ]},
-    { id: "pu_category_misc", group: "pu_group_misc", buttons: [
-            "pu_button_noclip", "pu_button_clear_grenades", "pu_toggle_godmode", "pu_toggle_autoregen",
-            "pu_toggle_mending", "pu_button_repair_props", "pu_toggle_autorepair_props",
-        ]},
-    { id: "pu_category_rethrow", group: "pu_group_rethrow", buttons: [
-            "pu_button_rethrow_last", "pu_button_rethrow_smoke", "pu_button_rethrow_flash",
-            "pu_button_rethrow_he", "pu_button_rethrow_molotov", "pu_button_rethrow_decoy",
-            "pu_button_rethrow_history", "pu_button_csafap",
-        ]},
-    { id: "pu_category_replay", group: "pu_group_replay", buttons: [
-            "pu_button_replay_record", "pu_button_replay_start", "pu_button_replay_pause", "pu_button_replay_loop",
-            "pu_button_replay_manage", "pu_button_replay_clear_all",
-            "pu_toggle_exec_countdown", "pu_button_replay_import", "pu_button_replay_export",
-        ]},
-    { id: "pu_category_lineup", group: "pu_group_lineup", buttons: [
-            "pu_button_lineup_target", "pu_button_lineup_scan", "pu_button_lineup_menu",
-            "pu_button_lineup_dump", "pu_button_lineup_clear",
-        ]},
-    { id: "pu_category_visuals", group: "pu_group_visuals", buttons: [
-            "pu_button_zoom", "pu_toggle_xray", "pu_toggle_spawnsquares", "pu_toggle_postriangles",
-            "pu_toggle_noblind", "pu_button_grenades", "pu_button_impact", "pu_button_c4_damage",
-        ]},
-    { id: "pu_category_logging", group: "pu_group_logging", buttons: [
-            "pu_toggle_print_damage", "pu_toggle_print_flash", "pu_toggle_print_nade",
-            "pu_toggle_print_spotted", "pu_toggle_keypresses", "pu_toggle_strafe_graph",
-        ]},
-    { id: "pu_category_team", group: "pu_group_team", buttons: [] },
-    { id: "pu_category_weapon_menu", group: "pu_group_weapon_menu", buttons: [] },
-    { id: "pu_category_settings", group: "pu_group_settings", buttons: [] },
+/** A toolbar button: its panel, the line above the toolbar about it (empty: none), and what it runs: a console command, a setting's next value, or a function. */
+type ToolbarButton = { id: string, help: string } & ({ command: string } | { setting: SettingKey } | { run: () => void });
+/** A category of the toolbar: its button, its row of buttons (`group`), the line about it. One without buttons runs something itself. */
+type ToolbarCategory = { id: string, group: string, help: string, buttons: readonly ToolbarButton[], run?: () => void };
+/** The toolbar from left to right, with the labels (they are in the layout) in the comments. */
+const TOOLBAR: readonly ToolbarCategory[] = [
+    { id: "pu_category_pos", group: "pu_group_pos", help: "MANIPULATE PAWN POSITIONS", buttons: [   // POS UTIL
+        { id: "pu_button_savepos", help: "SAVE YOUR CURRENT POSITION", command: "savepos" },   // Save Pos
+        { id: "pu_button_loadpos", help: "LOAD YOUR LAST SAVED POSITION", command: "loadpos --pos 1 --player me" },   // Load Pos
+        { id: "pu_button_back", help: "RETURN TO WHERE YOU WERE BEFORE YOUR LAST TELEPORT", command: "backpos" },   // Back
+        { id: "pu_button_pos_manage", help: "MANAGE ALL SAVED POSITIONS", run: () => positionManageMenu.openMenu() },   // Manage
+        { id: "pu_button_clear_all", help: "CLEAR ALL SAVED POSITIONS", command: "clearpos" },   // Clear All
+        { id: "pu_button_teleport", help: "TELEPORT ANY PAWN TO ANY PAWN OR POSITION", run: () => teleportMenu.open() },   // TP
+        { id: "pu_button_swap", help: "SWAP YOUR POSITION WITH THE PAWN YOU ARE LOOKING AT", command: "swap" },   // Swap
+        { id: "pu_button_banish", help: "BANISH THE PAWN YOU ARE LOOKING AT", command: "banish" },   // Banish
+        { id: "pu_button_placebots", help: "PLACE BOTS ON ALL SAVED POSITIONS", command: "placebots" },   // Place Bots
+        { id: "pu_button_kickbots", help: "KICK ALL BOTS", command: "kickbots" },   // Kick Bots
+    ] },
+    { id: "pu_category_bots", group: "pu_group_bots", help: "MANIPULATE BOTS", buttons: [   // BOTS UTIL
+        { id: "pu_button_attack", help: "TOGGLE ATTACK FOR THE BOT YOU ARE LOOKING AT", command: "bot_attack" },   // Attack
+        { id: "pu_button_attack2", help: "TAP ATTACK2 FOR THE BOT YOU ARE LOOKING AT", command: "bot_attack2_tap" },   // Attack2
+        { id: "pu_button_use", help: "TOGGLE USE FOR THE BOT YOU ARE LOOKING AT", command: "bot_use" },   // Use
+        { id: "pu_button_duck", help: "TOGGLE DUCK FOR THE BOT YOU ARE LOOKING AT", command: "bot_duck" },   // Duck
+        { id: "pu_button_bot_mimic", help: "TOGGLE BOT MIMIC", run: () => cvars.toggleBotMimic() },   // Mimic
+        { id: "pu_button_mimic_yaw", help: "TOGGLE BETWEEN A YAW MIMIC OFFSET OF '0' AND '180'", run: () => cvars.toggleMimicYaw() },   // Mimic Yaw
+        { id: "pu_button_place", help: "ADD AND PLACE A BOT WHERE YOU ARE LOOKING AT", command: "bot_place2" },   // Place
+        { id: "pu_button_bots_banish", help: "BANISH THE PAWN YOU ARE LOOKING AT", command: "banish" },   // Banish
+        { id: "pu_button_bots_placebots", help: "PLACE BOTS ON ALL SAVED POSITIONS", command: "placebots" },   // Place Bots
+        { id: "pu_button_bots_kickbots", help: "KICK ALL BOTS", command: "kickbots" },   // Kick Bots
+    ] },
+    { id: "pu_category_misc", group: "pu_group_misc", help: "MISCELLANEOUS FEATURES", buttons: [   // MISC
+        { id: "pu_button_noclip", help: "TOGGLE NOCLIP", run: () => players.toggleHostNoclip() },   // NoClip
+        { id: "pu_button_clear_grenades", help: "CLEAR ALL GRENADES", command: "clearnades" },   // Clear Nades
+        { id: "pu_toggle_godmode", help: "TOGGLE GODMODE", setting: "godmode" },   // God
+        { id: "pu_toggle_autoregen", help: "TOGGLE AUTOREGEN", setting: "autoregen" },   // Regen
+        { id: "pu_toggle_mending", help: "TOGGLE KEVLAR-MENDING", setting: "mending" },   // Mending
+        { id: "pu_button_repair_props", help: "RESTORE ALL BROKEN PROP_DYNAMIC AND PROP_DOOR_ROTATING", run: () => propRestorer.repairProps() },   // Repair Props
+        { id: "pu_toggle_autorepair_props", help: "AUTORESTORE PROPS WHEN THEY BREAK", setting: "autorepair_props" },   // Autorepair Props
+    ] },
+    { id: "pu_category_rethrow", group: "pu_group_rethrow", help: "RETHROW GRENADES", buttons: [   // RETHROW
+        { id: "pu_button_rethrow_last", help: "RETHROW YOUR LAST THROWN GRENADE", command: "rethrow" },   // Last
+        { id: "pu_button_rethrow_smoke", help: "RETHROW YOUR LAST THROWN SMOKE", command: "rethrow smoke" },   // Smoke
+        { id: "pu_button_rethrow_flash", help: "RETHROW YOUR LAST THROWN FLASHBANG", command: "rethrow flash" },   // Flash
+        { id: "pu_button_rethrow_he", help: "RETHROW YOUR LAST THROWN HE-GRENADE", command: "rethrow he" },   // HE
+        { id: "pu_button_rethrow_molotov", help: "RETHROW YOUR LAST THROWN MOLOTOV OR INCENDIARY", command: "rethrow molotov" },   // Molotov
+        { id: "pu_button_rethrow_decoy", help: "RETHROW YOUR LAST THROWN DECOY", command: "rethrow decoy" },   // Decoy
+        { id: "pu_button_rethrow_history", help: "HISTORY OF THE LAST 30 GRENADES THROWN BY ANY PLAYER", run: () => grenadeHistoryMenu.openMenu() },   // History
+        { id: "pu_button_csafap", help: "GUIDES YOU THROUGH CREATING A CSAFAP LINEUP", run: () => csafapExportMenu.openMenu() },   // Export to CSAFAP
+    ] },
+    { id: "pu_category_replay", group: "pu_group_replay", help: "RECORD AND EXECUTE REPLAYS", buttons: [   // REPLAY
+        { id: "pu_button_replay_record", help: "RECORD A NEW ROLE", run: () => replayRecorder.record() },   // Record
+        { id: "pu_button_replay_start", help: "START / ABORT A REPLAY", run: () => replayRecorder.replay() },   // Replay
+        { id: "pu_button_replay_pause", help: "PAUSE / UNPAUSE A REPLAY", run: () => replayRecorder.pause() },   // Pause
+        { id: "pu_button_replay_loop", help: "TOGGLE LOOP", run: () => replayRecorder.toggleLoop() },   // Loop
+        { id: "pu_button_replay_manage", help: "MANAGE ALL RECORDED ROLES", run: () => replayManageMenu.openMenu() },   // Manage
+        { id: "pu_button_replay_clear_all", help: "CLEAR ALL RECORDED ROLES", run: () => replayRecorder.clearAll() },   // Clear All
+        { id: "pu_toggle_exec_countdown", help: "TOGGLE COUNTDOWN", setting: "exec_countdown" },   // Countdown
+        { id: "pu_button_replay_import", help: "IMPORT A REPLAY", run: () => replayTransfer.openImportMenu() },   // IMPORT
+        { id: "pu_button_replay_export", help: "EXPORT A REPLAY", run: () => replayTransfer.openExportMenu() },   // EXPORT
+    ] },
+    { id: "pu_category_lineup", group: "pu_group_lineup", help: "AUTOMATICALLY FIND LINEUPS", buttons: [   // LINEUPFINDER
+        { id: "pu_button_lineup_target", help: "DEFINE THE TARGET ZONES", run: () => lineupTargetMenu.openMenu() },   // Target
+        { id: "pu_button_lineup_scan", help: "START A SCAN", run: () => lineupScanMenu.openMenu() },   // Scan
+        { id: "pu_button_lineup_menu", help: "SCAN RESULTS", run: () => lineupResultMenu.toggleMenu() },   // Results
+        { id: "pu_button_lineup_dump", help: "DUMP SCAN RESULTS TO CONSOLE", command: "lineup_dump" },   // Dump
+        { id: "pu_button_lineup_clear", help: "CLEAR ALL ZONES AND SCAN RESULTS", command: "lineup_clear" },   // Clear
+    ] },
+    { id: "pu_category_visuals", group: "pu_group_visuals", help: "CHANGE VISUALS", buttons: [   // VISUALS
+        { id: "pu_button_zoom", help: "TOGGLE ZOOM", run: () => cvars.toggleZoom() },   // Zoom
+        { id: "pu_toggle_xray", help: "TOGGLE XRAY (SEE PAWNS THROUGH WALLS)", setting: "xray" },   // X-Ray
+        { id: "pu_toggle_spawnsquares", help: "TOGGLE INTERACTABLE SPAWN-SQUARES", setting: "spawnsquares" },   // Spawns
+        { id: "pu_toggle_postriangles", help: "TOGGLE INTERACTABLE POSITION-TRIANGLES", setting: "postriangles" },   // Pos
+        { id: "pu_toggle_noblind", help: "TOGGLE NOBLIND (PREVENT FLASHBANGS FROM BLINDING ANYONE)", setting: "noblind" },   // NoBlind
+        { id: "pu_button_grenades", help: "GRENADE VISUALS", run: () => grenadeVisualsMenu.openMenu() },   // Grenades
+        { id: "pu_button_impact", help: "TOGGLE WALLBANG IMPACT INFORMATION", run: () => cvars.toggleImpact() },   // Impact
+        { id: "pu_button_c4_damage", help: "TOGGLE C4 DAMAGE PREVIEW", run: () => cvars.toggleC4Damage() },   // C4 DMG
+    ] },
+    { id: "pu_category_logging", group: "pu_group_logging", help: "CHANGE LOGGING", buttons: [   // LOGGING
+        { id: "pu_toggle_print_damage", help: "TOGGLE DAMAGE LOGGING", setting: "print_damage" },   // Damage
+        { id: "pu_toggle_print_flash", help: "TOGGLE FLASH DURATION LOGGING", setting: "print_flash" },   // Flash
+        { id: "pu_toggle_print_nade", help: "TOGGLE GRENADE AIRTIME LOGGING", setting: "print_nade" },   // Throw
+        { id: "pu_toggle_print_spotted", help: "TOGGLE SPOTTED LOGGING (SEE WHO SAW WHO FIRST)", setting: "print_spotted" },   // Spotted
+        { id: "pu_toggle_keypresses", help: "SWITCH THE KEYPRESS OVERLAY: OFF, ONLY WHILE SPECTATING, ON", setting: "keypresses" },   // Keypress
+        { id: "pu_toggle_strafe_graph", help: "TOGGLE THE STRAFE GRAPH", setting: "strafe_graph" },   // Strafe
+    ] },
+    { id: "pu_category_team", group: "pu_group_team", help: "QUICKSWITCH TEAMS", buttons: [], run: () => teamSwitcher.switchHost() },   // CT / T (switch team)
+    { id: "pu_category_weapon_menu", group: "pu_group_weapon_menu", help: "OPEN WEAPONS MENU", buttons: [], run: () => weapons.openMenu() },   // weapon menu (shop icon)
+    { id: "pu_category_settings", group: "pu_group_settings", help: "OPEN ADVANCED SETTINGS", buttons: [], run: () => settings.openMenu() },   // settings (gear icon)
 ];
-/**
- * The line above the toolbar about the selected category (while the category row has the focus) or button: one entry per
- * id in PU_TOOLBAR_CATEGORIES, with the toolbar's label in the comment. An empty text shows no line, and the setting
- * toolbar_help switches the line off.
- */
-const TOOLBAR_HELP: Readonly<Record<string, string>> = {
-    // categories
-    pu_category_pos:               "MANIPULATE PAWN POSITIONS",   // POS UTIL
-    pu_category_bots:              "MANIPULATE BOTS",   // BOTS UTIL
-    pu_category_misc:              "MISCELLANEOUS FEATURES",   // MISC
-    pu_category_rethrow:           "RETHROW GRENADES",   // RETHROW
-    pu_category_replay:            "RECORD AND EXECUTE REPLAYS",   // REPLAY
-    pu_category_lineup:            "AUTOMATICALLY FIND LINEUPS",   // LINEUPFINDER
-    pu_category_visuals:           "CHANGE VISUALS",   // VISUALS
-    pu_category_logging:           "CHANGE LOGGING",   // LOGGING
-    pu_category_team:              "QUICKSWITCH TEAMS",   // CT / T (switch team)
-    pu_category_weapon_menu:       "OPEN WEAPONS MENU",   // weapon menu (shop icon)
-    pu_category_settings:          "OPEN ADVANCED SETTINGS",   // settings (gear icon)
-    // POS UTIL
-    pu_button_savepos:             "SAVE YOUR CURRENT POSITION",   // Save Pos
-    pu_button_loadpos:             "LOAD YOUR LAST SAVED POSITION",   // Load Pos
-    pu_button_back:                "RETURN TO WHERE YOU WERE BEFORE YOUR LAST TELEPORT",   // Back
-    pu_button_pos_manage:          "MANAGE ALL SAVED POSITIONS",   // Manage
-    pu_button_clear_all:           "CLEAR ALL SAVED POSITIONS",   // Clear All
-    pu_button_teleport:            "TELEPORT ANY PAWN TO ANY PAWN OR POSITION",   // TP
-    pu_button_swap:                "SWAP YOUR POSITION WITH THE PAWN YOU ARE LOOKING AT",   // Swap
-    pu_button_banish:              "BANISH THE PAWN YOU ARE LOOKING AT",   // Banish
-    pu_button_placebots:           "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
-    pu_button_kickbots:            "KICK ALL BOTS",   // Kick Bots
-    // BOTS UTIL
-    pu_button_attack:              "TOGGLE ATTACK FOR THE BOT YOU ARE LOOKING AT",   // Attack
-    pu_button_attack2:             "TAP ATTACK2 FOR THE BOT YOU ARE LOOKING AT",   // Attack2
-    pu_button_use:                 "TOGGLE USE FOR THE BOT YOU ARE LOOKING AT",   // Use
-    pu_button_duck:                "TOGGLE DUCK FOR THE BOT YOU ARE LOOKING AT",   // Duck
-    pu_button_bot_mimic:           "TOGGLE BOT MIMIC",   // Mimic
-    pu_button_mimic_yaw:           "TOGGLE BETWEEN A YAW MIMIC OFFSET OF '0' AND '180'",   // Mimic Yaw
-    pu_button_place:               "ADD AND PLACE A BOT WHERE YOU ARE LOOKING AT",   // Place
-    pu_button_bots_banish:         "BANISH THE PAWN YOU ARE LOOKING AT",   // Banish
-    pu_button_bots_placebots:      "PLACE BOTS ON ALL SAVED POSITIONS",   // Place Bots
-    pu_button_bots_kickbots:       "KICK ALL BOTS",   // Kick Bots
-    // MISC
-    pu_button_noclip:              "TOGGLE NOCLIP",   // NoClip
-    pu_button_clear_grenades:      "CLEAR ALL GRENADES",   // Clear Nades
-    pu_toggle_godmode:             "TOGGLE GODMODE",   // God
-    pu_toggle_autoregen:           "TOGGLE AUTOREGEN",   // Regen
-    pu_toggle_mending:             "TOGGLE KEVLAR-MENDING",   // Mending
-    pu_button_repair_props:        "RESTORE ALL BROKEN PROP_DYNAMIC AND PROP_DOOR_ROTATING",   // Repair Props
-    pu_toggle_autorepair_props:    "AUTORESTORE PROPS WHEN THEY BREAK",   // Autorepair Props
-    // RETHROW
-    pu_button_rethrow_last:        "RETHROW YOUR LAST THROWN GRENADE",   // Last
-    pu_button_rethrow_smoke:       "RETHROW YOUR LAST THROWN SMOKE",   // Smoke
-    pu_button_rethrow_flash:       "RETHROW YOUR LAST THROWN FLASHBANG",   // Flash
-    pu_button_rethrow_he:          "RETHROW YOUR LAST THROWN HE-GRENADE",   // HE
-    pu_button_rethrow_molotov:     "RETHROW YOUR LAST THROWN MOLOTOV OR INCENDIARY",   // Molotov
-    pu_button_rethrow_decoy:       "RETHROW YOUR LAST THROWN DECOY",   // Decoy
-    pu_button_rethrow_history:     "HISTORY OF THE LAST 30 GRENADES THROWN BY ANY PLAYER",   // History
-    pu_button_csafap:              "GUIDES YOU THROUGH CREATING A CSAFAP LINEUP",   // Export to CSAFAP
-    // REPLAY
-    pu_button_replay_record:       "RECORD A NEW ROLE",   // Record
-    pu_button_replay_start:        "START / ABORT A REPLAY",   // Replay
-    pu_button_replay_pause:        "PAUSE / UNPAUSE A REPLAY",   // Pause
-    pu_button_replay_loop:         "TOGGLE LOOP",   // Loop
-    pu_button_replay_manage:       "MANAGE ALL RECORDED ROLES",   // Manage
-    pu_button_replay_clear_all:    "CLEAR ALL RECORDED ROLES",   // Clear All
-    pu_toggle_exec_countdown:      "TOGGLE COUNTDOWN",   // Countdown
-    pu_button_replay_import:       "IMPORT A REPLAY",   // IMPORT
-    pu_button_replay_export:       "EXPORT A REPLAY",   // EXPORT
-    // LINEUPFINDER
-    pu_button_lineup_target:       "DEFINE THE TARGET ZONES",   // Target
-    pu_button_lineup_scan:         "START A SCAN",   // Scan
-    pu_button_lineup_menu:         "SCAN RESULTS",   // Results
-    pu_button_lineup_dump:         "DUMP SCAN RESULTS TO CONSOLE",   // Dump
-    pu_button_lineup_clear:        "CLEAR ALL ZONES AND SCAN RESULTS",   // Clear
-    // VISUALS
-    pu_button_zoom:                "TOGGLE ZOOM",   // Zoom
-    pu_toggle_xray:                "TOGGLE XRAY (SEE PAWNS THROUGH WALLS)",   // X-Ray
-    pu_toggle_spawnsquares:        "TOGGLE INTERACTABLE SPAWN-SQUARES",   // Spawns
-    pu_toggle_postriangles:        "TOGGLE INTERACTABLE POSITION-TRIANGLES",   // Pos
-    pu_toggle_noblind:             "TOGGLE NOBLIND (PREVENT FLASHBANGS FROM BLINDING ANYONE)",   // NoBlind
-    pu_button_grenades:            "GRENADE VISUALS",   // Grenades
-    pu_button_impact:              "TOGGLE WALLBANG IMPACT INFORMATION",   // Impact
-    pu_button_c4_damage:           "TOGGLE C4 DAMAGE PREVIEW",   // C4 DMG
-    // LOGGING
-    pu_toggle_print_damage:        "TOGGLE DAMAGE LOGGING",   // Damage
-    pu_toggle_print_flash:         "TOGGLE FLASH DURATION LOGGING",   // Flash
-    pu_toggle_print_nade:          "TOGGLE GRENADE AIRTIME LOGGING",   // Throw
-    pu_toggle_print_spotted:       "TOGGLE SPOTTED LOGGING (SEE WHO SAW WHO FIRST)",   // Spotted
-    pu_toggle_keypresses:          "SWITCH THE KEYPRESS OVERLAY: OFF, ONLY WHILE SPECTATING, ON",   // Keypress
-    pu_toggle_strafe_graph:        "TOGGLE THE STRAFE GRAPH",   // Strafe
-};
-const PU_TOOLBAR_TOGGLES: BoolSettingKey[] = [
-    "xray", "postriangles", "spawnsquares", "noblind", "print_damage", "print_flash", "print_nade",
-    "print_spotted", "strafe_graph", "godmode", "autoregen", "mending", "autorepair_props", "pip_preview", "grenade_trails", "follow_nades", "exec_countdown",
+/** The buttons of the GRENADE VISUALS submenu, by the setting each switches. */
+const GRENADE_VISUALS: readonly BoolSettingKey[] = ["pip_preview", "grenade_trails", "follow_nades"];
+/** Every setting with a button (`pu_toggle_<setting>`) that shows its value. */
+const BUTTON_SETTINGS: readonly SettingKey[] = [
+    ...TOOLBAR.flatMap(cat => cat.buttons).flatMap(button => "setting" in button ? [button.setting] : []), ...GRENADE_VISUALS,
 ];
-/** Toolbar buttons `pu_toggle_<setting>` of settings with choices: each press the next choice (after the last the first). */
-const PU_TOOLBAR_CYCLES: NumberSettingKey[] = ["keypresses"];
 const ARROW_BLINK_TICKS = 20;
 const BUTTON_FLASH_TICKS = 14;
-/** What each toolbar button does; a `pu_toggle_<setting>` button switches its setting. */
-const TOOLBAR_BUTTONS = new Map<string, (pawn: CSPlayerPawn | null) => void>([
-    ["pu_button_savepos",                 (pawn) => { if (pawn) positions.savePosition(pawn); }],
-    ["pu_button_loadpos",                 () => commands.invokeCommand("loadpos", "--pos 1 --player me")],
-    ["pu_button_back",                    () => commands.invokeCommand("backpos")],
-    ["pu_button_pos_manage",              () => positionManageMenu.openMenu()],
-    ["pu_button_clear_all",               () => commands.invokeCommand("clearpos")],
-    ["pu_button_teleport",                () => teleportMenu.open()],
-    ["pu_button_swap",                    () => commands.invokeCommand("swap")],
-    ["pu_button_banish",                  () => commands.invokeCommand("banish")],
-    ["pu_button_bots_banish",             () => commands.invokeCommand("banish")],
-    ["pu_button_placebots",               () => commands.invokeCommand("placebots")],
-    ["pu_button_bots_placebots",          () => commands.invokeCommand("placebots")],
-    ["pu_button_kickbots",                () => commands.invokeCommand("kickbots")],
-    ["pu_button_bots_kickbots",           () => commands.invokeCommand("kickbots")],
-    ["pu_button_attack",                  () => commands.invokeCommand("bot_attack")],
-    ["pu_button_attack2",                 () => commands.invokeCommand("bot_attack2_tap")],
-    ["pu_button_use",                     () => commands.invokeCommand("bot_use")],
-    ["pu_button_duck",                    () => commands.invokeCommand("bot_duck")],
-    ["pu_button_bot_mimic",               () => cvars.toggleBotMimic()],
-    ["pu_button_mimic_yaw",               () => cvars.toggleMimicYaw()],
-    ["pu_button_place",                   () => commands.invokeCommand("bot_place2")],
-    ["pu_button_noclip",                  (pawn) => {
-        if (!pawn) return;
-        const on = !pawn.IsNoclipping();
-        players.setNoclip(pawn, on);
-        Feedback.click(`> Noclip ${TextUtil.onOff(on)}.`);
-    }],
-    ["pu_button_clear_grenades",          () => commands.invokeCommand("clearnades")],
-    ["pu_button_repair_props",            () => propRestorer.repairProps()],
-    ["pu_button_rethrow_last",            () => commands.invokeCommand("rethrow")],
-    ["pu_button_rethrow_smoke",           () => commands.invokeCommand("rethrow", "smoke")],
-    ["pu_button_rethrow_flash",           () => commands.invokeCommand("rethrow", "flash")],
-    ["pu_button_rethrow_he",              () => commands.invokeCommand("rethrow", "he")],
-    ["pu_button_rethrow_molotov",         () => commands.invokeCommand("rethrow", "molotov")],
-    ["pu_button_rethrow_decoy",           () => commands.invokeCommand("rethrow", "decoy")],
-    ["pu_button_rethrow_history",         () => grenadeHistoryMenu.openMenu()],
-    ["pu_button_csafap",                  () => csafapExportMenu.openMenu()],
-    ["pu_button_replay_record",           () => replayRecorder.record()],
-    ["pu_button_replay_start",            () => replayRecorder.replay()],
-    ["pu_button_replay_pause",            () => replayRecorder.pause()],
-    ["pu_button_replay_loop",             () => replayRecorder.toggleLoop()],
-    ["pu_button_replay_manage",           () => replayManageMenu.openMenu()],
-    ["pu_button_replay_clear_all",        () => replayRecorder.clearAll()],
-    ["pu_button_replay_import",           () => replayTransfer.openImportMenu()],
-    ["pu_button_replay_export",           () => replayTransfer.openExportMenu()],
-    ["pu_button_lineup_target",           () => lineupTargetMenu.openMenu()],
-    ["pu_button_lineup_scan",             () => lineupScanMenu.openMenu()],
-    ["pu_button_lineup_menu",             () => lineupResultMenu.toggleMenu()],
-    ["pu_button_lineup_dump",             () => commands.invokeCommand("lineup_dump")],
-    ["pu_button_lineup_clear",            () => commands.invokeCommand("lineup_clear")],
-    ["pu_button_zoom",                    (pawn) => {
-        if (!pawn) return;
-        toolbar.zoomOn = !toolbar.zoomOn;
-        ConsoleUtil.hostCommand(`fov_cs_debug ${toolbar.zoomOn ? ZOOM_FOV : 0}`);
-        Feedback.click(`> Zoom ${toolbar.zoomOn ? `ON (fov ${ZOOM_FOV})` : "OFF (fov 0)"}.`);
-    }],
-    ["pu_button_grenades",                () => grenadeVisualsMenu.openMenu()],
-    ["pu_button_impact",                  () => cvars.toggleImpact()],
-    ["pu_button_c4_damage",               () => cvars.toggleC4Damage()],
-]);
-
-const COMMAND_HELP: [command: string, description: string][] = [
-    ["practiceutils", "Show this help."],
-    ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
-    ["lineup_scan [on/off]", "Open scan setup (yaw/pitch/step). Throw a grenade to begin."],
-    ["lineup_abort", "Abort a running scan (console command — use while scanning)."],
-    ["lineup_menu [on/off]", "Open/close the lineup results menu."],
-    ["lineup_dump", "Print all found lineups into the console."],
-    ["lineup_clear", "Clear all zones and lineup results."],
-    ["rethrow_history [on/off]", "Open/close the grenade rethrow history menu."],
-    ["csafap_export [on/off]", "Open/close EXPORT TO CSAFAP: guides you through creating a CSAFAP lineup."],
-    ["screenshot_callback", "Bind it together with your screenshot key, e.g. bind f12 \"<what f12 runs now>; screenshot_callback\": EXPORT TO CSAFAP's photo mode then ends half a second after the screenshot."],
-    ["loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection)."],
-    ["backpos", "Teleport back to where you were before your last teleport (again: back there)."],
-    ["spawnsquares [on/off]", "Toggle spawn squares."],
-    ["postriangles [on/off]", "Toggle position triangles."],
-    ["listspawns", "List spawn points for current map."],
-    ["swap [player]", "Swap positions with target (crosshair or name)."],
-    ["xray [on/off]", "Toggle global X-Ray glow."],
-    ["godmode [on/off]", "Toggle godmode (players/bots are healed after damage)."],
-    ["autoregen [on/off]", "Toggle auto-regeneration (sv_regeneration_force_on)."],
-    ["mending [on/off]", "Toggle armor mending (armor is restored to 100 as soon as it drops)."],
-    ["banish", "Banish crosshair target (spectator for players, bot_kick for bots)."],
-    ["spectate [name]", "Spectate the named player or the one in your crosshair; again to leave. Everybody: .spectate [name] in the chat."],
-    ["spectate_stop", "Everybody leaves spectating (start: aim at a player/bot within reach and press TAB, leave: switch the observer mode)."],
-    ["noblind [on/off]", "Prevent flashbangs from blinding (spawns blocking balloons)."],
-    ["printpos", "Print your current position/angles."],
-    ["savepos", "Save current position/angles (+ duck state + weapon + team)."],
-    ["listpos", "List saved positions."],
-    ["printplayerpos", "Print positions of all players."],
-    ["printflash [on/off]", "Toggle flashbang duration reporting."],
-    ["printnade [on/off]", "Toggle grenade flight time reporting."],
-    ["printdamage [on/off]", "Toggle damage reporting."],
-    ["printspotted [on/off]", "Toggle spotted reporting (who spotted whom first)."],
-    ["strafegraph [on/off]", "Toggle everybody's strafe graph (your speed and shots of the last 5 seconds, above the toolbar)."],
-    ["clearpos [index]", "Clear saved position(s). Without index clears all."],
-    ["managepos [on/off]", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are."],
-    ["placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team."],
-    ["bot_duck [name] [0/1]", "Toggle/set bot duck state (crosshair or by name)."],
-    ["bot_attack [name] [0/1]", "Toggle/set bot shooting state (crosshair or by name)."],
-    ["bot_attack2 [name] [0/1]", "Toggle/set bot attack2 held (crosshair or by name)."],
-    ["bot_attack2_tap [name]", "Bot presses attack2 once, e.g. one zoom step (crosshair or by name)."],
-    ["bot_use [name] [0/1]", "Toggle/set bot use held (crosshair or by name): doors, defusing, picking up."],
-    ["bot_inspect [name]", "Bot inspects its weapon (crosshair or by name)."],
-    ["bot_place2", "Place a bot at crosshair (auto-adds one if none exist)."],
-    ["bot_weapon [name] [weapon]", "Give a bot (crosshair or by name) a weapon (or the one in your hand). Everybody: .equip in the chat."],
-    ["kickbots", "Kick all bots."],
-    ["repair_props", "Respawn map props (prop_dynamic, prop_door_rotating) destroyed since the script started."],
-    ["list_props [filter]", "List every tracked map prop, one per line (filter e.g. broken, door, glass)."],
-    ["autorepair_props [on/off]", "Toggle Autorepair Props (a recorded map prop is respawned as soon as it breaks)."],
-    ["tp [source] <target>", "Teleport source to target (default source is you)."],
-    ["rethrow [type]", "Rethrow the last grenade (or specific type)."],
-    ["clearnades", "Clear all grenades, smokes and fires included."],
-    ["execute_record", "Start/stop recording an execute."],
-    ["execute_play", "Start the replay of the active recordings, or abort the running one (also its countdown)."],
-    ["execute_pause", "Pause / unpause the running replay."],
-    ["execute_loop [on/off]", "Toggle LOOP: the replay starts over when it ends or all its bots are dead."],
-    ["execute_manage [on/off]", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths."],
-    ["execute_import [on/off]", "Open/close IMPORT REPLAY: loads the replays of a file saved with EXPORT REPLAY."],
-    ["execute_export [on/off]", "Open/close EXPORT REPLAY: writes all replays to the console, to save them as a file."],
-    ["execute_clear_last", "Clear the last recorded execute."],
-    ["execute_clear_all", "Clear all recorded executes."],
-    ["settings [--setting value ...]", "View or change settings."],
-    ["settings --addspawn { ... }", "Add/update a custom spawn."],
-    ["settings --clearspawns", "Remove all custom spawns for this map."],
-    ["prac_toolbar [on/off]", "Toggle the on-screen toolbar (bind to a key!)."],
-    ["menu_left",  "Navigate left / select previous item in the active menu."],
-    ["menu_right", "Navigate right / select next item in the active menu."],
-    ["menu_use",   "Activate the selected item in the active menu."],
-    ["prac_toolbar_focus", "Toggle toolbar focus row."],
-    ["prac_teleport [on/off]", "Open/close the Teleport menu directly."],
-    ["prac_settings [on/off]", "Toggle the fullscreen settings window."],
-    ["-prac_hud", "Close the toolbar and settings window."],
-    ["-practiceutils", "Clean up all entities created by the script."],
-    ["weaponmenu / wmenu [on/off]", "Open/close the weapon/buy menu. Every player can open its own with .weaponsmenu in the chat."],
-];
 
 // ============================================================================
 // CLASSES
@@ -1338,7 +1173,7 @@ class ManageLines {
      * A see-through line is 4 faint ones on top of each other, one drawn every 10 ticks. A single one flickered: the game
      * removes a line a moment too early or too late, so it was gone or there twice.
      */
-    private static readonly SEE_THROUGH = { everyTicks: 10, seconds: 4 * 10 / 64, alpha: 9 };
+    private static readonly SEE_THROUGH = { everyTicks: 10, seconds: 4 * 10 / TICKS_PER_SECOND, alpha: 9 };
     /** Opaque ones may overlap: each lasts a little longer than it takes until it is drawn again. */
     private static readonly OPAQUE = { everyTicks: 4, seconds: 0.1, alpha: 255 };
 
@@ -1483,7 +1318,7 @@ class Scheduler {
 class Players {
     /** Ticks of states kept per human player. */
     private static readonly MAX_STATE_HISTORY = 15;
-    /** The world entity, set at start: a frozen body is parented to it. */
+    /** The world entity, set at start: a held body is parented to it. */
     worldEntity: Entity | null | undefined = null;
     /** Per human player slot: its states of the last MAX_STATE_HISTORY ticks, oldest first. */
     private stateHistories = new Map<number, PlayerState[]>();
@@ -1493,8 +1328,10 @@ class Players {
     /** The connected players, looked up once per tick and when one comes or goes. */
     private validPlayersCache: CSPlayerController[] = [];
     private validPlayersCacheTime = -1;
-    /** The bodies held in place right now (the countdown's freeze). */
-    private frozenPawns: CSPlayerPawn[] = [];
+    /** The human players in this tick (`updateHumans`). */
+    humans: readonly Human[] = [];
+    /** The bodies held in place right now (`hold`). */
+    private readonly heldPawns = new Set<CSPlayerPawn>();
 
     getHostController(): CSPlayerController | undefined {
         const controller = Instance.GetPlayerController(HOST_SLOT);
@@ -1521,6 +1358,21 @@ class Players {
 
     /** Somebody connected or disconnected (that can be between two ticks): the list is looked up again. */
     refreshValidPlayers() { this.validPlayersCacheTime = -1; }
+
+    /** Every tick, before anything goes through the players. */
+    updateHumans() {
+        this.humans = this.getValidPlayers().filter(c => !c.IsBot()).map(controller => {
+            const body = controller.GetPlayerPawn();
+            const pawn = this.isValidEnt(body) ? body : null;
+            return { controller, slot: controller.GetPlayerSlot(), pawn, livePawn: pawn?.IsAlive() ? pawn : null };
+        });
+    }
+
+    /** The player's old body dies at once: the rest of the tick must not take it for alive. */
+    joinTeam(controller: CSPlayerController, team: number) {
+        controller.JoinTeam(team);
+        this.updateHumans();
+    }
 
     getBots() { return this.getValidPlayers().filter(c => c.IsBot()); }
 
@@ -1578,6 +1430,15 @@ class Players {
         scheduler.waitForTicks(2).then(() => toolbar.refreshValues());
     }
 
+    /** The toolbar's NOCLIP. */
+    toggleHostNoclip() {
+        const pawn = this.getHostPawn();
+        if (!pawn) return;
+        const on = !pawn.IsNoclipping();
+        this.setNoclip(pawn, on);
+        Feedback.click(`> Noclip ${TextUtil.onOff(on)}.`);
+    }
+
     appendIfMoved(path: Vec3[], pos: Vec3, maxLen: number = Infinity) {
         const last = path[path.length - 1];
         if (last && last.x === pos.x && last.y === pos.y && last.z === pos.z) return;
@@ -1615,23 +1476,25 @@ class Players {
         return hit.didHit ? hit.end : far;
     }
 
-    /**
-     * Holds the bodies in place (default: the host's; parented to the world) or lets them go (without a list: everybody).
-     * A body in noclip is not held.
-     */
-    toggleFreeze(freeze: boolean, pawns?: CSPlayerPawn[]) {
-        if (freeze) {
-            for (const pawn of pawns ?? [this.getHostPawn()]) {
-                if (!this.isValidEnt(pawn) || pawn.IsNoclipping() || this.frozenPawns.includes(pawn)) continue;
-                pawn.SetParent(this.worldEntity ?? undefined);
-                this.frozenPawns.push(pawn);
-            }
-            return;
+    /** Holds a body in place: parented to the world. */
+    hold(pawn: CSPlayerPawn) {
+        if (this.heldPawns.has(pawn)) return;
+        pawn.SetParent(this.worldEntity ?? undefined);
+        this.heldPawns.add(pawn);
+    }
+
+    /** Returns whether it was held. */
+    letGo(pawn: CSPlayerPawn): boolean {
+        if (!this.heldPawns.delete(pawn)) return false;
+        if (pawn.IsValid()) pawn.SetParent(undefined);
+        return true;
+    }
+
+    /** Everybody, but not whose view follows a grenade: that body stays held until the view is back. */
+    letGoAll() {
+        for (const pawn of [...this.heldPawns]) {
+            if (!pawn.IsValid() || !grenadeFollow.isFollowing(this.getPawnSlot(pawn))) this.letGo(pawn);
         }
-        for (const pawn of pawns ?? this.frozenPawns) {
-            if (this.isValidEnt(pawn)) pawn.SetParent(undefined);
-        }
-        this.frozenPawns = pawns ? this.frozenPawns.filter(p => !pawns.includes(p)) : [];
     }
 
     /** The slot's recent states, oldest first (none for bots and players that weren't alive). */
@@ -1639,11 +1502,8 @@ class Players {
 
     /** Once per tick: eye, origin, view, stance and team of every living human player. */
     updateStateHistories() {
-        for (const controller of this.getValidPlayers()) {
-            if (controller.IsBot()) continue;
-            const pawn = controller.GetPlayerPawn();
-            if (!this.isValidEnt(pawn) || !pawn.IsAlive()) continue;
-            const slot = controller.GetPlayerSlot();
+        for (const { slot, livePawn: pawn } of this.humans) {
+            if (!pawn) continue;
             let history = this.stateHistories.get(slot);
             if (!history) this.stateHistories.set(slot, history = []);
             history.push({ eyePos: pawn.GetEyePosition(), origin: pawn.GetAbsOrigin(), angles: pawn.GetEyeAngles(), ducking: this.isPawnDucking(pawn), team: pawn.GetTeamNumber() });
@@ -1656,41 +1516,65 @@ class Players {
     getEyeForward(pawn: CSPlayerPawn): Vec3 { return MathUtil.forwardOf(pawn.GetEyeAngles()); }
 }
 
-/** Console commands: registration and calls by name. */
+/** Console commands: registration, with their lines in the help, and calls by name. */
 class Commands {
-    private handlers: Record<string, (argStr: string) => void> = {};
+    private readonly handlers: Record<string, (argStr: string) => void> = {};
+    /** What `practiceutils` prints, in the order the commands are registered. */
+    private readonly help: [usage: string, text: string][] = [];
 
-    registerCommand(name: string, callback: (argStr: string) => void) {
+    /** `usage`: the command's name and what it takes. */
+    register(usage: string, text: string, callback: (argStr: string) => void) {
+        this.addHelp(usage, text);
+        this.registerInternal(usage.split(" ")[0], callback);
+    }
+
+    /** One that isn't in the help: a cfg or the script itself runs it. */
+    registerInternal(name: string, callback: (argStr: string) => void) {
         this.handlers[name] = callback;
         Console.RegisterCheatCommand(name, callback);
     }
 
-    invokeCommand(name: string, arg: string = "") {
-        this.handlers[name]?.(arg);
+    /** Another use of a command that is registered. */
+    addHelp(usage: string, text: string) { this.help.push([usage, text]); }
+
+    printHelp() {
+        Console.Log(`\n> ═══════════════════════════════════════`);
+        Console.Log(`> Available practiceutils commands:`);
+        Console.Log(`> ═══════════════════════════════════════`);
+        for (const [usage, text] of this.help) Console.Log(`> ${usage.padEnd(34)} ${text}`);
+        Console.Log(`> ═══════════════════════════════════════`);
+    }
+
+    /** As typed into the console: the command's name, then what it takes. */
+    run(line: string) {
+        const [name] = line.split(" ", 1);
+        this.handlers[name](line.slice(name.length + 1));
     }
 
     /** `cmd` switches the setting, `cmd 1` / `cmd 0` (on / off ...) sets it. */
-    registerToggleCommand(cmdName: string, settingKey: BoolSettingKey, label: string) {
-        this.registerCommand(cmdName, (argStr) => {
-            const s = SETTINGS[settingKey];
-            s.value = TextUtil.parseToggleState(argStr, s.value);
-            Console.Log(`> ${label} is now ${TextUtil.onOff(s.value)}.`);
-            settings.applyEffect(settingKey, s.value);
+    registerToggle(name: string, text: string, settingKey: BoolSettingKey, label: string) {
+        this.register(`${name} [on/off]`, text, (argStr) => {
+            const value = TextUtil.parseToggleState(argStr, SETTINGS[settingKey].value);
+            Console.Log(`> ${label} is now ${TextUtil.onOff(value)}.`);
+            settings.store(settingKey, value);
             settings.refreshLayout();
             Sounds.play("click");
         });
     }
 
-    /** A menu: `cmd` opens / closes it (`toggle`), `cmd 1` / `cmd 0` (on / off ...) only opens / closes it. */
-    registerMenuCommand(name: string, isOpen: () => boolean, toggle: () => void) {
-        this.registerCommand(name, (argStr) => {
-            if (TextUtil.parseToggleState(argStr, isOpen()) !== isOpen()) toggle();
-        });
+    /** A menu (`names`: one, or several with " / "): `cmd` opens / closes it (`toggle`), `cmd 1` / `cmd 0` (on / off ...) only opens / closes it. */
+    registerMenu(names: string, text: string, isOpen: () => boolean, toggle: () => void) {
+        this.addHelp(`${names} [on/off]`, text);
+        for (const name of names.split(" / ")) {
+            this.registerInternal(name, (argStr) => {
+                if (TextUtil.parseToggleState(argStr, isOpen()) !== isOpen()) toggle();
+            });
+        }
     }
 
     /** A held bot button (crosshair or by name): toggled, or set with 0 / 1. */
-    registerBotStateCommand(name: string, anchorState: BotButton, onText: string, offText: string) {
-        this.registerCommand(name, (argStr) => {
+    registerBotState(name: string, text: string, anchorState: BotButton, onText: string, offText: string) {
+        this.register(`${name} [name] [0/1]`, text, (argStr) => {
             const t = bots.resolveButtonTarget(argStr);
             if (!t) return;
             const value = TextUtil.parseToggleState(t.flag, anchorState.isActive(t.controller));
@@ -1700,12 +1584,12 @@ class Commands {
     }
 
     /** One press of a bot button (crosshair or by name). */
-    registerBotPressCommand(name: string, anchorState: BotButton, text: string) {
-        this.registerCommand(name, (argStr) => {
+    registerBotPress(name: string, text: string, anchorState: BotButton, doneText: string) {
+        this.register(`${name} [name]`, text, (argStr) => {
             const t = bots.resolveButtonTarget(argStr);
             if (!t) return;
             anchorState.pressOnce(t.pawn, t.controller);
-            Feedback.click(`> Bot ${t.controller.GetPlayerName()} ${text}.`);
+            Feedback.click(`> Bot ${t.controller.GetPlayerName()} ${doneText}.`);
         });
     }
 }
@@ -1742,7 +1626,7 @@ type ActivityId = "countdown" | "recordCountdown" | "recording" | "scanning" | "
 type StateId = MenuId | ActivityId;
 
 /** Sets of menus that are always treated together. */
-type MenuGroup = "lineup" | "lineupAndHistory" | "modal" | "replay" | "all";
+type MenuGroup = "lineup" | "submenu" | "toolbarPlace" | "modal" | "replay" | "all";
 
 /** What a player can do in the world that menus can suppress. */
 type InteractionId = "botWeaponEquip" | "markerTeleport" | "toolbarInput" | "spectateEnter";
@@ -1776,16 +1660,20 @@ const STATE_ACCESSORS: Record<StateId, () => boolean> = {
     followingGrenade:   () => grenadeFollow.isFollowing(HOST_SLOT),
 };
 
+const LINEUP_MENUS: readonly MenuId[] = ["lineupTarget", "lineupScanSetup", "lineupResult"];
+/** The other menus that open from a toolbar button and take its place: only one at a time. */
+const SUBMENUS: readonly MenuId[] = ["grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"];
+/** Menus that take over the player's controls. */
+const MODAL_MENUS: readonly MenuId[] = ["teleport", "settings", "weaponMenu"];
 const MENU_GROUPS: Record<MenuGroup, readonly MenuId[]> = {
-    lineup:           ["lineupTarget", "lineupScanSetup", "lineupResult"],
+    lineup: LINEUP_MENUS,
+    submenu: SUBMENUS,
     /** The menus that replace the toolbar and are navigated like it. */
-    lineupAndHistory: ["lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
-    /** Menus that take over the player's controls. */
-    modal:            ["teleport", "settings", "weaponMenu"],
+    toolbarPlace: [...LINEUP_MENUS, ...SUBMENUS],
+    modal: MODAL_MENUS,
     /** Replace the toolbar, without menu navigation (the chat must stay usable), so not in "all". */
-    replay:           ["replayExport", "replayImport"],
-    all:              ["toolbar", "settings", "weaponMenu", "teleport",
-                       "lineupTarget", "lineupScanSetup", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
+    replay: ["replayExport", "replayImport"],
+    all: ["toolbar", ...MODAL_MENUS, ...LINEUP_MENUS, ...SUBMENUS],
 };
 
 const MENU_CLOSERS: Record<AutoClosableMenu, () => void> = {
@@ -1802,42 +1690,39 @@ type OpenRule = {
 
 /** Not symmetric on purpose: e.g. the teleport menu may open over the settings and weapon menus, the lineup menus may not. */
 const OPEN_RULES: Record<MenuId, OpenRule> = {
-    toolbar:         { blockedBy: ["positioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.replay] },
-    settings:        { closes: ["weaponMenu"], blockedBy: ["positioning", ...MENU_GROUPS.lineupAndHistory] },
-    weaponMenu:      { closes: ["settings"],   blockedBy: ["positioning", ...MENU_GROUPS.lineupAndHistory] },
-    teleport:        { blockedBy: ["positioning", "teleport", ...MENU_GROUPS.lineupAndHistory] },
+    toolbar:         { blockedBy: ["positioning", ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.replay] },
+    settings:        { closes: ["weaponMenu"], blockedBy: ["positioning", ...MENU_GROUPS.toolbarPlace] },
+    weaponMenu:      { closes: ["settings"],   blockedBy: ["positioning", ...MENU_GROUPS.toolbarPlace] },
+    teleport:        { blockedBy: ["positioning", "teleport", ...MENU_GROUPS.toolbarPlace] },
     /** Not while scanning: the scan reads the zones and its setup. */
-    lineupTarget:    { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
-    lineupScanSetup: { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
+    lineupTarget:    { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.submenu] },
+    lineupScanSetup: { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.submenu] },
     lineupResult:    { blockedBy: ["positioning"] },
-    grenadeHistory:  { blockedBy: ["positioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeVisuals", "replayManage", "positionManage", "csafapExport"] },
-    grenadeVisuals:  { blockedBy: ["positioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup, "grenadeHistory", "replayManage", "positionManage", "csafapExport"] },
+    grenadeHistory:  { blockedBy: ["positioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.toolbarPlace] },
+    grenadeVisuals:  { blockedBy: ["positioning", ...MENU_GROUPS.modal, ...MENU_GROUPS.toolbarPlace] },
     /** Not while recording (no final path yet) or scanning. */
-    replayManage:    { blockedBy: ["positioning", "recording", "recordCountdown", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
-                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
+    replayManage:    { blockedBy: ["positioning", "recording", "recordCountdown", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.replay] },
     /** Not while scanning (the scan moves the host). */
-    positionManage:  { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
-                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
+    positionManage:  { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.replay] },
     /** Like positionManage: its pictures move the host. */
-    csafapExport:    { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.lineup,
-                                   "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport", ...MENU_GROUPS.replay] },
-    replayExport:    { blockedBy: ["positioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
-    replayImport:    { blockedBy: ["positioning", ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
+    csafapExport:    { blockedBy: ["positioning", "scanning", ...MENU_GROUPS.modal, ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.replay] },
+    replayExport:    { blockedBy: ["positioning", ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
+    replayImport:    { blockedBy: ["positioning", ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay, "recording", "countdown"] },
 };
 
 /** What suppresses each in-world interaction (uneven on purpose too). */
 const INTERACTION_BLOCKERS: Record<InteractionId, readonly StateId[]> = {
     /** USE on a bot gives it your weapon (the weapon menu doesn't block it). */
-    botWeaponEquip:      ["countdown", "positioning", ...MENU_GROUPS.lineupAndHistory, "settings", "teleport", "toolbar"],
-    /** USE / ATTACK at a spawn square or position triangle (the host's; a countdown blocks it for everybody). */
-    markerTeleport:      ["positioning", "teleport", "lineupTarget", "lineupResult", "grenadeHistory", "grenadeVisuals", "replayManage", "positionManage", "csafapExport"],
-    toolbarInput:        [...MENU_GROUPS.lineupAndHistory],
+    botWeaponEquip:      ["countdown", "positioning", ...MENU_GROUPS.toolbarPlace, "settings", "teleport", "toolbar"],
+    /** USE / ATTACK at a spawn square or position triangle. */
+    markerTeleport:      ["positioning", "teleport", "lineupTarget", "lineupResult", ...MENU_GROUPS.submenu],
+    toolbarInput:        [...MENU_GROUPS.toolbarPlace],
     /**
      * [TAB] at a pawn. The toolbar closes for the spectate and comes back after. A replay's countdown doesn't block it
      * (watch the replay from a bot), a recording's does (it needs the player's own body).
      */
     spectateEnter:       ["recordCountdown", "positioning", "recording", "scanning", "spectating", "followingGrenade",
-                          ...MENU_GROUPS.lineupAndHistory, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay],
+                          ...MENU_GROUPS.toolbarPlace, ...MENU_GROUPS.modal, ...MENU_GROUPS.replay],
 };
 
 /** The bottom hint line: the first active state wins. A function: the hint follows the menu's state. */
@@ -1982,16 +1867,11 @@ class Settings {
         return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
     }
 
-    /** The toolbar's ON / OFF and choice buttons, and the settings window. */
+    /** The buttons that show a setting, and the settings window. */
     refreshLayout() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
-        for (const name of PU_TOOLBAR_TOGGLES) {
-            layout.SetDialogVariableString(`pu_toggle_${name}`, `${name}_value`, TextUtil.onOff(SETTINGS[name].value));
-        }
-        for (const name of PU_TOOLBAR_CYCLES) {
-            layout.SetDialogVariableString(`pu_toggle_${name}`, `${name}_value`, this.formatValue(name));
-        }
+        for (const name of BUTTON_SETTINGS) hudLayouts.setCachedHostText(layout, `pu_toggle_${name}`, `${name}_value`, this.formatValue(name));
         settingsWindow.render();
     }
 
@@ -2028,17 +1908,20 @@ class Settings {
         return false;
     }
 
-    toggleMenu() { if (Menus.isOpen("settings")) this.closeMenu(); else this.openMenu(); }
-
-    applyEffect(name: BoolSettingKey, value: boolean) {
-        SETTING_EFFECTS[name]?.(value);
+    /** The export bar closes first, then the window. */
+    back() {
+        if (settingsTransfer.exportOpen) settingsTransfer.closeExport();
+        else this.closeMenu();
     }
 
-    /** Stores a value already checked by `parseValue`. */
-    assign(name: SettingKey, value: boolean | number) {
-        const s: SettingDef = SETTINGS[name];
-        if (s.type === "bool") { if (typeof value === "boolean") s.value = value; }
-        else if (typeof value === "number") s.value = value;
+    toggleMenu() { if (Menus.isOpen("settings")) this.closeMenu(); else this.openMenu(); }
+
+    /** Stores a value that fits (`parseValue`) and runs the setting's effect. */
+    store(name: SettingKey, value: boolean | number) {
+        if (isBoolSettingKey(name) && typeof value === "boolean") {
+            SETTINGS[name].value = value;
+            SETTING_EFFECTS[name]?.(value);
+        } else if (isNumberSettingKey(name) && typeof value === "number") SETTINGS[name].value = value;
     }
 
     change(name: SettingKey, value: boolean | number) {
@@ -2050,24 +1933,17 @@ class Settings {
         const todo = changes.filter(([name, value]) => SETTINGS[name].value !== value);
         if (todo.length === 0) return;
         for (const [name, value] of todo) {
-            this.assign(name, value);
             Console.Log(`> ✓ ${name} = ${value}`);
-            if (isBoolSettingKey(name) && typeof value === "boolean") this.applyEffect(name, value);
+            this.store(name, value);
         }
         this.refreshLayout();
         Sounds.play("click");
     }
 
-    /** A toolbar ON / OFF button (`pu_toggle_<name>`). */
-    toggle(name: string) {
-        if (isBoolSettingKey(name)) this.change(name, !SETTINGS[name].value);
-    }
-
-    /** A number setting's next value, after its max its min (a setting with choices: the next choice). */
-    cycle(name: string) {
-        if (!isNumberSettingKey(name)) return;
-        const s: NumberSetting = SETTINGS[name];
-        this.change(name, s.value >= s.max ? s.min : s.value + 1);
+    /** A setting's button: ON / OFF, or the next choice (after the last the first). */
+    next(name: SettingKey) {
+        const s: SettingDef = SETTINGS[name];
+        this.change(name, s.type === "bool" ? !s.value : s.value >= s.max ? s.min : s.value + 1);
     }
 
     /** - / + of a number setting: by its `ui.step` (default 1), within its range. */
@@ -2162,7 +2038,7 @@ class SettingsWindow {
         { id: "airtime", name: "AIR TIME", types: GRENADE_DEFS.map(d => d.key) },
         { id: "spotted", name: "SPOTTED",  types: ["spotted"] },
     ];
-    static readonly MAX_ROWS = 24;
+    static readonly MAX_ROWS = 25;
     static readonly MAX_CHOICES = 3;
     /** Color swatches per row (pu_setting_N_swatch_0..5): one per DAMAGE_COLORS entry. */
     static readonly MAX_SWATCHES = 6;
@@ -2238,7 +2114,7 @@ class SettingsWindow {
     render() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         const unsaved = new Set(settingsTransfer.unsavedKeys());
         H.setCachedText(layout, "pu_settings", "pu_version", PU_VERSION);
         H.setCachedClass(layout, "pu_settings_tab_home", "Selected", this.page === "home");
@@ -2264,7 +2140,7 @@ class SettingsWindow {
     }
 
     private renderRows(layout: HudLayout) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         for (let i = 0; i < SettingsWindow.MAX_ROWS; i++) {
             const id = `pu_setting_row_${i}`;
             const row = this.rows[i];
@@ -2309,7 +2185,7 @@ class SettingsWindow {
     }
 
     private renderHome(layout: HudLayout) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         // The export bar is taller than the footer: the links make room while it is open.
         H.setCachedClass(layout, "pu_settings_page_home", "ExportOpen", settingsTransfer.exportOpen);
         H.setCachedText(layout, "pu_settings_page_home", "home_intro", HOME_INTRO);
@@ -2356,7 +2232,7 @@ class SettingsWindow {
     }
 
     private renderChangelog(layout: HudLayout) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         const index = Math.min(this.changelogIndex, CHANGELOG.length - 1);
         for (let i = 0; i < SettingsWindow.MAX_CHANGELOG_VERSIONS; i++) {
             const id = `pu_changelog_version_${i}`;
@@ -2393,7 +2269,7 @@ class SettingsWindow {
 
     /** FEED: filters, count, pager, and the page's messages newest first, drawn like the message feed. */
     private renderFeed(layout: HudLayout) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         this.feedVersionShown = hudFeed.historyVersion;
         SettingsWindow.FEED_FILTERS.forEach((f, i) => {
             H.setCachedText(layout, `pu_feed_filter_${f.id}`, "feed_filter", f.name);
@@ -2416,7 +2292,7 @@ class SettingsWindow {
             H.setCachedText(layout, id, "feed_clock", TextUtil.formatClock(m.time));
             H.setCachedClass(layout, id, "HasTime", m.replayTime !== null);
             if (m.replayTime !== null) H.setCachedText(layout, id, "feed_time", `${m.replayTime.toFixed(2)}s`);
-            HudFeed.renderLine(layout, m, id, `pu_feed_img_${i}`, p => `feed_part_${p}`);
+            HudFeed.renderLine(H, layout, m, id, `pu_feed_img_${i}`, p => `feed_part_${p}`);
         }
     }
 
@@ -2428,7 +2304,7 @@ class SettingsWindow {
     }
 
     private renderFooter(layout: HudLayout, unsavedCount: number) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         const changedFromDefault = SETTING_KEYS.some(k => SETTINGS[k].value !== SETTING_DEFAULTS[k]);
         const text = unsavedCount > 0 ? `${unsavedCount} ${unsavedCount === 1 ? "change" : "changes"} not exported yet`
             : changedFromDefault ? "Everything is exported to settings.log" : "All settings are at their default";
@@ -2605,7 +2481,7 @@ class SettingsTransfer {
         this.exportOpen = true;
         this.testState = "idle";
         // What was just written is what settings.log will hold once saved: the footer counts no changes now.
-        this.fileValues = Object.fromEntries(SETTING_KEYS.map(k => [k, SETTINGS[k].value])) as Record<SettingKey, boolean | number>;
+        this.fileValues = settingValues();
         ConsoleFile.startWriting();
         settingsWindow.render();
         Sounds.play("click");
@@ -2621,7 +2497,7 @@ class SettingsTransfer {
     }
 
     renderExportBar(layout: HudLayout) {
-        const H = hudLayouts;
+        const H = hudLayouts.forHost;
         H.setCachedClass(layout, "pu_settings_export", "Active", this.exportOpen);
         H.setCachedClass(layout, "pu_settings_footer", "Hidden", this.exportOpen);
         const n = this.exportCount;
@@ -2742,7 +2618,12 @@ class Cvars {
     static readonly SPREAD: ClientCvar = { name: "weapon_debug_spread_show", values: [0, 1], answer: "pu_show_spread" };
     /** show_game_decals: the game's bullet holes and blood. */
     static readonly DECALS: ClientCvar = { name: "r_csgo_render_decals", values: [0, 1], answer: "pu_show_decals" };
-    /** cl_bake_bomb_damage_debug as the toolbar sets it (a client cvar: it can't be read). */
+    /** The toolbar's ZOOM. */
+    static readonly ZOOM: ClientCvar = { name: "fov_cs_debug", values: [0, ZOOM_FOV], answer: "pu_zoom" };
+    /** The toolbar's C4 DMG: C4_DAMAGE_MODES. */
+    static readonly C4_DAMAGE: ClientCvar = { name: "cl_bake_bomb_damage_debug", values: [0, 1, 2], answer: "pu_c4_damage" };
+    static readonly C4_DAMAGE_MODES = ["OFF", "A", "B"];
+    zoomOn = false;
     c4DamageMode = 0;
     private lastReadTime = 0;
 
@@ -2788,6 +2669,23 @@ class Cvars {
         });
     }
 
+    /** The toolbar opens: the same for its buttons that are client cvars. */
+    readToolbarCvars() {
+        cvarReader.read([Cvars.ZOOM, Cvars.C4_DAMAGE], (values) => {
+            this.zoomOn = values.get(Cvars.ZOOM) === ZOOM_FOV;
+            this.c4DamageMode = values.get(Cvars.C4_DAMAGE) ?? 0;
+            toolbar.refreshValues();
+        });
+    }
+
+    applyZoom(on: boolean) { ConsoleUtil.hostCommand(`${Cvars.ZOOM.name} ${on ? ZOOM_FOV : 0}`); }
+
+    toggleZoom() {
+        this.zoomOn = !this.zoomOn;
+        this.applyZoom(this.zoomOn);
+        Cvars.toggled(`> Zoom ${this.zoomOn ? `ON (fov ${ZOOM_FOV})` : "OFF (fov 0)"}.`);
+    }
+
     botMimicOn(): boolean { return (Console.GetConvarNumber("bot_mimic") ?? 0) > 0; }
 
     toggleBotMimic() {
@@ -2821,9 +2719,9 @@ class Cvars {
     }
 
     toggleC4Damage() {
-        this.c4DamageMode = (this.c4DamageMode + 1) % 3;
-        ConsoleUtil.hostCommand(`cl_bake_bomb_damage_debug ${this.c4DamageMode}`);
-        Cvars.toggled(`> C4 damage debug: ${["OFF", "A", "B"][this.c4DamageMode]}`);
+        this.c4DamageMode = MathUtil.cycleIndex(this.c4DamageMode, 1, Cvars.C4_DAMAGE_MODES.length);
+        ConsoleUtil.hostCommand(`${Cvars.C4_DAMAGE.name} ${this.c4DamageMode}`);
+        Cvars.toggled(`> C4 damage debug: ${Cvars.C4_DAMAGE_MODES[this.c4DamageMode]}`);
     }
 
     private static toggled(message: string) {
@@ -2945,7 +2843,7 @@ class BotButton {
 
     constructor(readonly prefix: string, private readonly entityClass: string, private readonly input?: CSInputs) {}
 
-    set(pawn: CSPlayerPawn, controller: CSPlayerController, enabled: boolean | number) {
+    set(pawn: CSPlayerPawn, controller: CSPlayerController, enabled: boolean) {
         if (!players.isValidEnt(pawn) || !players.isValidEnt(controller)) return;
         const slot = controller.GetPlayerSlot();
         if (!enabled) {
@@ -3083,16 +2981,11 @@ class Bots {
     /** USE on a bot in reach gives it the weapon in hand (use_equip_weapon), for every player. */
     update() {
         if (!SETTINGS.use_equip_weapon.value) return;
-        for (const viewer of players.getValidPlayers()) {
-            if (viewer.IsBot()) continue;
-            const slot = viewer.GetPlayerSlot();
+        for (const { controller: viewer, slot, livePawn: pawn } of players.humans) {
+            if (!pawn?.WasInputJustPressed(CSInputs.USE)) continue;
             // Only the host has menus.
             if (slot === HOST_SLOT && Menus.isBlocked("botWeaponEquip")) continue;
-            if (spectator.isSpectating(slot)) continue;
-            const pawn = viewer.GetPlayerPawn();
-            if (!players.isValidEnt(pawn) || !pawn.IsAlive()) continue;
-            if (!pawn.WasInputJustPressed(CSInputs.USE)) continue;
-            if (markers.isAimingAtMarker(pawn)) continue;
+            if (spectator.isSpectating(slot) || markers.isAimingAtMarker(pawn)) continue;
             const bot = this.findAimedBot(pawn, Spectator.MAX_DISTANCE);
             const weaponName = weapons.dataName(pawn.GetActiveWeapon());
             if (bot && weaponName) this.giveWeapon(viewer, pawn, bot, weaponName);
@@ -3341,11 +3234,7 @@ class Weapons {
 
     /** Each tick outside scans: the loadout of every living human player; the open weapon menus now and then. */
     update(now: number) {
-        for (const controller of players.getValidPlayers()) {
-            if (controller.IsBot()) continue;
-            const pawn = controller.GetPlayerPawn();
-            if (players.isValidEnt(pawn) && pawn.IsAlive()) this.lastLoadouts.set(controller.GetPlayerSlot(), this.loadoutOf(pawn));
-        }
+        for (const { slot, livePawn } of players.humans) if (livePawn) this.lastLoadouts.set(slot, this.loadoutOf(livePawn));
         if (now - this.menuRefreshTime >= Weapons.MENU_REFRESH_SECONDS) {
             this.menuRefreshTime = now;
             this.refreshOpenMenus();
@@ -3642,6 +3531,9 @@ class LayoutEntity {
     }
 }
 
+/** The calls HudLayouts has for everybody and, as `forHost`, for the host only. */
+type CachedSends = Pick<HudLayouts, "setCachedText" | "setCachedClass" | "setCachedOneOf">;
+
 /** The custom HUD layout entity: panel classes and dialog variables (only changes are sent), hint boxes, menu panels. */
 class HudLayouts {
     /** The welcome banner stays this long. */
@@ -3699,11 +3591,14 @@ class HudLayouts {
 
     /** One class out of a group (a grenade, an icon) instead of the one before; null: none. */
     setCachedOneOf(layout: HudLayout, panelId: string, group: string, cls: string | null) {
-        const key = `${panelId}|=${group}`;
+        this.sendOneOf(`${panelId}|=${group}`, cls, (one, on) => layout.SetHasClass(panelId, one, on));
+    }
+
+    private sendOneOf(key: string, cls: string | null, send: (cls: string, on: boolean) => void) {
         const old = this.uiCache.get(key);
         if (old === (cls ?? "")) return;
-        if (typeof old === "string" && old) layout.SetHasClass(panelId, old, false);
-        if (cls) layout.SetHasClass(panelId, cls, true);
+        if (typeof old === "string" && old) send(old, false);
+        if (cls) send(cls, true);
         this.uiCache.set(key, cls ?? "");
     }
 
@@ -3739,6 +3634,14 @@ class HudLayouts {
 
     setCachedHostClass(layout: HudLayout, panelId: string, cls: string, on: boolean) { this.setCachedPlayerClass(layout, HOST_SLOT, panelId, cls, on); }
 
+    /** The same calls for the host only: what goes to everybody costs every player frames, also what he can't see. */
+    readonly forHost: CachedSends = {
+        setCachedText: (layout, panelId, varName, text) => this.setCachedHostText(layout, panelId, varName, text),
+        setCachedClass: (layout, panelId, cls, on) => this.setCachedHostClass(layout, panelId, cls, on),
+        setCachedOneOf: (layout, panelId, group, cls) =>
+            this.sendOneOf(`${HOST_SLOT}|${panelId}|=${group}`, cls, (one, on) => layout.SetHasClassForPlayer(HOST_SLOT, panelId, one, on)),
+    };
+
     /** A class for the host only; null: no override kept (everybody's value). */
     setCachedHostOverride(layout: HudLayout, panelId: string, cls: string, on: boolean | null) {
         this.sendIfChanged(`${HOST_SLOT}|${panelId}|!${cls}`, on ?? "", () => {
@@ -3750,6 +3653,14 @@ class HudLayouts {
     /** A player left: what was sent to its slot doesn't hold for the next player there. */
     forgetPlayer(slot: number) {
         for (const key of [...this.uiCache.keys()]) if (key.startsWith(`${slot}|`)) this.uiCache.delete(key);
+    }
+
+    /** The host's plain texts and classes of these panels are sent again, whatever they are. */
+    forgetHostPanels(panelIds: ReadonlySet<string>) {
+        for (const key of [...this.uiCache.keys()]) {
+            const [slot, panelId] = key.split("|");
+            if (slot === String(HOST_SLOT) && panelIds.has(panelId)) this.uiCache.delete(key);
+        }
     }
 
     getLayout(): HudLayout | null { return this.main.get(); }
@@ -3803,11 +3714,10 @@ class HudLayouts {
         for (let row = 0; row < rowCount; row++) layout.SetHasClass(`${rowPrefix}${row}`, "Focused", focusedRow === row);
     }
 
+    /** A button or row of the host's menus lights up. */
     flash(elementId: string, ticks: number) {
-        const layout = this.getLayout();
-        if (!layout) return;
-        layout.SetHasClass(elementId, "Activated", true);
-        scheduler.waitForTicks(ticks).then(() => this.getLayout()?.SetHasClass(elementId, "Activated", false));
+        this.setHostClass(elementId, "Activated", true);
+        scheduler.waitForTicks(ticks).then(() => this.setHostClass(elementId, "Activated", false));
     }
 
     /**
@@ -3962,17 +3872,16 @@ class HudFeed {
         H.setCachedClass(layout, rowId, "Visible", !!m);
         H.setCachedClass(layout, rowId, "HasTime", m?.replayTime != null);
         if (m?.replayTime != null) H.setCachedText(layout, rowId, "message_time", `${m.replayTime.toFixed(2)}s`);
-        HudFeed.renderLine(layout, m, rowId, `pu_message_img_${i}`, p => `message_part_${p}`);
+        HudFeed.renderLine(H, layout, m, rowId, `pu_message_img_${i}`, p => `message_part_${p}`);
     }
 
     /**
      * A message line, in the feed or on the settings window's FEED page. The row holds its parts' state, so they need no
      * ids (the layout takes only so many): its type (its icon), each part shown (HasPart<N>), its color
      * (PuMessage--part<N><Color>, none: default) and its text (dialog variable `partVariable(p)`); in the icon slot a
-     * weapon icon instead (`imgId`).
+     * weapon icon instead (`imgId`). `H`: hudLayouts, or its `forHost`.
      */
-    static renderLine(layout: HudLayout, m: HudMessage | undefined, rowId: string, imgId: string, partVariable: (p: number) => string) {
-        const H = hudLayouts;
+    static renderLine(H: CachedSends, layout: HudLayout, m: HudMessage | undefined, rowId: string, imgId: string, partVariable: (p: number) => string) {
         H.setCachedOneOf(layout, rowId, "type", m ? HudFeed.TYPE_CLASSES[m.type] ?? null : null);
         for (let p = 0; p < HudFeed.MAX_PARTS; p++) {
             const part = m?.parts[p];
@@ -4605,8 +4514,8 @@ class LineupScanner {
 
     /** During a scan the zones can't change: drawn every ZONE_REDRAW_TICKS ticks, with lines lasting one tick longer. */
     drawZonesWhileScanning() {
-        // In game time (64 ticks a second), so host_timescale doesn't matter.
-        if (this.scanTicksElapsed % LineupScanner.ZONE_REDRAW_TICKS === 0) this.drawZoneBoxes((LineupScanner.ZONE_REDRAW_TICKS + 1) / 64);
+        // In game time, so host_timescale doesn't matter.
+        if (this.scanTicksElapsed % LineupScanner.ZONE_REDRAW_TICKS === 0) this.drawZoneBoxes((LineupScanner.ZONE_REDRAW_TICKS + 1) / TICKS_PER_SECOND);
     }
 
     /** The boxes of all finished zones, in their colors; `duration` in game seconds. */
@@ -4747,12 +4656,8 @@ class ThrowTracker {
     }
 
     update() {
-        for (const ctrl of players.getValidPlayers()) {
-            if (ctrl.IsBot()) continue;
-            const pawn = ctrl.GetPlayerPawn();
-            if (!players.isValidEnt(pawn)) continue;
-            const slot = ctrl.GetPlayerSlot();
-            const updated = this.captureThrowInputs(pawn, this.throwRecords.get(slot));
+        for (const { slot, pawn } of players.humans) {
+            const updated = pawn && this.captureThrowInputs(pawn, this.throwRecords.get(slot));
             if (updated) this.throwRecords.set(slot, updated);
         }
     }
@@ -4846,17 +4751,17 @@ class ReplayRecorder {
             const label = !plan ? "RECORD"
                 : plan.count <= 1 ? `RECORD ${this.slotRangeText(plan.start, plan.count)}`
                 : `REC ${this.slotRangeText(plan.start, plan.count)}`;
-            hudLayouts.setCachedText(layout, "pu_group_replay", "replay_record_text", label);
-            hudLayouts.setCachedClass(layout, "pu_button_replay_record", "Unavailable", !plan);
+            hudLayouts.setCachedHostText(layout, "pu_group_replay", "replay_record_text", label);
+            hudLayouts.setCachedHostClass(layout, "pu_button_replay_record", "Unavailable", !plan);
         }
         const running = this.isReplayRunning();
-        hudLayouts.setCachedText(layout, "pu_group_replay", "replay_start_text", running ? "ABORT" : "REPLAY");
-        hudLayouts.setCachedClass(layout, "pu_button_replay_start", "Unavailable", !running && this.getPlayableRecordings().length === 0);
+        hudLayouts.setCachedHostText(layout, "pu_group_replay", "replay_start_text", running ? "ABORT" : "REPLAY");
+        hudLayouts.setCachedHostClass(layout, "pu_button_replay_start", "Unavailable", !running && this.getPlayableRecordings().length === 0);
         // PAUSE only while a replay plays (not during its countdown).
-        hudLayouts.setCachedText(layout, "pu_group_replay", "replay_pause_text", botPlayback.isPaused() ? "UNPAUSE" : "PAUSE");
-        hudLayouts.setCachedClass(layout, "pu_button_replay_pause", "Unavailable", !botPlayback.canPause());
-        hudLayouts.setCachedText(layout, "pu_group_replay", "replay_loop_value", TextUtil.onOff(this.loopEnabled));
-        hudLayouts.setCachedClass(layout, "pu_button_replay_manage", "Unavailable", !this.hasRecordings());
+        hudLayouts.setCachedHostText(layout, "pu_group_replay", "replay_pause_text", botPlayback.isPaused() ? "UNPAUSE" : "PAUSE");
+        hudLayouts.setCachedHostClass(layout, "pu_button_replay_pause", "Unavailable", !botPlayback.canPause());
+        hudLayouts.setCachedHostText(layout, "pu_group_replay", "replay_loop_value", TextUtil.onOff(this.loopEnabled));
+        hudLayouts.setCachedHostClass(layout, "pu_button_replay_manage", "Unavailable", !this.hasRecordings());
         if (replayManageMenu.open) replayManageMenu.refresh();
     }
 
@@ -4984,7 +4889,7 @@ class ReplayRecorder {
         botPlayback.stopPlayAlong();
     }
 
-    /** RECORD: starts a recording (after the countdown, with everybody to be recorded held still), or finishes it. */
+    /** RECORD: starts a recording (after the countdown), or finishes it. */
     record() {
         if (this.activeRecordSlot !== -1) { this.finishRecording(); return; }
         const recordable = this.getRecordablePlayers();
@@ -4995,8 +4900,7 @@ class ReplayRecorder {
         this.cancelReplayStart();
         this.recordPrevText = this.previousLengthText(plan.start);
         if (!SETTINGS.exec_countdown.value) { this.startNewRecording(); return; }
-        const freeze = recordable.flatMap(c => { const pawn = c.GetPlayerPawn(); return players.isValidEnt(pawn) ? [pawn] : []; });
-        this.recordReopenToolbar = this.startCountdownClosingToolbar(this.startNewRecording.bind(this), { showIndicator: "rec", freeze }) || this.recordReopenToolbar;
+        this.recordReopenToolbar = this.startCountdownClosingToolbar(this.startNewRecording.bind(this), { showIndicator: "rec" }) || this.recordReopenToolbar;
     }
 
     private finishRecording() {
@@ -5041,16 +4945,16 @@ class ReplayRecorder {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
         const text = `-:-- / ${TextUtil.formatClock(maxDuration)}`;
-        layout.SetDialogVariableString("pu_replay_timer", "replay_timer", text);
-        layout.SetDialogVariableString("pu_loop_timer", "loop_timer", text);
+        hudLayouts.setCachedText(layout, "pu_replay_timer", "replay_timer", text);
+        hudLayouts.setCachedText(layout, "pu_loop_timer", "loop_timer", text);
         this.refreshPlaybackIndicator();
     }
 
     /** "0:12 / 0:39" on the panel that shows. */
     setPlaybackTimer(layout: HudLayout, elapsed: number, maxLen: number) {
         const text = `${TextUtil.formatClock(elapsed)} / ${TextUtil.formatClock(maxLen)}`;
-        if (this.loopEnabled) layout.SetDialogVariableString("pu_loop_timer", "loop_timer", text);
-        else layout.SetDialogVariableString("pu_replay_timer", "replay_timer", text);
+        if (this.loopEnabled) hudLayouts.setCachedText(layout, "pu_loop_timer", "loop_timer", text);
+        else hudLayouts.setCachedText(layout, "pu_replay_timer", "replay_timer", text);
     }
 
     hasRecordings(): boolean { return this.recordings.some(r => r !== null); }
@@ -5231,7 +5135,7 @@ class ReplayRecorder {
                 const pawn = s.controller.IsValid() ? s.controller.GetPlayerPawn() : null;
                 if (players.isValidEnt(pawn) && pawn.IsAlive()) this.captureRecordingFrame(pawn, s.rec, elapsed);
             }
-            layout.SetDialogVariableString("pu_record_timer", "record_timer", TextUtil.formatClock(elapsed));
+            hudLayouts.setCachedText(layout, "pu_record_timer", "record_timer", TextUtil.formatClock(elapsed));
         }
         if (hostPawn) this.playRecordingPreviews(now);
     }
@@ -5666,7 +5570,7 @@ class BotPlayback {
         // Held buttons: the frames RELEASE_LEAD_TICKS to PRESS_LEAD_TICKS ahead.
         let aheadInputs = 0, aheadDuck = false;
         for (let k = BotPlayback.RELEASE_LEAD_TICKS, idx = frameIdx; k <= BotPlayback.PRESS_LEAD_TICKS; k++) {
-            while (idx < frames.length - 1 && frames[idx + 1].t <= elapsed + k / 64) idx++;
+            while (idx < frames.length - 1 && frames[idx + 1].t <= elapsed + k / TICKS_PER_SECOND) idx++;
             aheadInputs |= frames[idx].inputs;
             aheadDuck ||= !!frames[idx].duck;
         }
@@ -5692,7 +5596,7 @@ class BotPlayback {
     }
 }
 
-/** The countdown in front of a recording or a replay: a number in a ring, a beep a second; the players stand still. */
+/** The countdown in front of a recording or a replay: a number in a ring, a beep a second; everybody is held in place. */
 class Countdown {
     /** The ring around the number (pu_countdown_segment_0..23, clockwise from the top): it empties once per second. */
     private static readonly SEGMENTS = 24;
@@ -5710,7 +5614,7 @@ class Countdown {
         if (!layout) return;
         if (options.showIndicator === "rec") {
             layout.SetHasClass("pu_record_status", "Hidden", false);
-            layout.SetDialogVariableString("pu_record_timer", "record_timer", "--:--");
+            hudLayouts.setCachedText(layout, "pu_record_timer", "record_timer", "--:--");
             replayRecorder.setRecordPrev(layout);
         } else if (options.showIndicator === "replay") {
             replayRecorder.showCountdownIndicator(options.maxDuration ?? 0);
@@ -5721,16 +5625,24 @@ class Countdown {
     isFor(indicator: string): boolean { return this.isActive && this.options?.showIndicator === indicator; }
 
     start(onComplete: () => void, options: CountdownOptions = {}) {
-        const wasActive = this.isActive;
         this.isActive = true;
         this.startTime = Instance.GetGameTime();
         this.duration = SETTINGS.exec_countdown_seconds.value;
         this.onComplete = onComplete;
         this.lastBeepSecond = -1;
         this.options = options;
-        if (!wasActive) players.toggleFreeze(true, options.freeze);
+        this.holdPlayers();
         this.showIndicator(options);
         this.render();
+    }
+
+    /** Every living player who isn't in noclip; every tick, for who joins or changes that meanwhile. A viewer's body is the Spectator's. */
+    private holdPlayers() {
+        for (const { slot, pawn } of players.humans) {
+            if (!players.isValidEnt(pawn) || spectator.isSpectating(slot)) continue;
+            if (pawn.IsAlive() && !pawn.IsNoclipping()) players.hold(pawn);
+            else players.letGo(pawn);
+        }
     }
 
     /** Returns what was to run after it. */
@@ -5740,9 +5652,10 @@ class Countdown {
         this.isActive = false;
         this.onComplete = null;
         this.options = null;
-        players.toggleFreeze(false);
+        players.letGoAll();
         if (finished) Sounds.play("counter_beep_done");
-        hudLayouts.setClass("pu_countdown", "Show", false);
+        const layout = hudLayouts.getLayout();
+        if (layout) hudLayouts.setCachedClass(layout, "pu_countdown", "Show", false);
         return onComplete;
     }
 
@@ -5751,10 +5664,10 @@ class Countdown {
         if (!layout) return;
         const left = Math.max(0, this.duration - (Instance.GetGameTime() - this.startTime));
         const second = Math.ceil(left);
-        layout.SetDialogVariableString("pu_countdown", "countdown_text", String(second));
+        hudLayouts.setCachedText(layout, "pu_countdown", "countdown_text", String(second));
         const lit = Math.ceil(Countdown.SEGMENTS * (left - second + 1));   // the part of this second that is left
         for (let i = 0; i < Countdown.SEGMENTS; i++) hudLayouts.setCachedClass(layout, `pu_countdown_segment_${i}`, "Off", i >= lit);
-        layout.SetHasClass("pu_countdown", "Show", true);
+        hudLayouts.setCachedClass(layout, "pu_countdown", "Show", true);
     }
 
     update(now: number) {
@@ -5764,6 +5677,7 @@ class Countdown {
             this.stop({ finished: true })?.();
             return;
         }
+        this.holdPlayers();
         const second = Math.ceil(remaining);
         if (second !== this.lastBeepSecond) {
             Sounds.play("counter_beep");
@@ -6470,6 +6384,14 @@ class Positions {
         return packed ? PositionCodec.decode(packed) : [];
     }
 
+    /** For what needs one: null without any, and the host hears why nothing happens. */
+    positionsOrError(): TeleportEntry[] | null {
+        const saved = this.loadPositions();
+        if (saved.length > 0) return saved;
+        Feedback.error("No saved positions on this map.");
+        return null;
+    }
+
     savePositions(history: TeleportEntry[]) {
         this.writeSaveData({ positions: history.length > 0 ? PositionCodec.encode(history) : undefined });
         positionManageMenu.onPositionsChanged();
@@ -6552,7 +6474,8 @@ class Positions {
 
     /**
      * Puts the pawn on the entry: position, view (unless `keepAngle`), stance, weapon; full health. `velocity`: it moves
-     * on with it (team switch), else it stops. `duckHint` (default true): "Press [Duck]" for a ducking entry.
+     * on with it (team switch), else it stops. `duckHint` (default true): "Press [Duck]" for a ducking entry. A held body is
+     * held at the new spot.
      */
     teleport(targetPawn: CSPlayerPawn, entry: TeleportEntry, keepAngle: boolean, opts: { duckHint?: boolean, velocity?: Vec3, rememberBack?: boolean } = {}) {
         if (opts.rememberBack && players.getPawnSlot(targetPawn) === HOST_SLOT) this.backSpot = this.pawnToTeleportEntry(targetPawn);
@@ -6563,7 +6486,9 @@ class Positions {
             velocity: opts.velocity ?? { x: -oldVelocity.x, y: -oldVelocity.y, z: -oldVelocity.z },
         };
         if (!keepAngle) moveConfig.angles = { pitch: 0, yaw: entry.yaw, roll: 0 };
+        const wasHeld = players.letGo(targetPawn);
         targetPawn.Teleport(moveConfig);
+        if (wasHeld) players.hold(targetPawn);
         if (entry.weapon) weapons.equip(targetPawn, entry.weapon, { exactKnife: false });
         if (!keepAngle) targetPawn.SetEyeAngles({ pitch: entry.pitch, yaw: entry.yaw, roll: 0 });
         const controller = targetPawn.GetPlayerController();
@@ -6983,13 +6908,10 @@ class Markers {
     }
 
     private teleportOnUse() {
-        if (Menus.isActive("countdown")) return;
-        for (const player of players.getValidPlayers()) {
-            const pawn = player.GetPlayerPawn();
-            if (!players.isValidEnt(pawn) || player.IsBot()) continue;
+        for (const { controller: player, slot, pawn } of players.humans) {
+            if (!pawn?.WasInputJustPressed(CSInputs.USE) && !pawn?.WasInputJustPressed(CSInputs.ATTACK)) continue;
             // Only the host has menus.
-            if (player.GetPlayerSlot() === HOST_SLOT && Menus.isBlocked("markerTeleport")) continue;
-            if (!pawn.WasInputJustPressed(CSInputs.USE) && !pawn.WasInputJustPressed(CSInputs.ATTACK)) continue;
+            if (slot === HOST_SLOT && Menus.isBlocked("markerTeleport")) continue;
             const sq = this.aimedSquare(pawn);
             if (sq) {
                 const { pos, ang } = sq.spawn;
@@ -7940,13 +7862,16 @@ class ReplayTransfer {
 
 /** The practice toolbar: a row of categories over the selected category's buttons. */
 class Toolbar {
+    /** Every panel of the toolbar whose texts and classes change. */
+    private static readonly PANELS: ReadonlySet<string> = new Set([
+        "pu_toolbar_help", "pu_toolbar_categories", "pu_toolbar_subcategories",
+        ...TOOLBAR.flatMap(cat => [cat.id, cat.group, ...cat.buttons.map(button => button.id)]), ...GRENADE_VISUALS.map(name => `pu_toggle_${name}`),
+    ]);
     isOpen = false;
     /** The row the arrows move in. */
     focus: ToolbarSelection["focus"] = "category";
     categoryIndex = 0;
     buttonIndex = 0;
-    /** ZOOM is on (fov_cs_debug ZOOM_FOV). */
-    zoomOn = false;
     /** The button each category had selected when it was left. */
     private buttonIndexByCategory: Record<number, number> = {};
     /** The toolbar gave way to the game's buy menu: it comes back when that closes. */
@@ -7979,7 +7904,7 @@ class Toolbar {
 
     /** Opens on this selection; the button row of a category without buttons (TEAM, weapon menu, settings) isn't focused. */
     openWith(selection: ToolbarSelection) {
-        const hasButtons = (PU_TOOLBAR_CATEGORIES[selection.category]?.buttons.length ?? 0) > 0;
+        const hasButtons = TOOLBAR[selection.category].buttons.length > 0;
         this.categoryIndex = selection.category;
         this.buttonIndex = selection.sub;
         this.focus = selection.focus === "sub" && hasButtons ? "sub" : "category";
@@ -7988,9 +7913,8 @@ class Toolbar {
 
     /** Opens with this button selected and focused. */
     openAtButton(categoryId: string, buttonId: string) {
-        const category = Math.max(0, PU_TOOLBAR_CATEGORIES.findIndex(c => c.id === categoryId));
-        const sub = Math.max(0, PU_TOOLBAR_CATEGORIES[category].buttons.indexOf(buttonId));
-        this.openWith({ category, sub, focus: "sub" });
+        const category = TOOLBAR.findIndex(cat => cat.id === categoryId);
+        this.openWith({ category, sub: TOOLBAR[category].buttons.findIndex(button => button.id === buttonId), focus: "sub" });
     }
 
     /** Shows the toolbar again as it was left, after a menu that hid it. */
@@ -8004,6 +7928,9 @@ class Toolbar {
     private show() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
+        // A layout compiled while the game runs starts over without telling the script: everything is sent again.
+        hudLayouts.forgetHostPanels(Toolbar.PANELS);
+        cvars.readToolbarCvars();
         settings.refreshLayout();
         this.refreshValues();
         this.refreshSelection();
@@ -8017,34 +7944,35 @@ class Toolbar {
         if (!layout) return;
         const pawn = players.getHostPawn();
         const target = TeamSwitcher.otherTeam(pawn?.GetTeamNumber());
-        hudLayouts.setCachedText(layout, "pu_button_zoom", "zoom_value", TextUtil.onOff(this.zoomOn));
-        hudLayouts.setCachedText(layout, "pu_category_team", "team_target", target === TEAM_T ? "T" : "CT");
-        hudLayouts.setCachedText(layout, "pu_group_team", "team_hint", target === TEAM_T ? "Switch to Terrorist" : "Switch to Counter-Terrorist");
-        hudLayouts.setCachedText(layout, "pu_button_noclip", "noclip_value", TextUtil.onOff(!!pawn?.IsNoclipping()));
-        hudLayouts.setCachedText(layout, "pu_button_c4_damage", "c4_damage_value", ["OFF", "A", "B"][cvars.c4DamageMode]);
-        hudLayouts.setCachedText(layout, "pu_button_impact", "impact_value", TextUtil.onOff(cvars.impactEnabled()));
-        hudLayouts.setCachedText(layout, "pu_button_bot_mimic", "bot_mimic_value", TextUtil.onOff(cvars.botMimicOn()));
-        hudLayouts.setCachedText(layout, "pu_button_mimic_yaw", "mimic_yaw_value", String(Math.round(cvars.mimicYawOffset() * 100) / 100));
+        const setText = (panelId: string, name: string, text: string) => hudLayouts.setCachedHostText(layout, panelId, name, text);
+        setText("pu_button_zoom", "zoom_value", TextUtil.onOff(cvars.zoomOn));
+        setText("pu_category_team", "team_target", target === TEAM_T ? "T" : "CT");
+        setText("pu_group_team", "team_hint", target === TEAM_T ? "Switch to Terrorist" : "Switch to Counter-Terrorist");
+        setText("pu_button_noclip", "noclip_value", TextUtil.onOff(!!pawn?.IsNoclipping()));
+        setText("pu_button_c4_damage", "c4_damage_value", Cvars.C4_DAMAGE_MODES[cvars.c4DamageMode]);
+        setText("pu_button_impact", "impact_value", TextUtil.onOff(cvars.impactEnabled()));
+        setText("pu_button_bot_mimic", "bot_mimic_value", TextUtil.onOff(cvars.botMimicOn()));
+        setText("pu_button_mimic_yaw", "mimic_yaw_value", String(Math.round(cvars.mimicYawOffset() * 100) / 100));
     }
 
     /** The focused row, the selected category and button, and the help line about the selected one. */
     refreshSelection() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
-        layout.SetHasClass("pu_toolbar_categories", "Focused", this.focus === "category");
-        layout.SetHasClass("pu_toolbar_subcategories", "Focused", this.focus === "sub");
-        PU_TOOLBAR_CATEGORIES.forEach((cat, i) => {
-            const isCurrent = i === this.categoryIndex;
-            layout.SetHasClass(cat.id, "Selected", isCurrent);
-            layout.SetHasClass(cat.group, "Hidden", !isCurrent);
-            cat.buttons.forEach((id, b) => layout.SetHasClass(id, "Selected", isCurrent && b === this.buttonIndex));
-        });
-        const cat = PU_TOOLBAR_CATEGORIES[this.categoryIndex];
-        const selectedId = this.focus === "sub" && cat.buttons.length > 0 ? cat.buttons[this.buttonIndex] : cat.id;
+        const setClass = (panelId: string, cls: string, on: boolean) => hudLayouts.setCachedHostClass(layout, panelId, cls, on);
+        const current = TOOLBAR[this.categoryIndex];
+        setClass("pu_toolbar_categories", "Focused", this.focus === "category");
+        setClass("pu_toolbar_subcategories", "Focused", this.focus === "sub");
+        for (const cat of TOOLBAR) {
+            setClass(cat.id, "Selected", cat === current);
+            setClass(cat.group, "Hidden", cat !== current);
+            cat.buttons.forEach((button, i) => setClass(button.id, "Selected", cat === current && i === this.buttonIndex));
+        }
+        const selected = this.focus === "sub" && current.buttons.length > 0 ? current.buttons[this.buttonIndex] : current;
         // Not while the weapon menu is open: the window reaches down to where the line is.
-        const help = SETTINGS.toolbar_help.value && !weapons.isMenuOpen(HOST_SLOT) ? TOOLBAR_HELP[selectedId] ?? "" : "";
-        hudLayouts.setCachedText(layout, "pu_toolbar_help", "toolbar_help", help);
-        hudLayouts.setCachedClass(layout, "pu_toolbar_help", "Hidden", help === "");
+        const help = SETTINGS.toolbar_help.value && !weapons.isMenuOpen(HOST_SLOT) ? selected.help : "";
+        hudLayouts.setCachedHostText(layout, "pu_toolbar_help", "toolbar_help", help);
+        setClass("pu_toolbar_help", "Hidden", help === "");
     }
 
     /** menu_left / menu_right: the open menu's arrows, else the focused row's. */
@@ -8055,10 +7983,10 @@ class Toolbar {
         if (!this.isOpen || Menus.isOpen("settings")) return;
         if (this.focus === "category") {
             this.buttonIndexByCategory[this.categoryIndex] = this.buttonIndex;
-            this.categoryIndex = MathUtil.cycleIndex(this.categoryIndex, dir, PU_TOOLBAR_CATEGORIES.length);
+            this.categoryIndex = MathUtil.cycleIndex(this.categoryIndex, dir, TOOLBAR.length);
             this.buttonIndex = this.buttonIndexByCategory[this.categoryIndex] ?? 0;
         } else {
-            const count = PU_TOOLBAR_CATEGORIES[this.categoryIndex].buttons.length;
+            const count = TOOLBAR[this.categoryIndex].buttons.length;
             if (count > 0) this.buttonIndex = MathUtil.cycleIndex(this.buttonIndex, dir, count);
         }
         this.refreshSelection();
@@ -8069,34 +7997,25 @@ class Toolbar {
     activate() {
         if (Menus.isOpen("teleport")) { teleportMenu.activate(); return; }
         if (Menus.isBlocked("toolbarInput") || !this.isOpen || Menus.isOpen("settings")) return;
-        const cat = PU_TOOLBAR_CATEGORIES[this.categoryIndex];
+        const cat = TOOLBAR[this.categoryIndex];
         if (this.focus === "sub") {
-            const buttonId = cat.buttons[this.buttonIndex];
-            if (!buttonId) return;
-            hudLayouts.flash(buttonId, BUTTON_FLASH_TICKS);
-            this.press(buttonId);
+            const button = cat.buttons[this.buttonIndex];
+            if (!button) return;
+            hudLayouts.flash(button.id, BUTTON_FLASH_TICKS);
+            this.press(button);
             return;
         }
         hudLayouts.flash(cat.id, BUTTON_FLASH_TICKS);
-        if (cat.id === "pu_category_team") {
-            const host = players.getHostPawn()?.GetPlayerController();
-            if (players.isValidEnt(host)) teamSwitcher.switchTeam(host);
-            else Feedback.error("Can't switch team: join a team first.");
-        } else if (cat.id === "pu_category_weapon_menu") weapons.openMenu();
-        else if (cat.id === "pu_category_settings") settings.openMenu();
-        else {
-            this.focus = "sub";
-            this.refreshSelection();
-            Sounds.play("click");
-        }
+        if (cat.run) { cat.run(); return; }
+        this.focus = "sub";
+        this.refreshSelection();
+        Sounds.play("click");
     }
 
-    private press(buttonId: string) {
-        const action = TOOLBAR_BUTTONS.get(buttonId);
-        if (action) { action(players.getHostPawn()); return; }
-        const m = /^pu_toggle_(.+)$/.exec(buttonId);
-        if (m && (PU_TOOLBAR_TOGGLES as readonly string[]).includes(m[1])) settings.toggle(m[1]);
-        else if (m && (PU_TOOLBAR_CYCLES as readonly string[]).includes(m[1])) settings.cycle(m[1]);
+    private press(button: ToolbarButton) {
+        if ("command" in button) commands.run(button.command);
+        else if ("setting" in button) settings.next(button.setting);
+        else button.run();
     }
 
     /** prac_toolbar_focus: the other row. */
@@ -8163,9 +8082,8 @@ class Toolbar {
 }
 
 /**
- * A menu that takes the toolbar's place while it is open (GRENADE VISUALS, REPLAY > MANAGE, POS UTIL > MANAGE, RETHROW > EXPORT
- * TO CSAFAP). Opening hides
- * the toolbar; closing brings it back on the button that opened the menu. [RELOAD] closes, [USE] and [INSPECT] are the menu's.
+ * A menu that takes the toolbar's place while it is open (TOOLBAR_SUBMENUS). Opening hides the toolbar; closing brings it back
+ * on the button that opened the menu. [RELOAD] closes, [USE] and [INSPECT] are the menu's.
  */
 abstract class ToolbarSubmenu {
     open = false;
@@ -8207,6 +8125,9 @@ abstract class ToolbarSubmenu {
         hudLayouts.setMenuPanel(this.panelId, false, { click, reopen: reopen ? () => this.showToolbarAtButton() : undefined });
     }
 
+    /** -prac_menu. */
+    closeTop() { this.closeMenu(); }
+
     /** Hands bringing the toolbar back over to the caller: whether the menu had hidden it. */
     releaseToolbar(): boolean {
         const hid = this.hidToolbar;
@@ -8231,12 +8152,6 @@ abstract class ToolbarSubmenu {
 
 /** The GRENADE VISUALS submenu: replaces the toolbar with one row of three toggles (opened by the GRENADES button of the VISUALS tab). */
 class GrenadeVisualsMenu extends ToolbarSubmenu {
-    private static readonly BUTTONS = [
-        { id: "pu_toggle_pip_preview",   setting: "pip_preview" },
-        { id: "pu_toggle_grenade_trails", setting: "grenade_trails" },
-        { id: "pu_toggle_follow_nades",  setting: "follow_nades" },
-    ] as const;
-
     private index = 0;
 
     constructor() { super("grenadeVisuals", "pu_grenade_visuals", { category: "pu_category_visuals", button: "pu_button_grenades" }); }
@@ -8248,7 +8163,7 @@ class GrenadeVisualsMenu extends ToolbarSubmenu {
     }
 
     navigate(dir: number) {
-        this.index = MathUtil.cycleIndex(this.index, dir, GrenadeVisualsMenu.BUTTONS.length);
+        this.index = MathUtil.cycleIndex(this.index, dir, GRENADE_VISUALS.length);
         this.updateSelection();
         Sounds.play("click");
     }
@@ -8256,16 +8171,16 @@ class GrenadeVisualsMenu extends ToolbarSubmenu {
     /** [RELOAD] returns, [USE] switches the selected toggle. */
     input(pawn: CSPlayerPawn) {
         this.handleKeys(pawn, () => {
-            const button = GrenadeVisualsMenu.BUTTONS[this.index];
-            hudLayouts.flash(button.id, BUTTON_FLASH_TICKS);
-            settings.toggle(button.setting);
+            const setting = GRENADE_VISUALS[this.index];
+            hudLayouts.flash(`pu_toggle_${setting}`, BUTTON_FLASH_TICKS);
+            settings.next(setting);
         });
     }
 
     private updateSelection() {
         const layout = hudLayouts.getLayout();
         if (!layout) return;
-        GrenadeVisualsMenu.BUTTONS.forEach((button, i) => layout.SetHasClass(button.id, "Selected", i === this.index));
+        GRENADE_VISUALS.forEach((setting, i) => layout.SetHasClass(`pu_toggle_${setting}`, "Selected", i === this.index));
     }
 }
 
@@ -8499,7 +8414,7 @@ class ScanArea {
             flags(`${prefix}Fine--b`, code & ((1 << S.FINE_BITS) - 1));
             flags(`${prefix}Coarse--b`, S.COARSE_CODES[code >> S.FINE_BITS]);
         };
-        const focal = S.FOCAL_90 / Math.tan((toolbar.zoomOn ? ZOOM_FOV : 90) / 2 * DEG2RAD);
+        const focal = S.FOCAL_90 / Math.tan((cvars.zoomOn ? ZOOM_FOV : 90) / 2 * DEG2RAD);
         const up = -pawn.GetEyeAngles().pitch;
         const upRad = up * DEG2RAD;
         const yaw = Math.min(lineupScanner.yawRange, 89.9);
@@ -8894,7 +8809,7 @@ class ReplayManageMenu extends ToolbarSubmenu {
         let prev: RecordingFrame | null = null;
         for (const f of rec.frames) {
             if (prev) {
-                const dt = Math.max(f.t - prev.t, 1 / 64);
+                const dt = Math.max(f.t - prev.t, 1 / TICKS_PER_SECOND);
                 const dist = Math.hypot(f.x - prev.x, f.y - prev.y, f.z - prev.z);
                 if (dist > ReplayManageMenu.PATH_MAX_SPEED * dt + 64) endRun();
             }
@@ -8993,10 +8908,7 @@ class PositionManageMenu extends ToolbarSubmenu {
 
     constructor() { super("positionManage", "pu_pos_manage", { category: "pu_category_pos", button: "pu_button_pos_manage" }); }
 
-    protected canOpen() {
-        if (positions.loadPositions().length === 0) { Feedback.error("No saved positions on this map."); return false; }
-        return true;
-    }
+    protected canOpen() { return positions.positionsOrError() !== null; }
 
     protected onOpen() {
         this.index = 0;
@@ -9012,7 +8924,7 @@ class PositionManageMenu extends ToolbarSubmenu {
     /** POS UTIL > MANAGE is greyed out while nothing is saved on this map (it answers with an error then). */
     updateToolbarButton() {
         const layout = hudLayouts.getLayout();
-        if (layout) hudLayouts.setCachedClass(layout, "pu_button_pos_manage", "Unavailable", positions.loadPositions().length === 0);
+        if (layout) hudLayouts.setCachedHostClass(layout, "pu_button_pos_manage", "Unavailable", positions.loadPositions().length === 0);
     }
 
     /** menu_left: the row above, menu_right: the row below (wrapping around). */
@@ -9397,6 +9309,12 @@ class CsafapExportMenu extends ToolbarSubmenu {
         players.closeBuyMenuForPawn(pawn);
     }
 
+    /** A picture that runs is cancelled first. */
+    closeTop() {
+        if (this.phase === "idle") this.closeMenu();
+        else this.failPicture();
+    }
+
     private use(pawn: CSPlayerPawn) {
         const step = CSAFAP_STEPS[this.index];
         const ref = this.reference;
@@ -9517,7 +9435,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
     /** fov ZOOM_FOV for a picture; off again: back to the toolbar's ZOOM. */
     private setZoom(on: boolean) {
         this.zoomed = on;
-        ConsoleUtil.hostCommand(`fov_cs_debug ${on || toolbar.zoomOn ? ZOOM_FOV : 0}`);
+        cvars.applyZoom(on || cvars.zoomOn);
     }
 
     /** A crouched spot: the host crouches (+duck) until the picture is over. */
@@ -9775,7 +9693,7 @@ class GrenadeFollow {
         const controller = pawn.GetPlayerController();
         if (!players.isValidEnt(controller) || controller.IsBot()) return;
         const slot = controller.GetPlayerSlot();
-        // A body in noclip cannot be frozen (toggleFreeze skips it), and it would fly on while the view follows the grenade.
+        // A body in noclip would fly on while the view follows the grenade.
         if (spectator.isSpectating(slot) || pawn.IsNoclipping()) return;
 
         // A throw while another grenade is followed switches to the new one (the frozen body and the saved view stay as they were).
@@ -9794,7 +9712,7 @@ class GrenadeFollow {
         };
         this.attach(session, projectile);
         camera.SetMode(CustomCameraMode.FOLLOW_POSITION);
-        players.toggleFreeze(true, [pawn]);
+        players.hold(pawn);
         this.sessions.set(slot, session);
         if (slot === HOST_SLOT) hudLayouts.refreshHints();
     }
@@ -9837,7 +9755,7 @@ class GrenadeFollow {
         this.sessions.delete(slot);
         if (s.camera.IsValid()) s.camera.SetMode(CustomCameraMode.DISABLED);
         if (s.pawn.IsValid()) {
-            players.toggleFreeze(false, [s.pawn]);
+            players.letGo(s.pawn);
             if (s.pawn.IsAlive()) positions.teleport(s.pawn, s.saved, false);
         }
         if (slot === HOST_SLOT) hudLayouts.refreshHints();
@@ -9848,6 +9766,8 @@ class GrenadeFollow {
 class MenuInput {
     /** +menu_nav is on (the arrow binds go to the menus). */
     private navActive = false;
+    /** prac_menuopen was fired last, not prac_menuclose: the cfg's aliases let ESC run -prac_menu while a menu is open. */
+    private escActive = false;
 
     /** Off while EXPORT TO CSAFAP's reference throw is under way (pin pulled): it may need every key and the mouse wheel (jump binds). */
     private wantsNav() {
@@ -9855,10 +9775,32 @@ class MenuInput {
         return Menus.isAnyOpen("all");
     }
 
-    /** Map start: the binds go back to the game. */
+    /** Map start: the binds and ESC go back to the game. */
     resetNav() {
         this.navActive = false;
         Console.ServerCommand("-menu_nav");
+        this.escActive = false;
+        Console.ServerCommand("prac_menuclose");
+    }
+
+    /** esc_close_menus. Once per tick: a menu that gives way to another doesn't count as closed in between. */
+    updateEsc() {
+        const active = SETTINGS.esc_close_menus.value && (Menus.isAnyOpen("all") || Menus.isAnyOpen("replay") || Menus.isActive("positioning"));
+        if (active === this.escActive) return;
+        this.escActive = active;
+        Console.ServerCommand(active ? "prac_menuopen" : "prac_menuclose");
+    }
+
+    /** -prac_menu: closes what has the keys (as in `dispatch`), the whole menu also where [RELOAD] only goes back a step. */
+    closeTop() {
+        const submenu = TOOLBAR_SUBMENUS.find(m => m.open);
+        if (Menus.isActive("positioning")) overlayMover.abort(true);
+        else if (Menus.isAnyOpen("replay")) replayTransfer.closeMenu();
+        else if (Menus.isOpen("settings")) settings.back();
+        else if (Menus.isOpen("weaponMenu")) weapons.closeMenu();
+        else if (teleportMenu.isOpen) teleportMenu.close();
+        else if (submenu) submenu.closeTop();
+        else if (toolbar.isOpen) toolbar.close();
     }
 
     updateNav() {
@@ -9902,11 +9844,7 @@ class MenuInput {
         }
 
         if (Menus.isOpen("settings")) {
-            // [RELOAD] closes the export bar first, then the window.
-            if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
-                if (settingsTransfer.exportOpen) settingsTransfer.closeExport();
-                else settings.closeMenu();
-            }
+            if (pawn.WasInputJustPressed(CSInputs.RELOAD)) settings.back();
             if (pawn.WasInputJustPressed(CSInputs.USE)) players.closeBuyMenu(playerSlot);
             return;
         }
@@ -10011,7 +9949,7 @@ class CvarReader {
 
     private static linesOf(cvar: ClientCvar, values: Iterable<number>): string[] {
         // An on/off cvar has both its values listed, and the game prints an error for what it can't take as one.
-        const isSwitch = cvar.values.length === 2;
+        const isSwitch = String(cvar.values) === "0,1";
         const start = isSwitch ? `toggle ${cvar.name}` : `toggle ${cvar.name} ";${CvarReader.MISS_COMMAND}"`;
         const startBytes = TextUtil.byteLength(start);
         const lines: string[] = [];
@@ -10258,147 +10196,110 @@ class RecoilCrosshair {
     }
 }
 
-/** Registers every console command, grouped by topic. Handlers are small static methods. */
+/** Every console command, in the order the help lists them. Handlers are small static methods. */
 class ConsoleCommands {
     /** placebots uses the newest positions, at most this many (a bot each). */
     private static readonly MAX_PLACED_BOTS = 9;
+
     static registerAll() {
-        ConsoleCommands.registerLineupCommands();
-        ConsoleCommands.registerRethrowCommands();
-        ConsoleCommands.registerPositionCommands();
-        ConsoleCommands.registerMarkerCommands();
-        ConsoleCommands.registerBotCommands();
-        ConsoleCommands.registerToggleCommands();
-        ConsoleCommands.registerExecuteCommands();
-        ConsoleCommands.registerSettingsCommand();
-        ConsoleCommands.registerCvarAnswers();
-        ConsoleCommands.registerUiCommands();
-        ConsoleCommands.registerCleanupCommands();
-        ConsoleCommands.registerHelpCommand();
-    }
-
-    private static registerLineupCommands() {
-        commands.registerCommand("lineup_target", ConsoleCommands.lineupTarget);
-        commands.registerMenuCommand("lineup_scan", () => lineupScanMenu.open, () => lineupScanMenu.toggleMenu());
-        commands.registerCommand("lineup_abort", ConsoleCommands.lineupAbort);
-        commands.registerMenuCommand("lineup_menu", () => lineupResultMenu.open, () => lineupResultMenu.toggleMenu());
-        commands.registerCommand("lineup_dump", ConsoleCommands.lineupDump);
-        commands.registerCommand("lineup_clear", ConsoleCommands.lineupClear);
-    }
-
-    private static registerRethrowCommands() {
-        commands.registerMenuCommand("rethrow_history", () => grenadeHistoryMenu.open, () => grenadeHistoryMenu.toggleMenu());
-        commands.registerMenuCommand("csafap_export", () => csafapExportMenu.open, () => csafapExportMenu.toggleMenu());
-        commands.registerCommand("screenshot_callback", () => csafapExportMenu.onScreenshot());
-        commands.registerCommand("pu_build_info", (argStr) => csafapExportMenu.onBuildInfo(argStr.trim()));
-        commands.registerCommand("rethrow", (argStr) => {
-            if (players.getHostPawn()) throwTracker.rethrow(argStr);
-        });
-    }
-
-    private static registerPositionCommands() {
-        commands.registerCommand("loadpos", ConsoleCommands.loadPos);
-        commands.registerCommand("savepos", ConsoleCommands.savePos);
-        commands.registerCommand("backpos", ConsoleCommands.backPos);
-        commands.registerCommand("listpos", ConsoleCommands.listPos);
-        commands.registerCommand("printpos", ConsoleCommands.printPos);
-        commands.registerCommand("printplayerpos", ConsoleCommands.printPlayerPos);
-        commands.registerCommand("clearpos", ConsoleCommands.clearPos);
-        commands.registerMenuCommand("managepos", () => positionManageMenu.open, () => positionManageMenu.toggleMenu());
-        commands.registerCommand("listspawns", ConsoleCommands.listSpawns);
-        commands.registerCommand("swap", ConsoleCommands.swapPositions);
-        commands.registerCommand("tp", ConsoleCommands.teleportTo);
-    }
-
-    private static registerMarkerCommands() {
-        commands.registerToggleCommand("spawnsquares", "spawnsquares", "Spawn squares");
-        commands.registerToggleCommand("postriangles", "postriangles", "Position triangles");
-    }
-
-    private static registerBotCommands() {
-        commands.registerCommand("placebots", ConsoleCommands.placeBots);
-        commands.registerBotStateCommand("bot_duck",   bots.buttons.duck,  "now ducking",  "no longer ducking");
-        commands.registerBotStateCommand("bot_attack", bots.buttons.shoot, "now shooting", "no longer shooting");
-        commands.registerBotStateCommand("bot_attack2", bots.buttons.attack2, "now holding attack2", "no longer holding attack2");
-        commands.registerBotStateCommand("bot_use",     bots.buttons.use,     "now holding use",     "no longer holding use");
-        commands.registerBotPressCommand("bot_attack2_tap", bots.buttons.attack2, "pressed attack2 once");
-        commands.registerBotPressCommand("bot_inspect",     bots.buttons.inspect, "inspects its weapon");
-        commands.registerCommand("bot_place2", ConsoleCommands.botPlace);
-        commands.registerCommand("bot_weapon", ConsoleCommands.botWeapon);
-        commands.registerCommand("banish", ConsoleCommands.banish);
-        commands.registerCommand("spectate", (argStr) => {
+        commands.register("practiceutils", "Show this help.", ConsoleCommands.practiceutilsCommand);
+        commands.register("lineup_target [1-6]", "Open target zone editor (optionally preselects zone).", ConsoleCommands.lineupTarget);
+        commands.registerMenu("lineup_scan", "Open scan setup (yaw/pitch/step). Throw a grenade to begin.", () => lineupScanMenu.open, () => lineupScanMenu.toggleMenu());
+        commands.register("lineup_abort", "Abort a running scan (console command — use while scanning).", ConsoleCommands.lineupAbort);
+        commands.registerMenu("lineup_menu", "Open/close the lineup results menu.", () => lineupResultMenu.open, () => lineupResultMenu.toggleMenu());
+        commands.register("lineup_dump", "Print all found lineups into the console.", ConsoleCommands.lineupDump);
+        commands.register("lineup_clear", "Clear all zones and lineup results.", ConsoleCommands.lineupClear);
+        commands.registerMenu("rethrow_history", "Open/close the grenade rethrow history menu.", () => grenadeHistoryMenu.open, () => grenadeHistoryMenu.toggleMenu());
+        commands.registerMenu("csafap_export", "Open/close EXPORT TO CSAFAP: guides you through creating a CSAFAP lineup.", () => csafapExportMenu.open, () => csafapExportMenu.toggleMenu());
+        commands.register("screenshot_callback", "Bind it together with your screenshot key, e.g. bind f12 \"<what f12 runs now>; screenshot_callback\": EXPORT TO CSAFAP's photo mode then ends half a second after the screenshot.",
+            () => csafapExportMenu.onScreenshot());
+        commands.register("loadpos --pos <n> --player <name>", "Teleport a player to a saved position (use TP menu for interactive selection).", ConsoleCommands.loadPos);
+        commands.register("backpos", "Teleport back to where you were before your last teleport (again: back there).", ConsoleCommands.backPos);
+        commands.registerToggle("spawnsquares", "Toggle spawn squares.", "spawnsquares", "Spawn squares");
+        commands.registerToggle("postriangles", "Toggle position triangles.", "postriangles", "Position triangles");
+        commands.register("listspawns", "List spawn points for current map.", ConsoleCommands.listSpawns);
+        commands.register("swap [player]", "Swap positions with target (crosshair or name).", ConsoleCommands.swapPositions);
+        commands.registerToggle("xray", "Toggle global X-Ray glow.", "xray", "X-Ray (Global)");
+        commands.registerToggle("godmode", "Toggle godmode (players/bots are healed after damage).", "godmode", "Godmode");
+        commands.registerToggle("autoregen", "Toggle auto-regeneration (sv_regeneration_force_on).", "autoregen", "AutoRegen");
+        commands.registerToggle("mending", "Toggle armor mending (armor is restored to 100 as soon as it drops).", "mending", "Mending");
+        commands.register("banish", "Banish crosshair target (spectator for players, bot_kick for bots).", ConsoleCommands.banish);
+        commands.register("spectate [name]", "Spectate the named player or the one in your crosshair; again to leave. Everybody: .spectate [name] in the chat.", (argStr) => {
             const host = players.getHostController();
             if (host) spectator.request(host, argStr.trim() || undefined);
         });
-        commands.registerCommand("spectate_stop", ConsoleCommands.spectateStop);
-        commands.registerCommand("kickbots", ConsoleCommands.kickBots);
-    }
+        commands.register("spectate_stop", "Everybody leaves spectating (start: aim at a player/bot within reach and press TAB, leave: switch the observer mode).",
+            ConsoleCommands.spectateStop);
+        commands.registerToggle("noblind", "Prevent flashbangs from blinding (spawns blocking balloons).", "noblind", "Noblind");
+        commands.register("printpos", "Print your current position/angles.", ConsoleCommands.printPos);
+        commands.register("savepos", "Save current position/angles (+ duck state + weapon + team).", ConsoleCommands.savePos);
+        commands.register("listpos", "List saved positions.", ConsoleCommands.listPos);
+        commands.register("printplayerpos", "Print positions of all players.", ConsoleCommands.printPlayerPos);
+        commands.registerToggle("printflash", "Toggle flashbang duration reporting.", "print_flash", "Print Flash");
+        commands.registerToggle("printnade", "Toggle grenade flight time reporting.", "print_nade", "Print Nade flight time");
+        commands.registerToggle("printdamage", "Toggle damage reporting.", "print_damage", "Print Damage (OnPlayerDamage)");
+        commands.registerToggle("printspotted", "Toggle spotted reporting (who spotted whom first).", "print_spotted", "Print Spotted");
+        commands.registerToggle("strafegraph", "Toggle everybody's strafe graph (your speed and shots of the last 5 seconds, above the toolbar).", "strafe_graph", "Strafe graph");
+        commands.register("clearpos [index]", "Clear saved position(s). Without index clears all.", ConsoleCommands.clearPos);
+        commands.registerMenu("managepos", "Open/close the position MANAGE menu: teleport to saved positions, delete them, see where they are.",
+            () => positionManageMenu.open, () => positionManageMenu.toggleMenu());
+        commands.register("placebots [T/CT]", "Place bots on saved positions (T positions get T bots, CT positions CT bots). With T/CT: only positions saved for that team.",
+            ConsoleCommands.placeBots);
+        commands.registerBotState("bot_duck", "Toggle/set bot duck state (crosshair or by name).", bots.buttons.duck, "now ducking", "no longer ducking");
+        commands.registerBotState("bot_attack", "Toggle/set bot shooting state (crosshair or by name).", bots.buttons.shoot, "now shooting", "no longer shooting");
+        commands.registerBotState("bot_attack2", "Toggle/set bot attack2 held (crosshair or by name).", bots.buttons.attack2, "now holding attack2", "no longer holding attack2");
+        commands.registerBotPress("bot_attack2_tap", "Bot presses attack2 once, e.g. one zoom step (crosshair or by name).", bots.buttons.attack2, "pressed attack2 once");
+        commands.registerBotState("bot_use", "Toggle/set bot use held (crosshair or by name): doors, defusing, picking up.", bots.buttons.use, "now holding use", "no longer holding use");
+        commands.registerBotPress("bot_inspect", "Bot inspects its weapon (crosshair or by name).", bots.buttons.inspect, "inspects its weapon");
+        commands.register("bot_place2", "Place a bot at crosshair (auto-adds one if none exist).", ConsoleCommands.botPlace);
+        commands.register("bot_weapon [name] [weapon]", "Give a bot (crosshair or by name) a weapon (or the one in your hand). Everybody: .equip in the chat.", ConsoleCommands.botWeapon);
+        commands.register("kickbots", "Kick all bots.", ConsoleCommands.kickBots);
+        commands.register("repair_props", "Respawn map props (prop_dynamic, prop_door_rotating) destroyed since the script started.", () => propRestorer.repairProps());
+        commands.register("list_props [filter]", "List every tracked map prop, one per line (filter e.g. broken, door, glass).", (argStr) => propRestorer.listProps(argStr));
+        commands.registerToggle("autorepair_props", "Toggle Autorepair Props (a recorded map prop is respawned as soon as it breaks).", "autorepair_props", "Autorepair Props");
+        commands.register("tp [source] <target>", "Teleport source to target (default source is you).", ConsoleCommands.teleportTo);
+        commands.register("rethrow [type]", "Rethrow the last grenade (or specific type).", (argStr) => {
+            if (players.getHostPawn()) throwTracker.rethrow(argStr);
+        });
+        commands.register("clearnades", "Clear all grenades, smokes and fires included.", ConsoleCommands.clearNades);
+        commands.register("execute_record", "Start/stop recording an execute.", () => replayRecorder.record());
+        commands.register("execute_play", "Start the replay of the active recordings, or abort the running one (also its countdown).", () => replayRecorder.replay());
+        commands.register("execute_pause", "Pause / unpause the running replay.", () => replayRecorder.pause());
+        commands.register("execute_loop [on/off]", "Toggle LOOP: the replay starts over when it ends or all its bots are dead.", (argStr) => replayRecorder.toggleLoop(argStr));
+        commands.registerMenu("execute_manage", "Open/close the MANAGE menu: switch recorded players on/off, delete them, see their paths.",
+            () => replayManageMenu.open, () => replayManageMenu.toggleMenu());
+        commands.registerMenu("execute_import", "Open/close IMPORT REPLAY: loads the replays of a file saved with EXPORT REPLAY.",
+            () => replayTransfer.importOpen, () => replayTransfer.toggleImportMenu());
+        commands.registerMenu("execute_export", "Open/close EXPORT REPLAY: writes all replays to the console, to save them as a file.",
+            () => replayTransfer.exportOpen, () => replayTransfer.toggleExportMenu());
+        commands.register("execute_clear_last", "Clear the last recorded execute.", () => replayRecorder.clearLast());
+        commands.register("execute_clear_all", "Clear all recorded executes.", () => replayRecorder.clearAll());
+        commands.register("settings [--setting value ...]", "View or change settings.", ConsoleCommands.settingsCommand);
+        commands.addHelp("settings --addspawn { ... }", "Add/update a custom spawn.");
+        commands.addHelp("settings --clearspawns", "Remove all custom spawns for this map.");
+        commands.register("prac_toolbar [on/off]", "Toggle the on-screen toolbar (bind to a key!).", (argStr) => toolbar.toggle(TextUtil.parseOnOff(argStr)));
+        commands.register("menu_left", "Navigate left / select previous item in the active menu.", () => toolbar.move(-1));
+        commands.register("menu_right", "Navigate right / select next item in the active menu.", () => toolbar.move(1));
+        commands.register("menu_use", "Activate the selected item in the active menu.", () => toolbar.activate());
+        commands.register("prac_toolbar_focus", "Toggle toolbar focus row.", () => toolbar.toggleFocus());
+        commands.registerMenu("prac_teleport", "Open/close the Teleport menu directly.", () => teleportMenu.isOpen, () => teleportMenu.toggle());
+        commands.registerMenu("prac_settings", "Toggle the fullscreen settings window.", () => Menus.isOpen("settings"), () => settings.toggleMenu());
+        commands.register("-prac_hud", "Close the toolbar and settings window.", ConsoleCommands.closeHud);
+        commands.register("-prac_menu", "Close only the top menu, e.g. the settings window first and the toolbar next.", () => menuInput.closeTop());
+        commands.register("-practiceutils", "Clean up all entities created by the script.", ConsoleCommands.shutdown);
+        commands.registerMenu("weaponmenu / wmenu", "Open/close the weapon/buy menu. Every player can open its own with .weaponsmenu in the chat.",
+            () => weapons.isMenuOpen(HOST_SLOT), () => weapons.toggleMenu());
 
-    private static registerToggleCommands() {
-        commands.registerToggleCommand("noblind", "noblind", "Noblind");
-        commands.registerToggleCommand("xray",      "xray",      "X-Ray (Global)");
-        commands.registerToggleCommand("godmode",   "godmode",   "Godmode");
-        commands.registerToggleCommand("autoregen", "autoregen", "AutoRegen");
-        commands.registerToggleCommand("mending",   "mending",   "Mending");
-        commands.registerToggleCommand("autorepair_props", "autorepair_props", "Autorepair Props");
-        commands.registerToggleCommand("printflash",   "print_flash",   "Print Flash");
-        commands.registerToggleCommand("printnade",    "print_nade",    "Print Nade flight time");
-        commands.registerToggleCommand("printdamage",  "print_damage",  "Print Damage (OnPlayerDamage)");
-        commands.registerToggleCommand("printspotted", "print_spotted", "Print Spotted");
-        commands.registerToggleCommand("strafegraph", "strafe_graph", "Strafe graph");
-    }
-
-    private static registerExecuteCommands() {
-        commands.registerCommand("execute_record",     () => replayRecorder.record());
-        commands.registerCommand("execute_play",       () => replayRecorder.replay());
-        commands.registerCommand("execute_pause",      () => replayRecorder.pause());
-        commands.registerMenuCommand("execute_manage", () => replayManageMenu.open, () => replayManageMenu.toggleMenu());
-        commands.registerMenuCommand("execute_import", () => replayTransfer.importOpen, () => replayTransfer.toggleImportMenu());
-        commands.registerMenuCommand("execute_export", () => replayTransfer.exportOpen, () => replayTransfer.toggleExportMenu());
-        commands.registerCommand("execute_clear_last", () => replayRecorder.clearLast());
-        commands.registerCommand("execute_clear_all",  () => replayRecorder.clearAll());
-        // `execute_loop` toggles, `execute_loop on` / `off` sets it.
-        commands.registerCommand("execute_loop", (argStr) => replayRecorder.toggleLoop(argStr));
-    }
-
-    private static registerUiCommands() {
-        commands.registerCommand("prac_toolbar",       (argStr) => toolbar.toggle(TextUtil.parseOnOff(argStr)));
-        commands.registerMenuCommand("prac_settings",  () => Menus.isOpen("settings"), () => settings.toggleMenu());
-        commands.registerCommand("menu_left",          () => toolbar.move(-1));
-        commands.registerCommand("menu_right",         () => toolbar.move(1));
-        commands.registerCommand("menu_use",           () => toolbar.activate());
-        commands.registerCommand("prac_toolbar_focus", () => toolbar.toggleFocus());
-        commands.registerMenuCommand("prac_teleport",  () => teleportMenu.isOpen, () => teleportMenu.toggle());
-        for (const alias of ["weaponmenu", "wmenu", "prac_weaponmenu"]) {
-            commands.registerMenuCommand(alias, () => weapons.isMenuOpen(HOST_SLOT), () => weapons.toggleMenu());
-        }
+        commands.registerInternal("prac_weaponmenu", (argStr) => commands.run(`weaponmenu ${argStr}`));
+        commands.registerInternal("pu_build_info", (argStr) => csafapExportMenu.onBuildInfo(argStr.trim()));
         // Fired many times per tick by the cfg-remapped mouse axes (+remapmouse); the first argument is the movement.
-        commands.registerCommand("pu_mouse_x", (argStr) => overlayMover.addMouseDelta(parseFloat(TextUtil.splitArgs(argStr)[0] ?? ""), 0));
-        commands.registerCommand("pu_mouse_y", (argStr) => overlayMover.addMouseDelta(0, parseFloat(TextUtil.splitArgs(argStr)[0] ?? "")));
-    }
-
-    private static registerSettingsCommand() {
-        commands.registerCommand("settings", ConsoleCommands.settingsCommand);
-    }
-
-    /** What CvarReader's toggles run. */
-    private static registerCvarAnswers() {
-        commands.registerCommand(CvarReader.MISS_COMMAND, () => cvarReader.onAnswer());
-        for (const cvar of [Cvars.SPREAD, Cvars.DECALS, ...Object.values(CROSSHAIR_CVARS)]) {
-            commands.registerCommand(cvar.answer, (argStr) => cvarReader.onAnswer(cvar, argStr));
+        commands.registerInternal("pu_mouse_x", (argStr) => overlayMover.addMouseDelta(parseFloat(TextUtil.splitArgs(argStr)[0] ?? ""), 0));
+        commands.registerInternal("pu_mouse_y", (argStr) => overlayMover.addMouseDelta(0, parseFloat(TextUtil.splitArgs(argStr)[0] ?? "")));
+        // What CvarReader's toggles run.
+        commands.registerInternal(CvarReader.MISS_COMMAND, () => cvarReader.onAnswer());
+        for (const cvar of [Cvars.SPREAD, Cvars.DECALS, Cvars.ZOOM, Cvars.C4_DAMAGE, ...Object.values(CROSSHAIR_CVARS)]) {
+            commands.registerInternal(cvar.answer, (argStr) => cvarReader.onAnswer(cvar, argStr));
         }
-    }
-
-    private static registerCleanupCommands() {
-        commands.registerCommand("clearnades", ConsoleCommands.clearNades);
-        commands.registerCommand("repair_props", () => propRestorer.repairProps());
-        commands.registerCommand("list_props", (argStr) => propRestorer.listProps(argStr));
-        commands.registerCommand("-prac_hud", ConsoleCommands.closeHud);
-        commands.registerCommand("-practiceutils", ConsoleCommands.shutdown);
-    }
-
-    private static registerHelpCommand() {
-        commands.registerCommand("practiceutils", ConsoleCommands.practiceutilsCommand);
     }
 
     // ---- command handlers ----------------------------------------------------
@@ -10411,18 +10312,13 @@ class ConsoleCommands {
     }
 
     private static lineupAbort() {
-        if (lineupScanner.isScanning) {
-            lineupScanner.finishScan(true);
-            Console.Log("> Scan aborted.");
-        } else Console.Log("> No scan in progress.");
+        if (lineupScanner.isScanning) lineupScanner.finishScan(true);
+        else Console.Log("> No scan in progress.");
     }
 
     private static lineupDump() {
         const origin = lineupScanner.origin;
-        if (lineupScanner.lineups.length === 0 || !origin) {
-            Console.Log("> No lineups to dump. Run lineup_scan first.");
-            return;
-        }
+        if (lineupScanner.lineups.length === 0 || !origin) { Feedback.error("No lineups to dump. Run lineup_scan first."); return; }
         Console.Log(`\n> ══════ LINEUP DUMP (${lineupScanner.lineups.length}) ══════`);
         for (const lu of lineupScanner.lineups) Console.Log(`;${players.setPosCommand(origin, { pitch: lu.pitch, yaw: lu.yaw, roll: 0 })};`);
         Console.Log(`> ═══════════════════════════════════`);
@@ -10453,9 +10349,10 @@ class ConsoleCommands {
         }
         const target = playerName.toLowerCase() === "me" ? players.getHostController() : players.findPlayerByName(playerName);
         if (!players.isValidEnt(target)) { Console.Log(`> Could not find player: ${playerName}`); return; }
-        const history = positions.loadPositions();
+        const history = positions.positionsOrError();
+        if (!history) return;
         const entry = history[posIndex];
-        if (!entry) { Console.Log(`> Position ${posIndex + 1} does not exist (${history.length} saved).`); return; }
+        if (!entry) { Feedback.error(`Position ${posIndex + 1} does not exist (${history.length} saved).`); return; }
         const pawn = target.GetPlayerPawn();
         if (!players.isValidEnt(pawn)) { Console.Log("> Target player has no pawn."); return; }
         positions.teleport(pawn, entry, false, { rememberBack: true });
@@ -10501,11 +10398,8 @@ class ConsoleCommands {
     }
 
     private static clearPos(argStr: string) {
-        const history = positions.loadPositions();
-        if (history.length === 0) {
-            Console.Log("> No positions saved for this map.");
-            return;
-        }
+        const history = positions.positionsOrError();
+        if (!history) return;
         const val = argStr.trim();
         if (val === "") {
             positions.savePositions([]);
@@ -10541,7 +10435,7 @@ class ConsoleCommands {
         const arg = argStr.trim();
         const targetPawn = (arg !== "" ? players.findPlayerByName(arg) : bots.findAimedPlayer(hostPawn))?.GetPlayerPawn();
         if (!players.isValidEnt(targetPawn)) {
-            Console.Log(arg !== "" ? `> Swap failed: Could not find player/bot named '${arg}'.` : "> Swap failed: No player directly in crosshair.");
+            Feedback.error(arg !== "" ? `Swap failed: Could not find player/bot named '${arg}'.` : "Swap failed: No player directly in crosshair.");
             return;
         }
         const hostEntry   = positions.pawnToTeleportEntry(hostPawn);
@@ -10569,8 +10463,8 @@ class ConsoleCommands {
     }
 
     private static placeBots(argStr: string) {
-        const history = positions.loadPositions();
-        if (history.length === 0) { Console.Log("> No positions saved for this map."); return; }
+        const history = positions.positionsOrError();
+        if (!history) return;
         const arg = argStr.trim().toUpperCase();
         let teamFilter: PlayableTeam | null = null;
         if (arg === "T") teamFilter = TEAM_T;
@@ -10662,9 +10556,8 @@ class ConsoleCommands {
             const result = settings.parseValue(canonical, raw);
             if (result.error) { Console.Log(result.error); continue; }
             if (result.value === undefined) continue;
-            settings.assign(canonical, result.value);
             Console.Log(`> ✓ ${canonical} = ${result.value}`);
-            if (isBoolSettingKey(canonical) && typeof result.value === "boolean") settings.applyEffect(canonical, result.value);
+            settings.store(canonical, result.value);
         }
     }
 
@@ -10696,6 +10589,7 @@ class ConsoleCommands {
         markers.reset();
 
         menuInput.updateNav();
+        menuInput.updateEsc();
     }
 
     /** Every menu but the settings window and the toolbar; none of them brings the toolbar back. `quiet`: no messages (shutdown). */
@@ -10745,15 +10639,7 @@ class ConsoleCommands {
     private static practiceutilsCommand(argStr: string) {
         if (replayTransfer.handleImportCommand(argStr)) return;
         if (settingsTransfer.handleCommand(argStr)) return;
-        ConsoleCommands.printHelp();
-    }
-
-    private static printHelp() {
-        Console.Log(`\n> ═══════════════════════════════════════`);
-        Console.Log(`> Available practiceutils commands:`);
-        Console.Log(`> ═══════════════════════════════════════`);
-        for (const [command, description] of COMMAND_HELP) Console.Log(`> ${command.padEnd(34)} ${description}`);
-        Console.Log(`> ═══════════════════════════════════════`);
+        commands.printHelp();
     }
 }
 
@@ -11095,7 +10981,6 @@ class StrafeGraph {
     private static readonly MAX_PANEL = "pu_sg_max";
     private static readonly GUN_PANEL = "pu_sg_gun";
     private static readonly STEPS_PANEL = "pu_sg_steps";
-    private static readonly TICKS_PER_SECOND = 64;
     /** Ticks per chunk (0.5 s) and chunks (css Chunk--at0..14); ticks in view (5.5 s: the max is of them). */
     private static readonly CHUNK = 32;
     private static readonly CHUNKS = 15;
@@ -11345,12 +11230,12 @@ class StrafeGraph {
     }
 
     /** The game's tick: a sample's number. */
-    static tickNow(): number { return Math.round(Instance.GetGameTime() * StrafeGraph.TICKS_PER_SECOND); }
+    static tickNow(): number { return Math.round(Instance.GetGameTime() * TICKS_PER_SECOND); }
 
     /** Whether a landing at tick `landedAt` (null: none) is less than the gun's recovery time before `tick` (LAND_RECOVERY). */
     private static isLanding(gun: string | null, landedAt: number | null, tick: number): boolean {
         const recovery = gun ? StrafeGraph.LAND_RECOVERY[gun] ?? 0 : 0;
-        return landedAt !== null && tick - landedAt < recovery * StrafeGraph.TICKS_PER_SECOND;
+        return landedAt !== null && tick - landedAt < recovery * TICKS_PER_SECOND;
     }
 
     /** Slow enough for an accurate shot. `top`: the gun's top speed. */
@@ -11660,7 +11545,7 @@ class StrafeGraph {
         if (!this.isHosts) return false;
         const x = SETTINGS.strafe_graph_x.value, y = SETTINGS.strafe_graph_y.value;
         const menuThere = x === 0 && y === 0
-            && (Menus.isOpen("teleport") || Menus.isAnyOpen("lineupAndHistory") || Menus.isAnyOpen("replay"));
+            && (Menus.isOpen("teleport") || Menus.isAnyOpen("toolbarPlace") || Menus.isAnyOpen("replay"));
         const underToolbar = SETTINGS.strafe_graph_share_toolbar.value && toolbar.isOpen && StrafeGraph.overlapsToolbar(x, y);
         return Menus.isOpen("settings") || menuThere || underToolbar;
     }
@@ -11740,7 +11625,7 @@ class StrafeGraphs {
 
     /** Once per tick, not during a lineup scan (the gap after it starts the lines over). */
     update() {
-        const viewers = new Map(players.getValidPlayers().filter(c => !c.IsBot()).map(c => [c.GetPlayerSlot(), c]));
+        const viewers = new Map(players.humans.map(human => [human.slot, human]));
         for (const slot of viewers.keys()) if (!this.graphs.has(slot)) this.graphs.set(slot, new StrafeGraph(slot));
         for (const [slot, graph] of this.graphs) {
             const viewer = viewers.get(slot);
@@ -11750,11 +11635,8 @@ class StrafeGraphs {
     }
 
     /** The viewer's pawn, or while it spectates the pawn it watches (none while it joins or comes back). */
-    private static findSubject(viewer: CSPlayerController): CSPlayerPawn | null {
-        const slot = viewer.GetPlayerSlot();
-        if (spectator.isSpectating(slot)) return spectator.getWatched().find(w => w.slot === slot)?.pawn ?? null;
-        const pawn = viewer.GetPlayerPawn();
-        return players.isValidEnt(pawn) && pawn.IsAlive() ? pawn : null;
+    private static findSubject({ slot, livePawn }: Human): CSPlayerPawn | null {
+        return spectator.isSpectating(slot) ? spectator.getWatched().find(w => w.slot === slot)?.pawn ?? null : livePawn;
     }
 
     forEach(call: (graph: StrafeGraph) => void) { this.graphs.forEach(graph => call(graph)); }
@@ -11763,8 +11645,7 @@ class StrafeGraphs {
     removeLayouts() { this.forEach(graph => graph.removeLayout()); }
 }
 
-/** Where a shot hit. */
-/** The hits that get a dot. */
+/** A shot and its hits that get a dot. */
 type Shot = { hits: Vec3[], accurate: boolean, onPlayer: boolean };
 type Rgb = readonly [r: number, g: number, b: number];
 
@@ -11782,7 +11663,6 @@ class ImpactDot {
     /** It starts 2 ticks after its move (START_DELAY, s): by then the players' games know its new place. */
     private static readonly START_TICKS = 2;
     private static readonly START_DELAY = 0.03;
-    private static readonly TICKS_PER_SECOND = 64;
     private static readonly MIN_TICKS_BETWEEN = 4.5;
     private static made = 0;
     private readonly name = `pu_impact_${ImpactDot.made++}`;
@@ -11812,22 +11692,22 @@ class ImpactDot {
         entity.Teleport({ position: { x, y, z: z - ImpactDot.ABOVE } });
         this.color = color;
         this.brightness = 1;
-        this.fullTicksLeft = ImpactDot.START_TICKS + SETTINGS.impact_stay.value * ImpactDot.TICKS_PER_SECOND;
-        this.fadeTicks = SETTINGS.impact_fade.value * ImpactDot.TICKS_PER_SECOND;
+        this.fullTicksLeft = ImpactDot.START_TICKS + SETTINGS.impact_stay.value * TICKS_PER_SECOND;
+        this.fadeTicks = SETTINGS.impact_fade.value * TICKS_PER_SECOND;
         this.sendColor(color, ImpactDot.START_DELAY);
         this.send("Start", undefined, ImpactDot.START_DELAY);
     }
 
     /** So many a player needs: with the fastest guns, a bullet hits every MIN_TICKS_BETWEEN ticks while the older dots still fade out. */
     static countNeeded(): number {
-        const busyTicks = ImpactDot.START_TICKS + SETTINGS.impact_trail.value * ImpactDot.TICKS_PER_SECOND + 1;
+        const busyTicks = ImpactDot.START_TICKS + SETTINGS.impact_trail.value * TICKS_PER_SECOND + 1;
         return 1 + Math.ceil(busyTicks / ImpactDot.MIN_TICKS_BETWEEN);
     }
 
     /** The next bullet has hit: it fades out from when that one's dot is there. */
     giveWay() {
         this.fullTicksLeft = Math.min(this.fullTicksLeft, ImpactDot.START_TICKS);
-        this.fadeTicks = SETTINGS.impact_trail.value * ImpactDot.TICKS_PER_SECOND;
+        this.fadeTicks = SETTINGS.impact_trail.value * TICKS_PER_SECOND;
     }
 
     /** Once per tick. */
@@ -12081,11 +11961,8 @@ class Spectator {
     // ---- starting -------------------------------------------------------------------------
     private startRequestedSessions(now: number) {
         if (!SETTINGS.tab_spectate.value) return;
-        for (const controller of players.getValidPlayers()) {
-            if (controller.IsBot() || this.sessions.has(controller.GetPlayerSlot())) continue;
-            const pawn = controller.GetPlayerPawn();
-            if (!players.isValidEnt(pawn) || !pawn.IsAlive()) continue;
-            if (!pawn.WasInputJustPressed(CSInputs.SHOW_SCORES)) continue;
+        for (const { controller, slot, livePawn: pawn } of players.humans) {
+            if (!pawn?.WasInputJustPressed(CSInputs.SHOW_SCORES) || this.sessions.has(slot)) continue;
             // SHOW_SCORES is also the scoreboard key: without a target in reach it is not a request, so nothing is reported.
             const target = bots.findAimedPlayer(pawn, Spectator.MAX_DISTANCE);
             if (target && target !== controller) this.tryStart(controller, pawn, target, false, now);
@@ -12133,15 +12010,15 @@ class Spectator {
         // Only the host has menus; they must be closed (the toolbar is closed by the spectate itself).
         if (slot === HOST_SLOT && Menus.isBlocked("spectateEnter")) return fail("Can't spectate: close the menu first.");
 
-        // A replay countdown keeps running while spectating; its freeze (the body is parented to the world) must not follow the body.
-        if (slot === HOST_SLOT && Menus.isActive("countdown")) players.toggleFreeze(false, [pawn]);
+        // A replay's countdown keeps running while spectating, but it must not hold the body any more.
+        players.letGo(pawn);
         // Registered before the team change, so every way out below goes through finish().
         this.beginSession(viewer, pawn, target, staysSpectator, team, positions.pawnToTeleportEntry(pawn), weapons.loadoutOf(pawn), now, reportTo);
         ConsoleUtil.debug(`[spectate] ${viewer.GetPlayerName()} -> ${target.GetPlayerName()}: joining the spectators (team ${team})`);
         // The switch kills the pawn, and the death sound and animation belong to the place it dies at: it is moved out of
         // earshot and sight first. (The position to come back to was saved above.)
         pawn.Teleport({ position: Spectator.PARK_POSITION, velocity: Spectator.ZERO });
-        viewer.JoinTeam(TEAM_SPECTATOR);
+        players.joinTeam(viewer, TEAM_SPECTATOR);
         return true;
     }
 
@@ -12396,7 +12273,7 @@ class Spectator {
         this.showBody(s);
         this.hideHint(slot);
         ConsoleUtil.debug(`[spectate] ${s.viewer.GetPlayerName()}: leaving (${reason})`);
-        if (joinTeam && s.viewer.GetTeamNumber() !== s.team) s.viewer.JoinTeam(s.team);
+        if (joinTeam && s.viewer.GetTeamNumber() !== s.team) players.joinTeam(s.viewer, s.team);
     }
 
     /** Ends the session for good. Safe to call whatever state it is in. */
@@ -12408,7 +12285,7 @@ class Spectator {
         if (this.sessions.get(slot) === s) this.sessions.delete(slot);
         ConsoleUtil.debug(`[spectate] slot ${slot}: session ended (${reason})`);
         if (s.reopenToolbar && s.viewer.IsValid()) {
-            // Back exactly as it was left: the focus too (it used to land on the button row every time).
+            // Back exactly as it was left, the focused row too.
             toolbar.openWith(s.reopenToolbar);
             s.reopenToolbar = null;
         }
@@ -12486,11 +12363,10 @@ class TargetHints {
         const now = Instance.GetGameTime();
 
         const seen = new Set<number>();
-        for (const controller of players.getValidPlayers()) {
-            if (controller.IsBot()) continue;
-            const slot = controller.GetPlayerSlot();
+        for (const human of players.humans) {
+            const { slot } = human;
             seen.add(slot);
-            const state = this.stateFor(controller, slot);
+            const state = this.stateFor(human);
             const last = this.shown.get(slot);
 
             let show = false;
@@ -12549,13 +12425,11 @@ class TargetHints {
      * The slot of the player or bot this player could act on right now (null: nobody), whether TAB would spectate it and
      * whether it is a bot that takes weapons (each only with its setting on).
      */
-    private stateFor(controller: CSPlayerController, slot: number): { target: number | null, spectate: boolean, bot: boolean } {
+    private stateFor({ controller, slot, livePawn: pawn }: Human): { target: number | null, spectate: boolean, bot: boolean } {
         const none = { target: null, spectate: false, bot: false };
         const spectateOn = SETTINGS.tab_spectate.value, equipOn = SETTINGS.use_equip_weapon.value;
         if (!spectateOn && !equipOn) return none;
-        if (spectator.isSpectating(slot) || !players.isPlayableTeam(controller.GetTeamNumber())) return none;
-        const pawn = controller.GetPlayerPawn();
-        if (!players.isValidEnt(pawn) || !pawn.IsAlive()) return none;
+        if (!pawn || spectator.isSpectating(slot) || !players.isPlayableTeam(controller.GetTeamNumber())) return none;
         // Only offered where it would work: the same checks as the actions themselves (menus exist for the host only).
         const host = slot === HOST_SLOT;
         if (host && Menus.isBlocked("spectateEnter")) return none;
@@ -12592,6 +12466,7 @@ class GameLoop {
         // First, before anything reacts to an input (a [TAB] spectate swaps the pawn away in this same tick).
         if (SETTINGS.debugmode.value) GameLoop.logInputs();
         scheduler.update();
+        players.updateHumans();
         const pawn = players.getHostPawn();
         const now = Instance.GetGameTime();
 
@@ -12617,6 +12492,7 @@ class GameLoop {
             keypressDisplay.update(pawn);
             strafeGraphs.update();
         }
+        menuInput.updateEsc();
     }
 
     /** While a lineup scan runs only the scan itself (with its progress panel), the state history and menu input are serviced. */
@@ -12661,13 +12537,6 @@ class GameLoop {
         settingsWindow.update();
     }
 
-    private static readonly LOGGED_INPUTS: [CSInputs, string][] = [
-        [CSInputs.FORWARD, "FORWARD"], [CSInputs.BACK, "BACK"], [CSInputs.LEFT, "LEFT"], [CSInputs.RIGHT, "RIGHT"],
-        [CSInputs.WALK, "WALK"], [CSInputs.DUCK, "DUCK"], [CSInputs.JUMP, "JUMP"], [CSInputs.USE, "USE"],
-        [CSInputs.ATTACK, "ATTACK"], [CSInputs.ATTACK2, "ATTACK2"], [CSInputs.RELOAD, "RELOAD"],
-        [CSInputs.SHOW_SCORES, "SHOW_SCORES"], [CSInputs.LOOK_AT_WEAPON, "LOOK_AT_WEAPON"],
-    ];
-
     /**
      * Debug mode: every press (+) and release (-) of every player and bot, in the console (WasInputJustPressed /
      * WasInputJustReleased of each pawn). A spectator has no player pawn, so its inputs are not seen.
@@ -12676,13 +12545,12 @@ class GameLoop {
         for (const controller of players.getValidPlayers()) {
             const pawn = controller.GetPlayerPawn();
             if (!players.isValidEnt(pawn)) continue;
-            for (const [input, name] of GameLoop.LOGGED_INPUTS) {
+            for (const [input, name] of ALL_INPUTS) {
                 if (pawn.WasInputJustPressed(input))  ConsoleUtil.debug(`[input] ${controller.GetPlayerName()}: +${name}`);
                 if (pawn.WasInputJustReleased(input)) ConsoleUtil.debug(`[input] ${controller.GetPlayerName()}: -${name}`);
             }
         }
     }
-
 }
 
 /** One map prop as it was when the script started: everything `Entities.Spawn` needs to put an identical copy back. */
@@ -12712,34 +12580,22 @@ type SpawnKeyValues = Parameters<typeof Entities.Spawn>[0][number];
  * gone and has no stand-in on its spot, autorepair_props one as soon as it dies. Double doors are respawned as a pair.
  */
 class PropRestorer {
-    /**
-     * What differs per tracked class:
-     *  - `spawn`:   extra keyvalues for `Entities.Spawn`
-     *  - `disable`: inputs fired right after the spawn (the copy must not collide / move / show before it is placed)
-     *  - `enable`:  inputs fired after the teleport onto the recorded spot
-     */
-    private static readonly CLASS_RULES: Record<string, { spawn: { [key: string]: number | boolean }, disable: string[], enable: string[] }> = {
-        prop_dynamic: {
-            spawn: { solid: 6, StartDisabled: true },   // VPhysics collision like the map's own props, switched on in `place`
-            disable: ["Disable", "DisableCollision"],
-            enable: ["Enable", "EnableCollision"],
-        },
-        prop_dynamic_override: {
-            spawn: { solid: 6, StartDisabled: true },
-            disable: ["Disable", "DisableCollision"],
-            enable: ["Enable", "EnableCollision"],
-        },
+    /** VPhysics collision like the map's own props, switched on in `place`. */
+    private static readonly PROP_KEYS = { solid: 6, StartDisabled: true };
+    /** The tracked classes: extra keyvalues for `Entities.Spawn`. */
+    private static readonly SPAWN_KEYS: Record<string, { [key: string]: number | boolean }> = {
+        prop_dynamic: PropRestorer.PROP_KEYS,
+        prop_dynamic_override: PropRestorer.PROP_KEYS,
         /**
          * A script cannot read a door's settings back from the map, so a copied door gets fixed values: closed, 90 degrees
          * both ways, speed 200, "Use closes", never closes by itself, lever hardware. Sound overrides are not copied either.
          */
-        prop_door_rotating: {
-            spawn: { spawnpos: 0, distance: 90, speed: 200, opendir: 0, returndelay: -1, spawnflags: 8192, hardware: 1 },
-            disable: ["Disable", "DisableCollision"],
-            enable: ["Enable", "EnableCollision"],
-        },
+        prop_door_rotating: { spawnpos: 0, distance: 90, speed: 200, opendir: 0, returndelay: -1, spawnflags: 8192, hardware: 1 },
     };
-    private static readonly CLASSES = Object.keys(PropRestorer.CLASS_RULES);
+    private static readonly CLASSES = Object.keys(PropRestorer.SPAWN_KEYS);
+    /** Fired right after the spawn (the copy must not collide / move / show before it is placed), and once it is on its spot. */
+    private static readonly HIDE_INPUTS = ["Disable", "DisableCollision"];
+    private static readonly SHOW_INPUTS = ["Enable", "EnableCollision"];
     /** How close (units) a prop of the same model has to stand to count as "the prop at this location". */
     private static readonly MATCH_DISTANCE = 2;
     /** Props the script makes itself (position preview, glow bridges / proxies, noblind balloons): never recorded. */
@@ -12950,7 +12806,7 @@ class PropRestorer {
             used.add(ent);
             ents.push(ent);
         }
-        snaps.forEach((s, i) => { for (const input of PropRestorer.rulesOf(s).disable) EntityUtil.fireOn(ents[i], input); });
+        snaps.forEach((_, i) => { for (const input of PropRestorer.HIDE_INPUTS) EntityUtil.fireOn(ents[i], input); });
         return ents;
     }
 
@@ -12962,8 +12818,7 @@ class PropRestorer {
             velocity: { x: 0, y: 0, z: 0 },
             angularVelocity: { x: 0, y: 0, z: 0 },
         });
-        const rules = PropRestorer.rulesOf(s);
-        for (const input of rules.enable) EntityUtil.fireOn(ent, input);
+        for (const input of PropRestorer.SHOW_INPUTS) EntityUtil.fireOn(ent, input);
         s.entity = ent;
         s.copies++;
         this.watchBreak(s, ent);
@@ -12980,8 +12835,7 @@ class PropRestorer {
         if (s.name) kv.targetname = s.name;
         // Double door: the master copy links the partner copy (spawned in the same call) again.
         if (s.isMaster && s.partner && s.partner.name) kv.slavename = s.partner.name;
-        const rules = PropRestorer.rulesOf(s);
-        Object.assign(kv, rules.spawn);
+        Object.assign(kv, PropRestorer.SPAWN_KEYS[s.className]);
         if (Math.abs(s.scale - 1) > 1e-4) kv.modelscale = s.scale;
         if (s.color) {
             kv.rendercolor = `${s.color.r} ${s.color.g} ${s.color.b}`;
@@ -13072,10 +12926,6 @@ class PropRestorer {
         });
     }
 
-    private static rulesOf(s: PropSnapshot) {
-        return PropRestorer.CLASS_RULES[s.className] ?? PropRestorer.CLASS_RULES.prop_dynamic;
-    }
-
     private static statusOf(s: PropSnapshot): { kind: "orig" | "copy" | "pending" | "broken", text: string } {
         if (s.pending) return { kind: "pending", text: "RESTORE" };
         if (!s.entity.IsValid()) return { kind: "broken", text: "BROKEN" };
@@ -13130,7 +12980,13 @@ class TeamSwitcher {
     /** The playable team a player of `team` switches to. */
     static otherTeam(team: number | undefined): PlayableTeam { return team === TEAM_T ? TEAM_CT : TEAM_T; }
 
-    /** The toolbar's team button and `.switch`: the player joins the other team. */
+    /** The toolbar's team button. */
+    switchHost() {
+        const host = players.getHostController();
+        if (host) this.switchTeam(host);
+    }
+
+    /** The player joins the other team (`.switch` too). */
     switchTeam(controller: CSPlayerController) {
         const slot = controller.GetPlayerSlot();
         const pawn = controller.GetPlayerPawn();
@@ -13145,7 +13001,7 @@ class TeamSwitcher {
             noclip: pawn.IsNoclipping(), botsBefore: new Set(players.getBots()),
         };
         this.pending.set(slot, p);
-        controller.JoinTeam(p.team);
+        players.joinTeam(controller, p.team);
         // Normally onPlayerReset takes it within a tick; this only catches a respawn that never happens.
         scheduler.waitUntil(() => this.pending.get(slot) !== p, TeamSwitcher.RESPAWN_WAIT_TICKS).then(done => {
             if (done) return;
