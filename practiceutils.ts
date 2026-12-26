@@ -4,7 +4,7 @@
 // Licensed under the PolyForm Noncommercial License 1.0.0.
 // See LICENSE or https://polyformproject.org/licenses/noncommercial/1.0.0
 
-import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, Entity, CSPlayerPawn, CSPlayerController, CSObserverPawn, CSWeaponBase, CSPlantedC4, CSObserverMode, CustomCameraMode, CSMoveType } from 'cs_script/point_script';
+import { Instance, Entities, Console, CSInputs, CSHitGroup, CSGrenadeType, CSGearSlot, CSWeaponType, Entity, CSPlayerPawn, CSPlayerController, CSObserverPawn, CSWeaponBase, CSPlantedC4, CSObserverMode, CustomCameraMode, CSMoveType } from 'cs_script/point_script';
 
 // ============================================================================
 // TYPES
@@ -153,10 +153,8 @@ type BotSession = {
     plantInputsOffUntil: number,
 };
 type PlaybackSessions = { sessions: BotSession[], startTime: number, maxDuration: number };
-/** A spot on a replay path that gets a mark: where the player stood (at the path's height) and the way they looked (yaw, degrees). */
-type PathMark = { pos: Vec3, yaw: number };
-/** What the MANAGE menu draws for one recording: its path (split where the player was teleported), the start and every throw spot. */
-type RecordingPath = { runs: Vec3[][], start: PathMark | null, throws: PathMark[] };
+/** A line in the world. */
+type WorldLine = readonly [from: Vec3, to: Vec3];
 /** `freeze`: the bodies that are held in place during the countdown (default: the host's). */
 type CountdownOptions = { showIndicator?: string, maxDuration?: number, freeze?: CSPlayerPawn[] };
 /** A message feed color (a part's: its row's PuMessage--part<N><Color> class; default: none). */
@@ -266,6 +264,9 @@ const boolSetting = (value: boolean, desc: string, ui?: SettingUi): BoolSetting 
 const numberSetting = (type: "int" | "float", value: number, min: number, max: number, desc: string, ui?: SettingUi): NumberSetting =>
     ({ value, type, min, max, desc, ui });
 
+/** impact_mode, by its value. */
+const IMPACT_MODES = ["FIRST", "ALL", "LAST"] as const;
+
 /**
  * Every setting, with its default value, its description and where it is shown in the settings window (`ui`). The order
  * here is the order of the rows on each page. The value written here is the default: settings.log (see SettingsTransfer)
@@ -340,8 +341,22 @@ const SETTINGS = {
         { page: "visuals", section: "HUD", label: "Toolbar help line" }),
     reload_open_toolbar:    boolSetting(true, "Press RELOAD to open the toolbar. If turned off, the prac_toolbar command still works: bind it to a key.",
         { page: "visuals", section: "HUD", label: "[RELOAD] Open Toolbar" }),
-    show_spread:            boolSetting(false, "Draws the current weapon's true inaccuracy + spread radius around the crosshair.",
+    show_spread:            boolSetting(false, "Draws the current weapon's true inaccuracy + spread radius where your bullets go, with a static crosshair in the center.",
         { page: "visuals", section: "HUD", label: "Show spread" }),
+    show_game_decals:       boolSetting(true, "Show the game's bullet holes and blood (r_csgo_render_decals). Only changes your own screen.",
+        { page: "visuals", section: "Impacts", label: "Show game decals" }),
+    show_impacts:           boolSetting(false, "A glowing dot where the bullets of players and bots hit, visible through walls: green for an accurate shot, red for an inaccurate one.",
+        { page: "visuals", section: "Impacts", label: "Show custom impacts" }),
+    impact_mode:            numberSetting("int", 0, 0, IMPACT_MODES.length - 1, "Shows a dot at a bullet's first impact, at all of its impacts or only at its last impact.",
+        { page: "visuals", section: "Impacts", label: "Impact mode", choices: IMPACT_MODES }),
+    impact_double_brightness: boolSetting(false, "Show custom impacts: two effects on top of each other for every dot, so it is twice as bright.",
+        { page: "visuals", section: "Impacts", label: "Double brightness" }),
+    impact_stay:            numberSetting("float", 1, 0, 5, "Show custom impacts: how long the last dot stays when no bullet follows.",
+        { page: "visuals", section: "Impacts", label: "Dot stays", unit: "s", step: 0.5 }),
+    impact_trail:           numberSetting("float", 0.1, 0, 0.5, "Show custom impacts: how long older dots take to fade out once the next bullet hits. More: your spray stays visible as a trail.",
+        { page: "visuals", section: "Impacts", label: "Spray trail", unit: "s", step: 0.1 }),
+    impact_fade:            numberSetting("float", 0.5, 0, 2, "Show custom impacts: how long the last dot takes to fade out after it has stayed.",
+        { page: "visuals", section: "Impacts", label: "Fade-out", unit: "s", step: 0.1 }),
     // ---- SOUNDS ----
     play_sounds:            boolSetting(true, "Play the script's sounds (clicks, confirmations, AI voices, beeps, grenade callouts). Off: no sounds at all.",
         { page: "sounds", section: "Sound", label: "Play Sounds" }),
@@ -417,10 +432,12 @@ const CHANGELOG: readonly ChangelogEntry[] = [
         new: [
             "Every player has their own strafe graph",
             "Low FPS mode for the strafe graph",
-            "Setting to show your weapon's spread around the crosshair",
+            "Show spread: your weapon's inaccuracy and spread where your bullets go, with a static crosshair",
+            "Show custom impacts: a dot where bullets hit, green if the shot was accurate and red if not",
         ],
         changed: [
             "Strafe graph and keypress overlay no longer cost other players FPS",
+            "The paths in MANAGE REPLAYS cost less FPS",
             "The message feed is easier to read",
         ],
         fixed: [
@@ -598,13 +615,6 @@ const MANAGE_ROW_COLORS: readonly (readonly [r: number, g: number, b: number])[]
     [255, 150, 190],   // P9  pink       #ff96be
     [235, 235, 235],   // P10 white      #ebebeb
 ];
-/**
- * MANAGE menus: the rows that are not selected are drawn see-through, every tick. A copy lasts 38 ticks, so about 38 copies
- * stack up (38 x alpha 1 look like one line of alpha 35); one copy more or less changes it by under 1 alpha. A copy lasting
- * exactly one tick flickered: the game doesn't remove it exactly when the next one is drawn.
- */
-const MANAGE_OTHER_ALPHA = 1;
-const MANAGE_SEE_THROUGH_LINE_SECONDS = 38 / 64;
 // --- Inputs ------------------------------------------------------------------------------
 /** Every input a pawn reports. Each `CSInputs` value is one bit, so a set of inputs is a bit mask of them. */
 const ALL_INPUTS: readonly CSInputs[] = [
@@ -667,7 +677,7 @@ const SQUARE_BEAM_OFFSETS: [number, number][] = [[0, -SQUARE_SIZE], [-SQUARE_SIZ
 const POS_TRIANGLE_RADIUS = SQUARE_SIZE / Math.sqrt(3);       // center to corner
 const POS_TRIANGLE_HEIGHT_OFFSET = SQUARE_HEIGHT_OFFSET;
 /**
- * MANAGE menus' marks (DebugDraw.drawViewTriangle): a saved position and a recorded player's start get a triangle with its
+ * MANAGE menus' marks (DebugDraw.viewTriangle): a saved position and a recorded player's start get a triangle with its
  * sides MANAGE_MARK_GAP units outside the position triangle of the spot, and an arrow on the front corner in the view direction.
  */
 const MANAGE_MARK_GAP = 2;
@@ -875,33 +885,6 @@ const TOOLBAR_BUTTONS = new Map<string, (pawn: CSPlayerPawn | null) => void>([
     ["pu_button_c4_damage",               () => cvars.toggleC4Damage()],
 ]);
 
-/**
- * The host's crosshair cvars a static cross (cl_crosshairstyle 4) uses, read when EXPORT TO CSAFAP opens (CrosshairReader),
- * in this order, the whole numbers each is read for and the command answering its value: one character, 2 bytes in UTF-8
- * (short lines; nobody types it, autocomplete doesn't offer it). The style 2 ones (cl_crosshair_dynamic_*) don't change a
- * static cross.
- */
-const CROSSHAIR_CVARS: [name: string, min: number, max: number, answer: string][] = [
-    ["cl_crosshair_screen_height", 240, 4320, "ɐ"],
-    ["cl_crosshair_drawoutline", 0, 2, "ɒ"],
-    ["cl_crosshair_gap", 0, 100, "ɘ"],               // below 0 looks like 0, above 100 makes no sense: not found, 0 is used
-    ["cl_crosshair_length", 0, 255, "ɚ"],
-    ["cl_crosshair_recoil", 0, 1, "ɜ"],
-    ["cl_crosshair_t", 0, 1, "ɝ"],
-    ["cl_crosshair_thickness", 0, 32, "ɞ"],
-    ["cl_crosshaircolor_a", 0, 255, "ɟ"],
-    ["cl_crosshaircolor_b", 0, 255, "ɡ"],
-    ["cl_crosshaircolor_g", 0, 255, "ɢ"],
-    ["cl_crosshaircolor_r", 0, 255, "ɤ"],
-    ["cl_crosshairdot", 0, 1, "ɥ"],
-    ["cl_crosshairoutline_a", 0, 255, "ɦ"],
-    ["cl_crosshairoutline_b", 0, 255, "ɧ"],
-    ["cl_crosshairoutline_g", 0, 255, "ɪ"],
-    ["cl_crosshairoutline_r", 0, 255, "ɫ"],
-    ["cl_crosshairstyle", 0, 9, "ɬ"],
-];
-
-
 const COMMAND_HELP: [command: string, description: string][] = [
     ["practiceutils", "Show this help."],
     ["lineup_target [1-6]", "Open target zone editor (optionally preselects zone)."],
@@ -1065,6 +1048,9 @@ class MathUtil {
     static clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)); }
 
     static cycleIndex(cur: number, d: number, tot: number) { return tot === 0 ? 0 : MathUtil.wrapIndex(cur + d, tot); }
+
+    /** from, from + 1 ... to. */
+    static range(from: number, to: number): number[] { return Array.from({ length: to - from + 1 }, (_, i) => from + i); }
 
     /** How many bits of `code` are on. */
     static ones(code: number): number { let n = 0; for (let c = code; c; c &= c - 1) n++; return n; }
@@ -1317,23 +1303,22 @@ class DebugDraw {
      * "Someone stands here, looking that way": a flat triangle around `center`, its first corner toward `yaw` (degrees), and
      * an arrow on from that corner (`arrow` long, head `head`).
      */
-    static drawViewTriangle(center: Vec3, yaw: number, radius: number, arrow: number, head: number,
-                            r: number, g: number, b: number, dur: number = DebugDraw.TICK_LINE_SECONDS, alpha?: number) {
+    static viewTriangle(center: Vec3, yaw: number, radius: number, arrow: number, head: number): WorldLine[] {
         const rad = yaw * DEG2RAD;
         const fx = Math.cos(rad), fy = Math.sin(rad);    // forward
         const sx = -fy, sy = fx;                         // sideways
         const at = (forward: number, side: number): Vec3 =>
             ({ x: center.x + fx * forward + sx * side, y: center.y + fy * forward + sy * side, z: center.z });
-        const corners = [0, 120, 240].map(deg => {
+        const [front, left, right] = [0, 120, 240].map(deg => {
             const a = deg * DEG2RAD;
             return at(Math.cos(a) * radius, Math.sin(a) * radius);
         });
-        for (let k = 0; k < 3; k++) DebugDraw.drawLine(corners[k], corners[(k + 1) % 3], r, g, b, dur, alpha);
         const tipAt = radius + arrow;
         const tip = at(tipAt, 0);
-        DebugDraw.drawLine(corners[0], tip, r, g, b, dur, alpha);
-        DebugDraw.drawLine(tip, at(tipAt - head, head * 0.6), r, g, b, dur, alpha);
-        DebugDraw.drawLine(tip, at(tipAt - head, -head * 0.6), r, g, b, dur, alpha);
+        return [
+            [front, left], [left, right], [right, front],
+            [front, tip], [tip, at(tipAt - head, head * 0.6)], [tip, at(tipAt - head, -head * 0.6)],
+        ];
     }
 
     /** Bottom ring, top ring, verticals (corners of `drawBoxEdges`). */
@@ -1342,6 +1327,35 @@ class DebugDraw {
         [4, 5], [5, 6], [6, 7], [7, 4],
         [0, 4], [1, 5], [2, 6], [3, 7],
     ];
+}
+
+/**
+ * What a MANAGE menu draws in the world: the rows' lines see-through, the selected row's also opaque, in the rows' colors. A
+ * line stays for a while, and every tick draws another part of each row again, so no tick has to draw them all.
+ */
+class ManageLines {
+    /**
+     * A see-through line is 4 faint ones on top of each other, one drawn every 10 ticks. A single one flickered: the game
+     * removes a line a moment too early or too late, so it was gone or there twice.
+     */
+    private static readonly SEE_THROUGH = { everyTicks: 10, seconds: 4 * 10 / 64, alpha: 9 };
+    /** Opaque ones may overlap: each lasts a little longer than it takes until it is drawn again. */
+    private static readonly OPAQUE = { everyTicks: 4, seconds: 0.1, alpha: 255 };
+
+    private tick = 0;
+
+    /** Once per tick; null: no lines. When another row gets selected, the one before is there see-through already. */
+    draw(rows: readonly (readonly WorldLine[] | null)[], selected: number, selectedLines: readonly WorldLine[] | null) {
+        this.tick++;
+        rows.forEach((lines, row) => this.drawPart(lines, row, ManageLines.SEE_THROUGH));
+        this.drawPart(selectedLines, selected, ManageLines.OPAQUE);
+    }
+
+    private drawPart(lines: readonly WorldLine[] | null, row: number, { everyTicks, seconds, alpha }: { everyTicks: number, seconds: number, alpha: number }) {
+        if (!lines) return;
+        const [r, g, b] = MANAGE_ROW_COLORS[row];
+        for (let i = (this.tick + row) % everyTicks; i < lines.length; i += everyTicks) DebugDraw.drawLine(...lines[i], r, g, b, seconds, alpha);
+    }
 }
 
 /** Wrappers of the entity API (Entities.*, Entity.FireInput). */
@@ -1509,6 +1523,9 @@ class Players {
     refreshValidPlayers() { this.validPlayersCacheTime = -1; }
 
     getBots() { return this.getValidPlayers().filter(c => c.IsBot()); }
+
+    /** A player's or bot's pawn. */
+    isPawn(entity: Entity | undefined): boolean { return entity !== undefined && this.getValidPlayers().some(c => c.GetPlayerPawn() === entity); }
 
     isValidEnt<T extends { IsValid(): boolean }>(e: T | null | undefined): e is NonNullable<T> { return !!(e && e.IsValid()); }
 
@@ -1919,6 +1936,7 @@ const SETTING_EFFECTS: Partial<Record<BoolSettingKey, (value: boolean) => void>>
     follow_nades:          (on) => { if (!on) grenadeFollow.stopAll(); },
     floating_damage_text:  (on) => { if (!on) floatingTexts.clear(); },
     show_spread:           (on) => cvars.applyShowSpread(on),
+    show_game_decals:      (on) => cvars.applyGameDecals(on),
 };
 
 /** Setting values: parsing, changing (with their effects and the HUD), and opening the settings window. */
@@ -1985,7 +2003,8 @@ class Settings {
         }
         this.toolbarHidden = toolbar.hideForMenu() || toolbarWasOpen;
         this.isOpen = true;
-        cvars.readShowSpread();
+        cvars.readClientCvars();
+        recoilCrosshair.read();
         hudLayouts.setOverlay("pu_settings", true, {
             before() {
                 settingsWindow.showPage(settingsWindow.page);
@@ -2143,7 +2162,7 @@ class SettingsWindow {
         { id: "airtime", name: "AIR TIME", types: GRENADE_DEFS.map(d => d.key) },
         { id: "spotted", name: "SPOTTED",  types: ["spotted"] },
     ];
-    static readonly MAX_ROWS = 16;
+    static readonly MAX_ROWS = 24;
     static readonly MAX_CHOICES = 3;
     /** Color swatches per row (pu_setting_N_swatch_0..5): one per DAMAGE_COLORS entry. */
     static readonly MAX_SWATCHES = 6;
@@ -2719,10 +2738,10 @@ class SettingsTransfer {
 class Cvars {
     /** The cvars are read back this often. */
     private static readonly READ_SECONDS = 1.0;
-    private static readonly SPREAD_CVAR = "weapon_debug_spread_show";
-    /** The command that answers readShowSpread: 0 / 1. */
-    static readonly SPREAD_ANSWER = "pu_show_spread";
-    private static readonly QUIET_TICKS = 8;
+    /** show_spread: the game's circle. RecoilCrosshair lets it follow the recoil. */
+    static readonly SPREAD: ClientCvar = { name: "weapon_debug_spread_show", values: [0, 1], answer: "pu_show_spread" };
+    /** show_game_decals: the game's bullet holes and blood. */
+    static readonly DECALS: ClientCvar = { name: "r_csgo_render_decals", values: [0, 1], answer: "pu_show_decals" };
     /** cl_bake_bomb_damage_debug as the toolbar sets it (a client cvar: it can't be read). */
     c4DamageMode = 0;
     private lastReadTime = 0;
@@ -2755,22 +2774,18 @@ class Cvars {
         this.applyGrenadeTrails(on && SETTINGS.grenade_trails.value);
     }
 
-    applyShowSpread(on: boolean) { ConsoleUtil.hostCommand(`${Cvars.SPREAD_CVAR} ${on ? 1 : 0}`); }
+    applyShowSpread(on: boolean) { ConsoleUtil.hostCommand(`${Cvars.SPREAD.name} ${on ? 1 : 0}`); }
 
-    /**
-     * The settings window opens: show_spread takes its cvar's value, it may have been changed in the console. A client cvar, so
-     * it is read as CrosshairReader does.
-     */
-    readShowSpread() {
-        const answer = Cvars.SPREAD_ANSWER;
-        ConsoleUtil.setLogQuiet(true);
-        Console.ServerCommand(`toggle ${Cvars.SPREAD_CVAR} 0 ";${answer} 0" 1 ";${answer} 1"`);
-        scheduler.waitForTicks(Cvars.QUIET_TICKS).then(() => ConsoleUtil.setLogQuiet(false));
-    }
+    applyGameDecals(on: boolean) { ConsoleUtil.hostCommand(`${Cvars.DECALS.name} ${on ? 1 : 0}`); }
 
-    onShowSpread(value: string) {
-        SETTINGS.show_spread.value = value === "1";
-        settingsWindow.render();
+    /** The settings window opens: the settings that are client cvars take their values, they may have been changed in the console. */
+    readClientCvars() {
+        cvarReader.read([Cvars.SPREAD, Cvars.DECALS], (values) => {
+            // No answer (sv_cheats 0): the game's default.
+            SETTINGS.show_spread.value = values.get(Cvars.SPREAD) === 1;
+            SETTINGS.show_game_decals.value = values.get(Cvars.DECALS) !== 0;
+            settingsWindow.render();
+        });
     }
 
     botMimicOn(): boolean { return (Console.GetConvarNumber("bot_mimic") ?? 0) > 0; }
@@ -3694,11 +3709,16 @@ class HudLayouts {
 
     /** A number as on/off flags `${prefix}0..`, a class each: a layout keeps every panel/class pair it was ever sent. */
     setCachedFlags(layout: HudLayout, panelId: string, prefix: string, code: number) {
-        const key = `${panelId}|#${prefix}`;
+        this.sendFlags(`${panelId}|#${prefix}`, code, (bit, on) => layout.SetHasClass(panelId, `${prefix}${bit}`, on));
+    }
+
+    setCachedHostFlags(layout: HudLayout, panelId: string, prefix: string, code: number) {
+        this.sendFlags(`${HOST_SLOT}|${panelId}|#${prefix}`, code, (bit, on) => layout.SetHasClassForPlayer(HOST_SLOT, panelId, `${prefix}${bit}`, on));
+    }
+
+    private sendFlags(key: string, code: number, send: (bit: number, on: boolean) => void) {
         const old = (this.uiCache.get(key) as number | undefined) ?? 0;
-        for (let bit = 0, diff = old ^ code; diff; bit++, diff >>= 1) {
-            if (diff & 1) layout.SetHasClass(panelId, `${prefix}${bit}`, ((code >> bit) & 1) === 1);
-        }
+        for (let bit = 0, diff = old ^ code; diff; bit++, diff >>= 1) if (diff & 1) send(bit, ((code >> bit) & 1) === 1);
         this.uiCache.set(key, code);
     }
 
@@ -4384,13 +4404,14 @@ class LineupScanner {
         markers.syncTriangles();
     }
 
-    /** A throw per angle around the host's aim, run at lineup_scan_speed: muted, without bots, keypress overlay and strafe graph. */
+    /** A throw per angle around the host's aim, run at lineup_scan_speed: muted, without bots, keypress overlay, strafe graph and impact dots. */
     private startScan(pawn: CSPlayerPawn) {
         this.scanPreState = this.captureScanPreState();
         Console.SetConvar("sv_grenade_trajectory_time_spectator", 0);
         botManager.kickAll();
         keypressDisplay.hide();
         strafeGraphs.removeLayouts();
+        impacts.clear();
         const step = this.angleStep;
         const ang = pawn.GetEyeAngles();
         const yawCount = LineupScanner.angleSteps(this.yawRange, step);
@@ -8739,8 +8760,9 @@ class ReplayManageMenu extends ToolbarSubmenu {
 
     /** The selected row: its slot index (P1 = 0). */
     private slot = 0;
-    /** Recordings do not change once finished: each path is worked out once. */
-    private paths = new WeakMap<Recording, RecordingPath>();
+    /** Each recording's path and marks. Recordings do not change once finished: worked out once. */
+    private paths = new WeakMap<Recording, WorldLine[]>();
+    private readonly worldLines = new ManageLines();
 
     constructor() { super("replayManage", "pu_replay_manage", { category: "pu_category_replay", button: "pu_button_replay_manage" }); }
 
@@ -8845,44 +8867,30 @@ class ReplayManageMenu extends ToolbarSubmenu {
         });
     }
 
-    /** The selected player's path is drawn last: on top where paths cross. */
+    /** The active players' paths; the selected one's even if it is switched off. New ones are worked out one a tick. */
     draw() {
-        replayRecorder.recordings.forEach((rec, i) => {
-            if (!rec || i === this.slot || !replayRecorder.isRecordingActive(rec)) return;
-            this.drawPath(this.pathOf(rec), MANAGE_ROW_COLORS[i], MANAGE_OTHER_ALPHA, MANAGE_SEE_THROUGH_LINE_SECONDS);
-        });
-        const selected = replayRecorder.recordings[this.slot];
-        if (selected) this.drawPath(this.pathOf(selected), MANAGE_ROW_COLORS[this.slot], 255, DebugDraw.TICK_LINE_SECONDS);
-    }
-
-    private drawPath(path: RecordingPath, [r, g, b]: readonly [number, number, number], alpha: number, duration: number) {
-        for (const run of path.runs) {
-            for (let j = 0; j < run.length - 1; j++) DebugDraw.drawLine(run[j], run[j + 1], r, g, b, duration, alpha);
-        }
-        // The start like a saved position (POS UTIL > MANAGE), each throw spot smaller; both point the way the player looked.
-        const start = path.start;
-        if (start) DebugDraw.drawViewTriangle(start.pos, start.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD, r, g, b, duration, alpha);
-        for (const spot of path.throws) {
-            DebugDraw.drawViewTriangle(spot.pos, spot.yaw, ReplayManageMenu.THROW_MARK_RADIUS, ReplayManageMenu.THROW_MARK_ARROW, ReplayManageMenu.THROW_MARK_ARROW_HEAD, r, g, b, duration, alpha);
-        }
-    }
-
-    private pathOf(rec: Recording): RecordingPath {
-        let path = this.paths.get(rec);
-        if (!path) this.paths.set(rec, path = ReplayManageMenu.buildPath(rec));
-        return path;
+        const { recordings } = replayRecorder;
+        const unbuilt = recordings.find(rec => rec && !this.paths.has(rec));
+        if (unbuilt) this.paths.set(unbuilt, ReplayManageMenu.buildPath(unbuilt));
+        const pathOf = (rec: Recording | null) => rec && this.paths.get(rec) || null;
+        const active = recordings.map(rec => rec && replayRecorder.isRecordingActive(rec) ? pathOf(rec) : null);
+        this.worldLines.draw(active, this.slot, pathOf(recordings[this.slot]));
     }
 
     /**
      * The recorded feet positions (lifted a little, so the floor does not swallow them), split where the player was teleported,
-     * thinned out and simplified; plus the start and the throw spots with the way the player looked there.
+     * thinned out and simplified; plus a mark at the start (like a saved position's in POS UTIL > MANAGE) and a smaller one at
+     * every throw spot, both pointing the way the player looked there.
      */
-    private static buildPath(rec: Recording): RecordingPath {
+    private static buildPath(rec: Recording): WorldLine[] {
         const lift = (f: RecordingFrame): Vec3 => ({ x: f.x, y: f.y, z: f.z + ReplayManageMenu.PATH_LIFT });
-        const mark = (f: RecordingFrame): PathMark => ({ pos: lift(f), yaw: f.yaw });
-        const runs: Vec3[][] = [];
+        const lines: WorldLine[] = [];
         let run: Vec3[] = [];
-        const endRun = () => { if (run.length > 1) runs.push(ReplayManageMenu.simplify(run, ReplayManageMenu.PATH_TOLERANCE)); run = []; };
+        const endRun = () => {
+            const points = ReplayManageMenu.simplify(run, ReplayManageMenu.PATH_TOLERANCE);
+            for (let i = 0; i < points.length - 1; i++) lines.push([points[i], points[i + 1]]);
+            run = [];
+        };
         let prev: RecordingFrame | null = null;
         for (const f of rec.frames) {
             if (prev) {
@@ -8903,12 +8911,13 @@ class ReplayManageMenu extends ToolbarSubmenu {
         }
         endRun();
 
-        const throws: PathMark[] = [];
+        const start = rec.frames[0];
+        if (start) lines.push(...DebugDraw.viewTriangle(lift(start), start.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD));
         for (const g of rec.grenades) {
             const f = ReplayManageMenu.frameAt(rec.frames, g.time);
-            if (f) throws.push(mark(f));
+            if (f) lines.push(...DebugDraw.viewTriangle(lift(f), f.yaw, ReplayManageMenu.THROW_MARK_RADIUS, ReplayManageMenu.THROW_MARK_ARROW, ReplayManageMenu.THROW_MARK_ARROW_HEAD));
         }
-        return { runs, start: rec.frames.length > 0 ? mark(rec.frames[0]) : null, throws };
+        return lines;
     }
 
     /** The frame that plays at time `t` (the last one that starts at or before it). */
@@ -8978,6 +8987,9 @@ class PositionManageMenu extends ToolbarSubmenu {
     private index = 0;
     /** The saved positions as the rows show them (newest first). Kept up to date by `onPositionsChanged`, so drawing does not decode the save data every tick. */
     private entries: TeleportEntry[] = [];
+    /** Each entry's mark. */
+    private marks: WorldLine[][] = [];
+    private readonly worldLines = new ManageLines();
 
     constructor() { super("positionManage", "pu_pos_manage", { category: "pu_category_pos", button: "pu_button_pos_manage" }); }
 
@@ -9043,6 +9055,7 @@ class PositionManageMenu extends ToolbarSubmenu {
     /** Brings the rows up to date; closes the menu once nothing is left. */
     refresh() {
         this.entries = positions.loadPositions();
+        this.marks = this.entries.map(PositionManageMenu.markOf);
         const count = this.entries.length;
         if (count === 0) { this.closeMenu(); return; }
         // After a delete the next position has moved into the selected row; after the last one the row above is selected.
@@ -9095,22 +9108,15 @@ class PositionManageMenu extends ToolbarSubmenu {
         return weapon.replace(/^weapon_/, "").toUpperCase();
     }
 
-    /** The selected mark is drawn last: on top. */
-    draw() {
-        this.entries.forEach((entry, i) => {
-            if (i !== this.index) PositionManageMenu.drawMark(entry, MANAGE_ROW_COLORS[i], MANAGE_OTHER_ALPHA, MANAGE_SEE_THROUGH_LINE_SECONDS);
-        });
-        const selected = this.entries[this.index];
-        if (selected) PositionManageMenu.drawMark(selected, MANAGE_ROW_COLORS[this.index], 255, DebugDraw.TICK_LINE_SECONDS);
-    }
+    draw() { this.worldLines.draw(this.marks, this.index, this.marks[this.index]); }
 
     /**
      * A triangle around the spot's position triangle (same height and direction, sides MANAGE_MARK_GAP units further out),
      * with an arrow on its front corner in the saved view direction.
      */
-    private static drawMark(entry: TeleportEntry, [r, g, b]: readonly [number, number, number], alpha: number, duration: number) {
+    private static markOf(entry: TeleportEntry): WorldLine[] {
         const center = { x: entry.x, y: entry.y, z: entry.z + PositionManageMenu.MARK_LIFT };
-        DebugDraw.drawViewTriangle(center, entry.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD, r, g, b, duration, alpha);
+        return DebugDraw.viewTriangle(center, entry.yaw, MANAGE_MARK_RADIUS, MANAGE_MARK_ARROW, MANAGE_MARK_ARROW_HEAD);
     }
 }
 
@@ -9150,10 +9156,10 @@ class CsafapExportMenu extends ToolbarSubmenu {
     private static readonly EYE_HEIGHT = 64;
     /**
      * EXPORT TO CSAFAP: the crosshair in photo mode, the zoomed one at fov ZOOM_FOV (CLOSE-UP, RELEASE HERE). The same cvars
-     * as CROSSHAIR_CVARS; the host's own are set back in this order. The screen height has to come first.
+     * as CROSSHAIR_CVARS. The screen height has to come last: the sizes change it to the screen's.
      */
-    private static readonly CROSSHAIR = "cl_crosshair_screen_height 1024;cl_crosshairstyle 4;cl_crosshair_drawoutline 0;cl_crosshair_gap 2;cl_crosshair_length 4;cl_crosshair_thickness 2;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255";
-    private static readonly CROSSHAIR_ZOOM = "cl_crosshair_screen_height 1024;cl_crosshairstyle 4;cl_crosshair_drawoutline 1;cl_crosshair_gap 5;cl_crosshair_length 10;cl_crosshair_thickness 4;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255";
+    private static readonly CROSSHAIR = "cl_crosshairstyle 4;cl_crosshair_drawoutline 0;cl_crosshair_gap 2;cl_crosshair_length 4;cl_crosshair_thickness 2;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255;cl_crosshair_screen_height 1024";
+    private static readonly CROSSHAIR_ZOOM = "cl_crosshairstyle 4;cl_crosshair_drawoutline 1;cl_crosshair_gap 5;cl_crosshair_length 10;cl_crosshair_thickness 4;cl_crosshair_recoil 0;cl_crosshair_t 0;cl_crosshairdot 0;cl_crosshaircolor_r 0;cl_crosshaircolor_g 255;cl_crosshaircolor_b 0;cl_crosshaircolor_a 255;cl_crosshairoutline_r 0;cl_crosshairoutline_g 0;cl_crosshairoutline_b 0;cl_crosshairoutline_a 255;cl_crosshair_screen_height 1024";
     /** [INSPECT] in photo mode: the color of CROSSHAIR(_ZOOM) red instead. */
     private static readonly CROSSHAIR_RED = "cl_crosshaircolor_b 0;cl_crosshaircolor_r 255;cl_crosshaircolor_g 0";
     /** The detail of a picture step while it runs. */
@@ -9182,8 +9188,10 @@ class CsafapExportMenu extends ToolbarSubmenu {
      * passes it to pu_build_info (`onBuildInfo`); on (the game's default) until that arrives.
      */
     private buildInfoShown = true;
+    /** The host's crosshair, read when the menu opens; null until then, or if it couldn't be read completely. */
+    private hostCrosshair: CvarValues | null = null;
     /** The host's crosshair while photo mode shows CROSSHAIR(_ZOOM): its end sets it back. */
-    private ownCrosshair: Map<string, string> | null = null;
+    private ownCrosshair: CvarValues | null = null;
     /** Photo mode's crosshair red (CROSSHAIR_RED), toggled by [INSPECT] in photo mode; not saved. */
     private redCrosshair = false;
     /** RESULT's photo mode: cl_drawhud 0 and r_drawviewmodel 0 until it ends. */
@@ -9203,16 +9211,25 @@ class CsafapExportMenu extends ToolbarSubmenu {
 
     /**
      * The PIP preview and the game's grenade trails off until the menu closes. The host's crosshair and r_show_build_info are
-     * read every time (quietly, with CrosshairReader): photo mode sets them back.
+     * read every time (quietly, with CvarReader): photo mode sets them back.
      */
     protected onOpen() {
         this.syncGameVisuals();
-        crosshairReader.read();
+        this.readCrosshair();
         this.buildInfoShown = true;
         // While the reader keeps the Console channel quiet. toggle goes to the value after the current one: ";pu_build_info
         // <current>" (the cvar itself is only printed). "1" first: the game's default is found before an entry that isn't a bool.
         Console.ServerCommand('toggle r_show_build_info "1" ";pu_build_info true" "0" ";pu_build_info false"');
         this.refresh();
+    }
+
+    private readCrosshair() {
+        this.hostCrosshair = null;
+        recoilCrosshair.setBack();
+        cvarReader.readCrosshair((crosshair) => {
+            this.hostCrosshair = crosshair;
+            if (!crosshair) Console.Log("> EXPORT TO CSAFAP: your crosshair could not be read completely, so the pictures keep it.");
+        });
     }
 
     protected onClose() {
@@ -9523,12 +9540,13 @@ class CsafapExportMenu extends ToolbarSubmenu {
         ConsoleUtil.hostCommand("cl_draw_only_deathnotices 1");
         ConsoleUtil.hostCommand("r_show_build_info 0");
         if (SETTINGS.show_spread.value) cvars.applyShowSpread(false);
+        recoilCrosshair.setBack();
         this.hudOff = CSAFAP_STEPS[this.index].key === "result";
         if (this.hudOff) {
             for (const command of ["cl_drawhud 0", "r_drawviewmodel 0"]) ConsoleUtil.hostCommand(command);
             this.hideHost();
         }
-        this.ownCrosshair = this.hudOff ? null : crosshairReader.crosshair;
+        this.ownCrosshair = this.hudOff ? null : this.hostCrosshair;
         if (this.ownCrosshair) CsafapExportMenu.setCrosshair(this.photoCrosshair());
         Console.ServerCommand("+photomode");
     }
@@ -9547,7 +9565,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
         this.hiddenPawn = null;
     }
 
-    /** `name value` commands, in this order (the screen height first). */
+    /** `name value` commands, in this order (the screen height last). */
     private static setCrosshair(commands: string[]) {
         for (const command of commands) ConsoleUtil.hostCommand(command);
     }
@@ -9592,7 +9610,7 @@ class CsafapExportMenu extends ToolbarSubmenu {
         ConsoleUtil.hostCommand(`r_show_build_info ${this.buildInfoShown ? 1 : 0}`);
         if (SETTINGS.show_spread.value) cvars.applyShowSpread(true);
         const own = this.ownCrosshair;
-        if (own) CsafapExportMenu.setCrosshair(CsafapExportMenu.CROSSHAIR.split(";").map(c => c.split(" ")[0]).map(name => `${name} ${own.get(name)}`));
+        if (own) CsafapExportMenu.setCrosshair(Object.values(CROSSHAIR_CVARS).map(cvar => `${cvar.name} ${own.get(cvar)}`));
         this.ownCrosshair = null;
         if (this.hudOff) {
             for (const command of ["cl_drawhud 1", "r_drawviewmodel 1"]) ConsoleUtil.hostCommand(command);
@@ -9935,147 +9953,310 @@ class HudClickRouter {
     }
 }
 
+/** A client cvar CvarReader reads: the whole numbers it may have and the command that answers (one character keeps the lines short). */
+type ClientCvar = { readonly name: string, readonly values: readonly number[], readonly answer: string };
+type CvarValues = ReadonlyMap<ClientCvar, number>;
+type CvarRead = {
+    cvars: readonly ClientCvar[], done: (values: CvarValues) => void, values: Map<ClientCvar, number>,
+    /** Lines to send, answers to come, ticks until those that don't come are given up. */
+    lines: string[], answersLeft: number, ticksLeft: number,
+    /** Asked for every value, not only for those seen before. */
+    isInFull: boolean,
+};
+
 /**
- * Reads the host's crosshair (CROSSHAIR_CVARS) when EXPORT TO CSAFAP opens, for photo mode. Scripts can't read client cvars,
- * so `toggle <cvar> ";ɭ <t>" v1 ";<answer> v1" v2 ...` does: the entry after the current value runs the cvar's answer with
- * it (a value that isn't listed runs MISS_COMMAND, the cvar keeps it). Numbers in answers are base 36 (shorter); BATCH_BYTES
- * go out a tick, the Console log channel quiet meanwhile unless debug mode is on.
+ * Reads client cvars of the host. Scripts can't, but `toggle <cvar> ";<miss>" 0 ";<answer> 0" 1 ";<answer> 1" ...` runs the entry
+ * after the current value as a command, or the first one if the value isn't listed. Numbers in answers are base 36 (shorter). A cvar
+ * is asked for the values it had in earlier reads first: one line instead of up to 137.
  */
-class CrosshairReader {
-    /** Answers a toggle that doesn't list the cvar's value, with the toggle's number. */
+class CvarReader {
     static readonly MISS_COMMAND = "ɭ";
     /** Arguments a console line holds at most. */
     private static readonly MAX_ARGS = 64;
-    /** The game ran the first 67 toggles (33,155 bytes) sent in one tick and dropped the rest: about half of that per tick. */
+    /** The game ran the first 33,155 bytes of a tick's lines and dropped the rest: about half of that per tick. */
     private static readonly BATCH_BYTES = 16000;
-    /** No answer for this long after the last batch: what came back is all there is. */
-    private static readonly TIMEOUT_TICKS = 128;
+    /** Without all answers this long after the last line, what came back is all there is. */
+    private static readonly TIMEOUT_TICKS = 32;
+    /** The Console log channel is quiet (ConsoleUtil.setLogQuiet) until this long after the last line. */
+    private static readonly QUIET_TICKS = 8;
+    /** The first one runs, the others wait. */
+    private readonly reads: CvarRead[] = [];
+    /** The values each cvar had so far. */
+    private readonly seen = new Map<ClientCvar, Set<number>>();
+    private quietTicksLeft = 0;
 
-    private running = false;
-    private toggles: CrosshairToggle[] = [];
-    /** The next toggle to send. */
-    private next = 0;
-    private answered = new Set<number>();
-    /** Ticks since the first batch, the tick of the last batch and of the last answer. */
-    private ticks = 0;
-    private lastBatchTick = 0;
-    private lastAnswerTick = 0;
-    private values: (string | undefined)[] = [];
-    /** The Console log channel was quieted for this read. */
-    private quieted = false;
-    /** The host's crosshair from the last read, by cvar; null while reading or when a cvar wasn't found. */
-    crosshair: Map<string, string> | null = null;
-
-    /** The toggles that read every cvar of CROSSHAIR_CVARS. */
-    static buildToggles(): CrosshairToggle[] {
-        const toggles: CrosshairToggle[] = [];
-        CROSSHAIR_CVARS.forEach(([name, min, max, answer], cvar) => {
-            let value = min;
-            while (value <= max) {
-                const from = value;
-                let line = `toggle ${name} ";${CrosshairReader.MISS_COMMAND} ${toggles.length.toString(36)}"`;
-                let bytes = TextUtil.byteLength(line);
-                let args = 3;
-                while (value <= max) {
-                    const pair = ` ${value} ";${answer} ${value.toString(36)}"`;
-                    const pairBytes = TextUtil.byteLength(pair);
-                    if (args + 2 > CrosshairReader.MAX_ARGS || bytes + pairBytes > ConsoleUtil.MAX_COMMAND_LENGTH) break;
-                    line += pair;
-                    bytes += pairBytes;
-                    args += 2;
-                    value++;
-                }
-                toggles.push({ line, bytes, cvar, from, to: value - 1 });
-            }
-        });
-        return toggles;
+    /** `done` gets the values some ticks later, without those that aren't listed. */
+    read(cvars: readonly ClientCvar[], done: (values: CvarValues) => void) {
+        this.reads.push({ cvars, done, values: new Map(), lines: [], answersLeft: 0, ticksLeft: 0, isInFull: false });
+        if (this.reads.length === 1) this.ask(cvars);
     }
 
-    /** Starts a read (one that runs goes on). */
-    read() {
-        if (this.running) return;
-        this.running = true;
-        this.crosshair = null;
-        this.toggles = CrosshairReader.buildToggles();
-        this.next = 0;
-        this.answered.clear();
-        this.values = CROSSHAIR_CVARS.map(() => undefined);
-        this.ticks = 0;
-        this.lastAnswerTick = 0;
-        this.quieted = !SETTINGS.debugmode.value;
-        if (this.quieted) ConsoleUtil.setLogQuiet(true);
+    /** The host's crosshair; null if one of its values isn't listed (`missing`: the cvars' names). */
+    readCrosshair(done: (crosshair: CvarValues | null, missing: string[]) => void) {
+        const cvars = Object.values(CROSSHAIR_CVARS);
+        this.read(cvars, (values) => {
+            const missing = cvars.filter(cvar => !values.has(cvar)).map(cvar => cvar.name);
+            done(missing.length === 0 ? values : null, missing);
+        });
+    }
+
+    /** Sends the lines about `cvars` for the first read. */
+    private ask(cvars: readonly ClientCvar[]) {
+        const read = this.reads[0];
+        read.lines = cvars.flatMap(cvar => CvarReader.linesOf(cvar, (read.isInFull ? undefined : this.seen.get(cvar)) ?? cvar.values));
+        read.answersLeft = read.lines.length;
+        read.ticksLeft = CvarReader.TIMEOUT_TICKS;
         this.sendBatch();
     }
 
-    /** The next toggles, up to BATCH_BYTES (at least one). */
-    private sendBatch() {
-        let bytes = 0;
-        while (this.next < this.toggles.length) {
-            const toggle = this.toggles[this.next];
-            if (bytes > 0 && bytes + toggle.bytes > CrosshairReader.BATCH_BYTES) break;
-            bytes += toggle.bytes;
-            Console.ServerCommand(toggle.line);
-            this.next++;
+    private static linesOf(cvar: ClientCvar, values: Iterable<number>): string[] {
+        // An on/off cvar has both its values listed, and the game prints an error for what it can't take as one.
+        const isSwitch = cvar.values.length === 2;
+        const start = isSwitch ? `toggle ${cvar.name}` : `toggle ${cvar.name} ";${CvarReader.MISS_COMMAND}"`;
+        const startBytes = TextUtil.byteLength(start);
+        const lines: string[] = [];
+        let line = start, bytes = startBytes, args = 3;
+        for (const value of isSwitch ? cvar.values : values) {
+            const pair = ` ${value} ";${cvar.answer} ${value.toString(36)}"`;
+            const pairBytes = TextUtil.byteLength(pair);
+            if (args + 2 > CvarReader.MAX_ARGS || bytes + pairBytes > ConsoleUtil.MAX_COMMAND_LENGTH) {
+                lines.push(line);
+                line = start;
+                bytes = startBytes;
+                args = 3;
+            }
+            line += pair;
+            bytes += pairBytes;
+            args += 2;
         }
-        this.lastBatchTick = this.ticks;
+        return [...lines, line];
     }
 
-    /** The cvar's answer: it has this value (base 36; its toggle is the one listing it). */
-    onValue(cvar: number, arg: string) {
-        const value = parseInt(arg, 36);
-        if (!this.running || Number.isNaN(value)) return;
-        this.values[cvar] = String(value);
-        this.answer(this.toggles.findIndex(t => t.cvar === cvar && t.from <= value && value <= t.to));
+    /** The first read's next lines, up to BATCH_BYTES. */
+    private sendBatch() {
+        if (this.quietTicksLeft === 0) ConsoleUtil.setLogQuiet(true);
+        this.quietTicksLeft = CvarReader.QUIET_TICKS;
+        const { lines } = this.reads[0];
+        for (let bytes = 0; lines.length > 0 && bytes + ConsoleUtil.MAX_COMMAND_LENGTH <= CvarReader.BATCH_BYTES;) {
+            const line = lines.shift()!;
+            bytes += TextUtil.byteLength(line);
+            Console.ServerCommand(line);
+        }
     }
 
-    /** MISS_COMMAND <toggle> (base 36): the cvar's value isn't in that toggle. */
-    onMiss(toggle: string) {
-        if (this.running) this.answer(parseInt(toggle, 36));
+    /** A line's answer: the cvar has this value; without one (MISS_COMMAND): it isn't in that line. */
+    onAnswer(cvar?: ClientCvar, value = "") {
+        const read = this.reads[0];
+        if (!read) return;
+        read.answersLeft--;
+        if (!cvar) return;
+        const n = parseInt(value, 36);
+        read.values.set(cvar, n);
+        this.seen.set(cvar, (this.seen.get(cvar) ?? new Set()).add(n));
     }
 
-    /** Every tick: the next batch; gives up TIMEOUT_TICKS after the last one. */
+    /** Once per tick. */
     update() {
-        if (!this.running) return;
-        this.ticks++;
-        if (this.next < this.toggles.length) this.sendBatch();
-        else if (this.ticks - this.lastBatchTick >= CrosshairReader.TIMEOUT_TICKS) this.finish();
-    }
-
-    private answer(toggle: number) {
-        if (toggle < 0 || toggle >= this.toggles.length) return;
-        this.answered.add(toggle);
-        this.lastAnswerTick = this.ticks;
-        if (this.answered.size === this.toggles.length) this.finish();
-    }
-
-    private finish() {
-        this.running = false;
-        if (this.quieted) ConsoleUtil.setLogQuiet(false);
-        const crosshair = new Map<string, string>();
-        const missing: string[] = [];
-        CROSSHAIR_CVARS.forEach(([name, min, max], i) => {
-            const value = this.values[i] ?? (name === "cl_crosshair_gap" ? "0" : undefined);
-            if (this.values[i] === undefined) missing.push(`${name} (not ${min}-${max}${value !== undefined ? `, ${value} used` : ""})`);
-            if (value !== undefined) crosshair.set(name, value);
-        });
-        const complete = crosshair.size === CROSSHAIR_CVARS.length;
-        this.crosshair = complete ? crosshair : null;
-        if (!complete) Console.Log("> EXPORT TO CSAFAP: your crosshair could not be read completely, so the pictures keep it.");
-        if (!SETTINGS.debugmode.value) return;
-        const debug = (text: string) => ConsoleUtil.debug(`[crosshair] ${text}`);
-        const bytes = this.toggles.reduce((n, t) => n + t.bytes, 0);
-        debug(`${this.toggles.length} toggles (${bytes} bytes) sent over ${this.lastBatchTick + 1} ticks, `
-            + `${this.answered.size} answered, the last ${this.lastAnswerTick} ticks after the first batch.`);
-        CROSSHAIR_CVARS.forEach(([name], i) => debug(`${name} = ${this.values[i] ?? "(not read)"}`));
-        const silent = this.toggles.filter((_, i) => !this.answered.has(i)).map(t => `${CROSSHAIR_CVARS[t.cvar][0]} ${t.from}-${t.to}`);
-        if (silent.length > 0) debug(`no answer from the toggles for ${silent.join(", ")}`);
-        if (missing.length > 0) debug(`not found: ${missing.join(", ")}`);
-        if (crosshair.size > 0) Console.ServerCommand(`echoln "${[...crosshair].map(([name, value]) => `${name} ${value}`).join(";")}"`);
+        if (this.quietTicksLeft > 0 && --this.quietTicksLeft === 0) ConsoleUtil.setLogQuiet(false);
+        const read = this.reads[0];
+        if (!read) return;
+        if (read.lines.length > 0) { this.sendBatch(); return; }
+        if (read.answersLeft > 0 && --read.ticksLeft > 0) return;
+        const changed = read.isInFull ? [] : read.cvars.filter(cvar => !read.values.has(cvar) && this.seen.has(cvar));
+        if (changed.length > 0) {
+            read.isInFull = true;
+            this.ask(changed);
+            return;
+        }
+        this.reads.shift();
+        if (this.reads.length > 0) this.ask(this.reads[0].cvars);
+        ConsoleUtil.debug(`[cvars] ${read.cvars.map(cvar => `${cvar.name} ${read.values.get(cvar) ?? "(not read)"}`).join("; ")}`);
+        read.done(read.values);
     }
 }
 
-/** One toggle of CrosshairReader: it lists the values from..to of CROSSHAIR_CVARS[cvar]; `bytes`: its line's. */
-type CrosshairToggle = { line: string, bytes: number, cvar: number, from: number, to: number };
+/** cl_crosshairstyle: only a dot. */
+const DOT_STYLE = 6;
+/**
+ * The cvars of the host's crosshair (fill: its bars and dot, line: their outline). Sizes are pixels of a `height` high screen, the
+ * game scales them to the host's. EXPORT TO CSAFAP sets all back in this order: the sizes change the height, so it comes last.
+ */
+const CROSSHAIR_CVARS = {
+    outline:   { name: "cl_crosshair_drawoutline",   values: [0, 1, 2],                 answer: "ɒ" },
+    gap:       { name: "cl_crosshair_gap",           values: MathUtil.range(-100, 100), answer: "ɘ" },
+    length:    { name: "cl_crosshair_length",        values: MathUtil.range(0, 255),    answer: "ɚ" },
+    recoil:    { name: "cl_crosshair_recoil",        values: [0, 1],                    answer: "ɜ" },
+    tStyle:    { name: "cl_crosshair_t",             values: [0, 1],                    answer: "ɝ" },
+    thickness: { name: "cl_crosshair_thickness",     values: MathUtil.range(0, 32),     answer: "ɞ" },
+    fillAlpha: { name: "cl_crosshaircolor_a",        values: MathUtil.range(0, 255),    answer: "ɟ" },
+    fillBlue:  { name: "cl_crosshaircolor_b",        values: MathUtil.range(0, 255),    answer: "ɡ" },
+    fillGreen: { name: "cl_crosshaircolor_g",        values: MathUtil.range(0, 255),    answer: "ɢ" },
+    fillRed:   { name: "cl_crosshaircolor_r",        values: MathUtil.range(0, 255),    answer: "ɤ" },
+    dot:       { name: "cl_crosshairdot",            values: [0, 1],                    answer: "ɥ" },
+    lineAlpha: { name: "cl_crosshairoutline_a",      values: MathUtil.range(0, 255),    answer: "ɦ" },
+    lineBlue:  { name: "cl_crosshairoutline_b",      values: MathUtil.range(0, 255),    answer: "ɧ" },
+    lineGreen: { name: "cl_crosshairoutline_g",      values: MathUtil.range(0, 255),    answer: "ɪ" },
+    lineRed:   { name: "cl_crosshairoutline_r",      values: MathUtil.range(0, 255),    answer: "ɫ" },
+    style:     { name: "cl_crosshairstyle",          values: MathUtil.range(0, 9),      answer: "ɬ" },
+    height:    { name: "cl_crosshair_screen_height", values: MathUtil.range(240, 4320), answer: "ɐ" },
+} satisfies Record<string, ClientCvar>;
+
+/** A copy of the host's crosshair in the middle of the screen (css: gen_crosshair.py): a dot if it is one, else a static cross whatever its style is. */
+class CrosshairCopy {
+    private static readonly PANEL = "pu_crosshair";
+    private static readonly HUD_HEIGHT = 1080;
+    /** css: the last step of the gap and the length, of the thickness, of its part left of the middle, of a color channel, of the opacity. */
+    private static readonly LAST_SIZE = 127;
+    private static readonly LAST_THICKNESS = 63;
+    private static readonly LAST_BEFORE = 31;
+    private static readonly LAST_COLOR = 31;
+    private static readonly LAST_FADE = 15;
+
+    show(layout: HudLayout, shown: boolean) { hudLayouts.setCachedHostClass(layout, CrosshairCopy.PANEL, "Hidden", !shown); }
+
+    /** `screenHeight`: of the host's screen, in pixels. */
+    draw(layout: HudLayout, values: CvarValues, screenHeight: number) {
+        const C = CrosshairCopy;
+        const get = (key: keyof typeof CROSSHAIR_CVARS) => values.get(CROSSHAIR_CVARS[key])!;
+        const flags = (panelId: string, name: string, step: number, last: number) =>
+            hudLayouts.setCachedHostFlags(layout, panelId, `PuCrosshair${name}--b`, MathUtil.clamp(step, 0, last));
+        const onScreen = (key: "gap" | "length" | "thickness") => Math.round(get(key) * screenHeight / get("height"));
+        // Twice the HUD pixels: whole ones if the game rounds them to this many pixels again, else a third more (one step).
+        const steps = (pixels: number) => {
+            const size = pixels * C.HUD_HEIGHT / screenHeight, whole = Math.round(size);
+            return Math.round(whole * screenHeight / C.HUD_HEIGHT) === pixels ? 2 * whole : 2 * Math.floor(size) + 1;
+        };
+        const isNone = get("thickness") === 0, thickness = Math.max(1, onScreen("thickness")), length = onScreen("length");
+        // The middle of an odd one is the pixel left of and over the middle of the screen. The gap counts from the middle, the bars never overlap.
+        const before = Math.ceil(thickness / 2);
+        flags(C.PANEL, "Thickness", steps(thickness), C.LAST_THICKNESS);
+        flags(C.PANEL, "Before", steps(before), C.LAST_BEFORE);
+        flags(C.PANEL, "Gap", steps(Math.max(onScreen("gap"), before)), C.LAST_SIZE);
+        flags(C.PANEL, "Length", steps(length), C.LAST_SIZE);
+        const isDot = get("style") === DOT_STYLE;
+        const classes = {
+            Odd: thickness % 2 === 1,
+            Fine: steps(1) === 1,
+            NoLine: get("outline") === 0,
+            HalfLine: get("outline") === 2,
+            NoBars: isNone || isDot || length === 0,
+            NoDot: isNone || (!isDot && get("dot") === 0),
+            NoTop: get("tStyle") === 1,
+        };
+        for (const [cls, on] of Object.entries(classes)) hudLayouts.setCachedHostClass(layout, C.PANEL, cls, on);
+        for (const layer of ["fill", "line"] as const) {
+            const panelId = `${C.PANEL}_${layer}`;
+            flags(panelId, "Fade", Math.round((1 - get(`${layer}Alpha`) / 255) * C.LAST_FADE), C.LAST_FADE);
+            for (const color of ["Red", "Green", "Blue"] as const) {
+                flags(`${panelId}_${color.toLowerCase()}`, color, Math.round(get(`${layer}${color}`) * C.LAST_COLOR / 255), C.LAST_COLOR);
+            }
+        }
+    }
+}
+
+/**
+ * show_spread: while the host shoots, its crosshair follows the recoil, and with it the game's spread circle; the crosshair itself is
+ * hidden and the HUD shows a copy of it in the center. The game saves the crosshair's cvars in the host's config: they are only changed
+ * from the first shot until HOLD_TICKS after the last one, and what is set back is read right before.
+ */
+class RecoilCrosshair {
+    /** Until the recoil has settled: after half of it the circle would still jump 40 px to the center. */
+    private static readonly HOLD_TICKS = 32;
+    /** The HUD shows a change this many ticks after a cvar does: the copy comes before the crosshair goes, and goes after it is back. */
+    private static readonly HUD_DELAY_TICKS = 3;
+    /** Off every screen. `crosshair 0` hides the spread circle too. */
+    private static readonly HIDDEN_GAP = 3840;
+    /** In the order they are set back: the gap changes the height to the screen's. */
+    private static readonly CHANGED = [CROSSHAIR_CVARS.gap, CROSSHAIR_CVARS.recoil, CROSSHAIR_CVARS.height];
+    private readonly copy = new CrosshairCopy();
+    private wasOn = false;
+    /** The host's crosshair as it was read last; null: not read, or one of its values isn't listed. */
+    private crosshair: CvarValues | null = null;
+    /** The host's screen's, read once the gap has changed; null: not yet, the one the crosshair was made for is taken. */
+    private screenHeight: number | null = null;
+    /** starting: the copy is there, the crosshair still too. ending: it is back, the copy still there. */
+    private phase: "rest" | "starting" | "changed" | "ending" = "rest";
+    private phaseTick = 0;
+    private lastShotTick = 0;
+    /** The host's values of CHANGED, read at the first shot. */
+    private own: CvarValues | null = null;
+
+    /** Not in EXPORT TO CSAFAP's photo mode: it has a crosshair of its own. */
+    private get isOn(): boolean { return SETTINGS.show_spread.value && !hudLayouts.photoHidden; }
+
+    private enter(phase: typeof this.phase) {
+        this.phase = phase;
+        this.phaseTick = StrafeGraph.tickNow();
+    }
+
+    /** The settings window opens, or the setting was switched on: the copy will show the crosshair as it is now. */
+    read() {
+        this.setBack();
+        if (!this.isOn) return;
+        cvarReader.readCrosshair((crosshair, missing) => {
+            this.crosshair = crosshair;
+            if (!crosshair) Console.Log(`> Show spread: your crosshair can't be copied (${missing.join(", ")}), the circle stays around it.`);
+        });
+    }
+
+    /** Sniper rifles and scopes have no crosshair to copy. */
+    onGunFire(weapon: CSWeaponBase) {
+        const pawn = players.getHostPawn();
+        if (!pawn || weapon.GetOwner() !== pawn || !this.isOn || !this.crosshair) return;
+        if (pawn.IsScoped() || weapon.GetData().GetType() === CSWeaponType.SNIPER_RIFLE) return;
+        this.lastShotTick = StrafeGraph.tickNow();
+        if (this.phase !== "rest" && this.phase !== "ending") return;
+        this.enter("starting");
+        this.drawCopy();
+        this.own = null;
+        cvarReader.read(RecoilCrosshair.CHANGED, (values) => { this.own = values; });
+    }
+
+    /** Once per tick, during a lineup scan too. */
+    update() {
+        const layout = hudLayouts.getLayout();
+        if (!layout) {
+            this.setBack();
+            return;
+        }
+        if (this.isOn && !this.wasOn) this.read();
+        this.wasOn = this.isOn;
+        const now = StrafeGraph.tickNow();
+        const isOver = now - this.lastShotTick >= RecoilCrosshair.HOLD_TICKS;
+        const isShownByNow = now - this.phaseTick >= RecoilCrosshair.HUD_DELAY_TICKS;
+        if (this.phase === "starting" && isOver) this.enter("rest");
+        else if (this.phase === "starting" && isShownByNow && this.own?.size === RecoilCrosshair.CHANGED.length) this.hide();
+        else if (this.phase === "changed" && isOver) this.setBack();
+        else if (this.phase === "ending" && isShownByNow) this.enter("rest");
+        this.copy.show(layout, this.phase !== "rest");
+    }
+
+    /** The host gets its own crosshair back, if it is changed. */
+    setBack() {
+        if (this.phase === "starting") this.enter("rest");
+        if (this.phase !== "changed") return;
+        for (const cvar of RecoilCrosshair.CHANGED) ConsoleUtil.hostCommand(`${cvar.name} ${this.own!.get(cvar)!}`);
+        this.enter("ending");
+    }
+
+    /** Only the copy is left, and the circle follows the recoil. */
+    private hide() {
+        ConsoleUtil.hostCommand(`${CROSSHAIR_CVARS.gap.name} ${RecoilCrosshair.HIDDEN_GAP}`);
+        ConsoleUtil.hostCommand(`${CROSSHAIR_CVARS.recoil.name} 1`);
+        this.enter("changed");
+        cvarReader.read([CROSSHAIR_CVARS.height], (values) => {
+            const height = values.get(CROSSHAIR_CVARS.height);
+            if (height === undefined || height === this.screenHeight) return;
+            this.screenHeight = height;
+            this.drawCopy();
+        });
+    }
+
+    private drawCopy() {
+        const layout = hudLayouts.getLayout();
+        if (layout) this.copy.draw(layout, this.crosshair!, this.screenHeight ?? this.crosshair!.get(CROSSHAIR_CVARS.height)!);
+    }
+}
 
 /** Registers every console command, grouped by topic. Handlers are small static methods. */
 class ConsoleCommands {
@@ -10090,7 +10271,7 @@ class ConsoleCommands {
         ConsoleCommands.registerToggleCommands();
         ConsoleCommands.registerExecuteCommands();
         ConsoleCommands.registerSettingsCommand();
-        ConsoleCommands.registerCrosshairCommand();
+        ConsoleCommands.registerCvarAnswers();
         ConsoleCommands.registerUiCommands();
         ConsoleCommands.registerCleanupCommands();
         ConsoleCommands.registerHelpCommand();
@@ -10198,12 +10379,14 @@ class ConsoleCommands {
 
     private static registerSettingsCommand() {
         commands.registerCommand("settings", ConsoleCommands.settingsCommand);
-        commands.registerCommand(Cvars.SPREAD_ANSWER, (argStr) => cvars.onShowSpread(argStr.trim()));
     }
 
-    private static registerCrosshairCommand() {
-        CROSSHAIR_CVARS.forEach(([, , , answer], i) => commands.registerCommand(answer, (argStr) => crosshairReader.onValue(i, argStr.trim())));
-        commands.registerCommand(CrosshairReader.MISS_COMMAND, (argStr) => crosshairReader.onMiss(argStr.trim()));
+    /** What CvarReader's toggles run. */
+    private static registerCvarAnswers() {
+        commands.registerCommand(CvarReader.MISS_COMMAND, () => cvarReader.onAnswer());
+        for (const cvar of [Cvars.SPREAD, Cvars.DECALS, ...Object.values(CROSSHAIR_CVARS)]) {
+            commands.registerCommand(cvar.answer, (argStr) => cvarReader.onAnswer(cvar, argStr));
+        }
     }
 
     private static registerCleanupCommands() {
@@ -10507,6 +10690,9 @@ class ConsoleCommands {
         hudLayouts.removeLayout();
         strafeGraphs.removeLayouts();
         if (SETTINGS.show_spread.value) cvars.applyShowSpread(false);
+        if (!SETTINGS.show_game_decals.value) cvars.applyGameDecals(true);
+        recoilCrosshair.setBack();
+        impacts.clear();
         markers.reset();
 
         menuInput.updateNav();
@@ -11159,12 +11345,26 @@ class StrafeGraph {
     }
 
     /** The game's tick: a sample's number. */
-    private static tickNow(): number { return Math.round(Instance.GetGameTime() * StrafeGraph.TICKS_PER_SECOND); }
+    static tickNow(): number { return Math.round(Instance.GetGameTime() * StrafeGraph.TICKS_PER_SECOND); }
 
-    /** Whether the subject landed less than the gun's recovery time before tick `tick` (LAND_RECOVERY). */
-    private isLanding(gun: string | null, tick: number): boolean {
+    /** Whether a landing at tick `landedAt` (null: none) is less than the gun's recovery time before `tick` (LAND_RECOVERY). */
+    private static isLanding(gun: string | null, landedAt: number | null, tick: number): boolean {
         const recovery = gun ? StrafeGraph.LAND_RECOVERY[gun] ?? 0 : 0;
-        return this.landedAt !== null && tick - this.landedAt < recovery * StrafeGraph.TICKS_PER_SECOND;
+        return landedAt !== null && tick - landedAt < recovery * StrafeGraph.TICKS_PER_SECOND;
+    }
+
+    /** Slow enough for an accurate shot. `top`: the gun's top speed. */
+    private static isSlow(speed: number, top: number): boolean {
+        return speed <= top * StrafeGraph.ACCURATE_SHARE + StrafeGraph.ACCURATE_SLACK;
+    }
+
+    /** Whether a shot is accurate, as the graph marks it (null: a gun without a limit, no mark). `landedAt`: the tick the shooter landed last. */
+    static rateShot(shooter: CSPlayerPawn, weapon: CSWeaponBase, landedAt: number | null): boolean | null {
+        const gun = weapons.dataName(weapon);
+        const top = StrafeGraph.topOf(shooter, gun);
+        if (top === null) return null;
+        return StrafeGraph.isSlow(StrafeGraph.speedOf(shooter), top) && shooter.GetGroundEntity() !== undefined
+            && !StrafeGraph.isLanding(gun, landedAt, StrafeGraph.tickNow());
     }
 
     /** A shot of the subject with a gun that has a limit: kept for the next sample, which gets its mark. */
@@ -11177,7 +11377,7 @@ class StrafeGraph {
         this.pendingShot = {
             speed: StrafeGraph.speedOf(subject),
             onGround: subject.GetGroundEntity() !== undefined,
-            landing: this.isLanding(name, tick),
+            landing: StrafeGraph.isLanding(name, this.landedAt, tick),
             hit: this.hitAt === tick,
         };
     }
@@ -11275,11 +11475,11 @@ class StrafeGraph {
         this.pendingShot = null;
         const speed = shot ? shot.speed : StrafeGraph.speedOf(subject);
         const onGround = shot ? shot.onGround : subject.GetGroundEntity() !== undefined;
-        const landing = shot ? shot.landing : this.isLanding(gun, tick);
+        const landing = shot ? shot.landing : StrafeGraph.isLanding(gun, this.landedAt, tick);
         const scale = StrafeGraph.scaleOf(top, gun);
         const drawScale = fresh ? scale : this.prevScale ?? scale;
         this.prevScale = scale;
-        const slow = speed <= drawScale * StrafeGraph.ACCURATE_SHARE + StrafeGraph.ACCURATE_SLACK;
+        const slow = StrafeGraph.isSlow(speed, drawScale);
         const level = StrafeGraph.levelOf(speed, drawScale, slow);
         const limited = top !== null;
         const accurate = (slow || !limited) && onGround && !landing;
@@ -11561,6 +11761,209 @@ class StrafeGraphs {
 
     /** A lineup scan starts, or shutdown. */
     removeLayouts() { this.forEach(graph => graph.removeLayout()); }
+}
+
+/** Where a shot hit. */
+/** The hits that get a dot. */
+type Shot = { hits: Vec3[], accurate: boolean, onPlayer: boolean };
+type Rgb = readonly [r: number, g: number, b: number];
+
+/**
+ * A glowing dot in the world: everybody sees it, also through walls. It is the game's player ping effect with another picture, so it
+ * needs no files of our own. The game draws that effect with one picture at a time: all dots have to use the same.
+ */
+class ImpactDot {
+    private static readonly EFFECT = "particles/overhead_icon_fx/player_ping_flash_outline.vpcf";
+    private static readonly PICTURE = "materials/particle/particle_flares/particle_flare_001.vtex";
+    /** Loaded for everybody at the map start: the effect, and one that brings PICTURE along. */
+    static readonly RESOURCES: readonly string[] = [ImpactDot.EFFECT, "particles/ambient_fx/aircraft_navgreen.vpcf"];
+    /** The effect draws it this far above its entity (u). */
+    private static readonly ABOVE = 9;
+    /** It starts 2 ticks after its move (START_DELAY, s): by then the players' games know its new place. */
+    private static readonly START_TICKS = 2;
+    private static readonly START_DELAY = 0.03;
+    private static readonly TICKS_PER_SECOND = 64;
+    private static readonly MIN_TICKS_BETWEEN = 4.5;
+    private static made = 0;
+    private readonly name = `pu_impact_${ImpactDot.made++}`;
+    /** Looked up again when it is gone. */
+    private entity: Entity | undefined;
+    /** null: it is off. */
+    private color: Rgb | null = null;
+    private brightness = 0;
+    private fullTicksLeft = 0;
+    private fadeTicks = 0;
+
+    /** None while it is on its way (ent_create), and after a new round. */
+    find(): Entity | undefined {
+        if (!players.isValidEnt(this.entity)) this.entity = EntityUtil.findByName(this.name);
+        return this.entity;
+    }
+
+    create() {
+        this.color = null;
+        Console.ServerCommand(`ent_create env_particle_glow { targetname "${this.name}" effect_name "${ImpactDot.EFFECT}" effect_textureOverride "${ImpactDot.PICTURE}" start_active 0 }`);
+    }
+
+    show({ x, y, z }: Vec3, color: Rgb) {
+        const entity = this.find();
+        if (!entity) return;
+        this.stop();
+        entity.Teleport({ position: { x, y, z: z - ImpactDot.ABOVE } });
+        this.color = color;
+        this.brightness = 1;
+        this.fullTicksLeft = ImpactDot.START_TICKS + SETTINGS.impact_stay.value * ImpactDot.TICKS_PER_SECOND;
+        this.fadeTicks = SETTINGS.impact_fade.value * ImpactDot.TICKS_PER_SECOND;
+        this.sendColor(color, ImpactDot.START_DELAY);
+        this.send("Start", undefined, ImpactDot.START_DELAY);
+    }
+
+    /** So many a player needs: with the fastest guns, a bullet hits every MIN_TICKS_BETWEEN ticks while the older dots still fade out. */
+    static countNeeded(): number {
+        const busyTicks = ImpactDot.START_TICKS + SETTINGS.impact_trail.value * ImpactDot.TICKS_PER_SECOND + 1;
+        return 1 + Math.ceil(busyTicks / ImpactDot.MIN_TICKS_BETWEEN);
+    }
+
+    /** The next bullet has hit: it fades out from when that one's dot is there. */
+    giveWay() {
+        this.fullTicksLeft = Math.min(this.fullTicksLeft, ImpactDot.START_TICKS);
+        this.fadeTicks = SETTINGS.impact_trail.value * ImpactDot.TICKS_PER_SECOND;
+    }
+
+    /** Once per tick. */
+    update() {
+        if (!this.color) return;
+        if (this.fullTicksLeft >= 1) {
+            this.fullTicksLeft--;
+            return;
+        }
+        this.brightness -= 1 / this.fadeTicks;
+        if (this.brightness > 0.01) this.sendColor(this.color);
+        else this.stop();
+    }
+
+    remove() { this.send("Kill"); }
+
+    private stop() {
+        if (this.color) this.send("DestroyImmediately");
+        this.color = null;
+    }
+
+    /** The effect only adds light: a darker dot is a fainter one. */
+    private sendColor(color: Rgb, delay?: number) { this.send("SetControlPoint", `1: ${color.map(c => Math.round(c * this.brightness)).join(" ")}`, delay); }
+
+    private send(input: string, value?: string, delay?: number) { EntityUtil.fireByName(this.name, input, { value, delay }); }
+}
+
+/**
+ * A player's or bot's dots, where its bullets hit: green for an accurate shot, red for an inaccurate one. The last one stays
+ * (impact_stay), then it fades out (impact_fade). When the next bullet hits first, it fades out from there on, over impact_trail.
+ */
+class PlayerImpacts {
+    private static readonly GREEN: Rgb = [12, 255, 30];
+    private static readonly RED: Rgb = [255, 18, 18];
+    /** The effects are looked up this often: a new round removes them. Sooner when their number changes, but not before they are there. */
+    private static readonly LOOKUP_SECONDS = 1;
+    private static readonly RESIZE_SECONDS = 0.1;
+    /** impact_mode ALL: enough dots for this many hits a shot (walls), one after the other; or for all pellets of a shotgun's. */
+    private static readonly HITS_PER_SHOT = 4;
+    /** They take turns, the last shot's first. */
+    private readonly dots: ImpactDot[] = [];
+    private lookedUpAt = -Infinity;
+    /** The shot since the last tick. */
+    private shot: Shot | null = null;
+    /** The tick of the last landing (null: none seen). */
+    private landedAt: number | null = null;
+
+    /** Double brightness: two dots in the same place, their light adds up. */
+    private static dotsPerHit(): number { return SETTINGS.impact_double_brightness.value ? 2 : 1; }
+    private static mode() { return IMPACT_MODES[SETTINGS.impact_mode.value]; }
+
+    private static countNeeded(): number {
+        const hits = PlayerImpacts.mode() === "ALL" ? PlayerImpacts.HITS_PER_SHOT : 1;
+        return PlayerImpacts.dotsPerHit() * hits * ImpactDot.countNeeded();
+    }
+
+    /** Time to look the effects up again. */
+    isDue(): boolean {
+        const seconds = this.dots.length === PlayerImpacts.countNeeded() ? PlayerImpacts.LOOKUP_SECONDS : PlayerImpacts.RESIZE_SECONDS;
+        return Instance.GetGameTime() - this.lookedUpAt >= seconds;
+    }
+
+    /** Makes the missing effects and removes those too many. */
+    lookUp() {
+        const count = PlayerImpacts.countNeeded();
+        this.lookedUpAt = Instance.GetGameTime();
+        for (const dot of this.dots.splice(count)) dot.remove();
+        while (this.dots.length < count) this.dots.push(new ImpactDot());
+        for (const dot of this.dots) if (!dot.find()) dot.create();
+    }
+
+    /** Once per tick. */
+    update() {
+        if (this.shot) {
+            const { hits, accurate } = this.shot, perHit = PlayerImpacts.dotsPerHit();
+            for (const dot of this.dots) dot.giveWay();
+            for (const hit of hits.slice(0, this.dots.length / perHit)) {
+                const next = this.dots.splice(-perHit);
+                for (const dot of next) dot.show(hit, accurate ? PlayerImpacts.GREEN : PlayerImpacts.RED);
+                this.dots.unshift(...next);
+            }
+            this.shot = null;
+        }
+        for (const dot of this.dots) dot.update();
+    }
+
+    remove() { for (const dot of this.dots) dot.remove(); }
+
+    /** A shot can have several (through a wall, a shotgun), in this order. FIRST: the first one, or the first on a player. */
+    onBulletImpact(shooter: CSPlayerPawn, weapon: CSWeaponBase, position: Vec3, onPlayer: boolean) {
+        const { shot } = this, mode = PlayerImpacts.mode();
+        if (!shot) {
+            const accurate = StrafeGraph.rateShot(shooter, weapon, this.landedAt);
+            if (accurate !== null) this.shot = { hits: [position], accurate, onPlayer };
+        } else if (mode === "ALL") {
+            shot.hits.push(position);
+        } else if (mode === "LAST" || (onPlayer && !shot.onPlayer)) {
+            this.shot = { ...shot, hits: [position], onPlayer };
+        }
+    }
+
+    onPlayerLand() { this.landedAt = StrafeGraph.tickNow(); }
+}
+
+/** show_impacts: the dots of every player and bot. They are in the world: everybody sees everybody's. */
+class Impacts {
+    /** By player slot. */
+    private readonly shooters = new Map<number, PlayerImpacts>();
+
+    /** Once per tick, not during a lineup scan. EXPORT TO CSAFAP's photos have none. */
+    update() {
+        const isOn = SETTINGS.show_impacts.value && hudLayouts.getLayout() !== null && !hudLayouts.photoHidden;
+        const slots = isOn ? players.getValidPlayers().map(c => c.GetPlayerSlot()) : [];
+        for (const slot of slots) if (!this.shooters.has(slot)) this.shooters.set(slot, new PlayerImpacts());
+        for (const [slot, shooter] of this.shooters) {
+            if (slots.includes(slot)) continue;
+            shooter.remove();
+            this.shooters.delete(slot);
+        }
+        // One a tick: the console drops commands when everybody's effects are made at once.
+        [...this.shooters.values()].find(shooter => shooter.isDue())?.lookUp();
+        for (const shooter of this.shooters.values()) shooter.update();
+    }
+
+    onBulletImpact(weapon: CSWeaponBase, position: Vec3, hitEntity: Entity | undefined) {
+        const pawn = weapon.GetOwner();
+        if (pawn) this.shooters.get(players.getPawnSlot(pawn))?.onBulletImpact(pawn, weapon, position, players.isPawn(hitEntity));
+    }
+
+    onPlayerLand(pawn: CSPlayerPawn) { this.shooters.get(players.getPawnSlot(pawn))?.onPlayerLand(); }
+
+    /** A lineup scan starts, or shutdown. */
+    clear() {
+        for (const shooter of this.shooters.values()) shooter.remove();
+        this.shooters.clear();
+    }
 }
 
 /** What a player carries (see Weapons.loadoutOf): kept over a respawn by spectating and by the team switch. */
@@ -12195,7 +12598,8 @@ class GameLoop {
         countdown.update(now);
         replayTransfer.update(now);
         settingsTransfer.update(now);
-        crosshairReader.update();
+        cvarReader.update();
+        recoilCrosshair.update();
         spectator.update(now);
         hudLayouts.logBooks(now);
         grenadeFollow.update(now);
@@ -12232,6 +12636,7 @@ class GameLoop {
         weapons.update(now);
         throwTracker.update();
         floatingTexts.update();
+        impacts.update();
         grenadeHistory.update();
 
         if (pawn && lineupScanner.isWaitingForReference) lineupScanner.catchReferenceThrow(pawn);
@@ -12849,7 +13254,7 @@ class GameEvents {
         GameEvents.registerGrenadeThrow();
         GameEvents.registerPlayerLifecycle();
         GameEvents.registerPlayerDamage();
-        GameEvents.registerStrafeGraphMarks();
+        GameEvents.registerShotsAndJumps();
         GameEvents.registerChat();
         GameEvents.registerBomb();
     }
@@ -12869,11 +13274,18 @@ class GameEvents {
         Instance.OnBombDefuse(() => bombSiteRestorer.respawnSites());
     }
 
-    // ---- shots, jumps and landings: the strafe graph's marks and accuracy ----------------------
-    private static registerStrafeGraphMarks() {
-        Instance.OnGunFire(({ weapon }) => strafeGraphs.forEach(graph => graph.onGunFire(weapon)));
+    // ---- shots, jumps and landings: the strafe graphs, the crosshair of Show spread, the impact dots ----
+    private static registerShotsAndJumps() {
+        Instance.OnGunFire(({ weapon }) => {
+            strafeGraphs.forEach(graph => graph.onGunFire(weapon));
+            recoilCrosshair.onGunFire(weapon);
+        });
+        Instance.OnBulletImpact(({ weapon, position, hitEntity }) => impacts.onBulletImpact(weapon, position, hitEntity));
         Instance.OnPlayerJump(({ player }) => strafeGraphs.forEach(graph => graph.onPlayerJump(player)));
-        Instance.OnPlayerLand(({ player }) => strafeGraphs.forEach(graph => graph.onPlayerLand(player)));
+        Instance.OnPlayerLand(({ player }) => {
+            strafeGraphs.forEach(graph => graph.onPlayerLand(player));
+            impacts.onPlayerLand(player);
+        });
     }
 
     // ---- chat: commands for every player; the replay import takes its file name from here ----
@@ -12930,6 +13342,7 @@ class GameEvents {
             resources: [Flashbangs.BALLOON_MODEL, ...Sounds.customResources()],
             entities: Object.keys(KNIFE_SUBCLASSES),
         });
+        Instance.Precache({ resources: [...ImpactDot.RESOURCES] });
     }
 
     /** Hidden helper entities the script relies on (position preview, beam anchors, duck hint). */
@@ -13094,6 +13507,7 @@ const hudLayouts = new HudLayouts();
 const overlayMover = new OverlayMover();
 const keypressDisplay = new KeypressDisplay();
 const strafeGraphs = new StrafeGraphs();
+const impacts = new Impacts();
 const hudFeed = new HudFeed();
 const floatingTexts = new FloatingTexts();
 const armorMending = new ArmorMending();
@@ -13127,7 +13541,8 @@ const csafapExportMenu = new CsafapExportMenu();
 const TOOLBAR_SUBMENUS: readonly ToolbarSubmenu[] = [
     lineupTargetMenu, lineupScanMenu, lineupResultMenu, grenadeHistoryMenu, grenadeVisualsMenu, replayManageMenu, positionManageMenu, csafapExportMenu,
 ];
-const crosshairReader = new CrosshairReader();
+const cvarReader = new CvarReader();
+const recoilCrosshair = new RecoilCrosshair();
 const grenadeFollow = new GrenadeFollow();
 const targetHints = new TargetHints();
 const propRestorer = new PropRestorer();
