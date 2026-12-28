@@ -2667,7 +2667,7 @@
 
             <!-- ============================ TOOLBAR ============================ -->
             <Panel id="pu_toolbar" class="PuToolbar Hidden">
-                <!-- What the selected category / button does (TOOLBAR_HELP); Hidden while its text is empty -->
+                <!-- What the selected category / button does (TOOLBAR); Hidden while its text is empty -->
                 <Label id="pu_toolbar_help" class="PuToolbar__Help Hidden" text="{s:toolbar_help}" />
                 <Panel class="PuToolbar__Body">
                     <Panel class="PuToolbar__Content">
@@ -3264,34 +3264,80 @@
 
             <!-- ============================ LINEUP: RESULT MENU ============================ -->
             <Panel id="pu_lineup_result" class="PuMenu PuLineupResult">
-                <Label id="pu_lineup_result_title" class="PuMenu__Title" text="{s:lineup_result_title}" />
-                <Panel class="PuMenu__Stack">
-                    <Panel class="PuMenu__Body">
-                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row0" />
-                        <Panel class="PuMenu__Divider" />
-                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row1" />
-                        <Panel class="PuMenu__BgRow PuMenu__BgRow--row2" />
-                    </Panel>
-                    <Panel class="PuMenu__Content">
-                        <Panel id="pu_lineup_result_row_0" class="PuMenu__Row Focused">
-                            <Panel class="PuMenu__ValueCarousel">
-                                <Label id="pu_lineup_result_left" class="PuMenu__Arrow" text="◄" />
-                                <Label class="PuMenu__Value" text="{s:lineup_result_index}" />
-                                <Label id="pu_lineup_result_right" class="PuMenu__Arrow" text="►" />
+                <Panel class="PuLineupResult__Menu">
+                    <Label id="pu_lineup_result_title" class="PuMenu__Title" text="{s:lineup_result_title}" />
+                    <Panel class="PuMenu__Stack">
+                        <Panel class="PuMenu__Body">
+                            <Panel class="PuMenu__BgRow PuMenu__BgRow--row0" />
+                            <Panel class="PuMenu__Divider" />
+                            <Panel class="PuMenu__BgRow PuMenu__BgRow--row1" />
+                            <Panel class="PuMenu__BgRow PuMenu__BgRow--row2" />
+                        </Panel>
+                        <Panel class="PuMenu__Content">
+                            <Panel id="pu_lineup_result_row_0" class="PuMenu__Row Focused">
+                                <Panel class="PuMenu__ValueCarousel">
+                                    <Label id="pu_lineup_result_left" class="PuMenu__Arrow" text="◄" />
+                                    <Label class="PuMenu__Value" text="{s:lineup_result_index}" />
+                                    <Label id="pu_lineup_result_right" class="PuMenu__Arrow" text="►" />
+                                </Panel>
+                            </Panel>
+                            <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
+                            <Panel id="pu_lineup_result_row_1" class="PuMenu__Row PuMenu__Row--cols">
+                                <Label class="PuMenu__ColLabel" text="TIME" />
+                                <Label class="PuMenu__ColLabel" text="ZONE" />
+                                <Label class="PuMenu__ColLabel" text="YAW" />
+                                <Label class="PuMenu__ColLabel" text="PITCH" />
+                            </Panel>
+                            <Panel id="pu_lineup_result_row_2" class="PuMenu__Row PuMenu__Row--cols PuMenu__Row--vals">
+                                <Label class="PuMenu__ColValue" text="{s:lineup_result_time}" />
+                                <Label id="pu_lineup_result_zone" class="PuMenu__ColValue" text="{s:lineup_result_zone}" />
+                                <Label class="PuMenu__ColValue" text="{s:lineup_result_yaw}" />
+                                <Label class="PuMenu__ColValue" text="{s:lineup_result_pitch}" />
                             </Panel>
                         </Panel>
-                        <Panel class="PuMenu__Divider PuMenu__Divider--ghost" />
-                        <Panel id="pu_lineup_result_row_1" class="PuMenu__Row PuMenu__Row--cols">
-                            <Label class="PuMenu__ColLabel" text="TIME" />
-                            <Label class="PuMenu__ColLabel" text="ZONE" />
-                            <Label class="PuMenu__ColLabel" text="YAW" />
-                            <Label class="PuMenu__ColLabel" text="PITCH" />
+                    </Panel>
+                </Panel>
+                <!-- The 5 x 5 angles around the lineup as one aims: a hit is bigger, in its zone's color (PuHit flags);
+                     no hit or not scanned: small and grey -->
+                <Panel class="PuSamples">
+                    <Label id="pu_lineup_result_steps" class="PuMenu__Title" text="{s:lineup_result_steps}" />
+                    <Panel class="PuSamples__Grid">
+                        <Panel class="PuSamples__Row">
+                            <Panel id="pu_lineup_result_dot_0" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_1" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_2" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_3" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_4" class="PuSamples__Dot" />
                         </Panel>
-                        <Panel id="pu_lineup_result_row_2" class="PuMenu__Row PuMenu__Row--cols PuMenu__Row--vals">
-                            <Label class="PuMenu__ColValue" text="{s:lineup_result_time}" />
-                            <Label id="pu_lineup_result_zone" class="PuMenu__ColValue" text="{s:lineup_result_zone}" />
-                            <Label class="PuMenu__ColValue" text="{s:lineup_result_yaw}" />
-                            <Label class="PuMenu__ColValue" text="{s:lineup_result_pitch}" />
+                        <Panel class="PuSamples__Row">
+                            <Panel id="pu_lineup_result_dot_5" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_6" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_7" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_8" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_9" class="PuSamples__Dot" />
+                        </Panel>
+                        <Panel class="PuSamples__Row">
+                            <Panel id="pu_lineup_result_dot_10" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_11" class="PuSamples__Dot" />
+                            <Panel class="PuSamples__Selected">
+                                <Panel class="PuSamples__Ring"><Panel id="pu_lineup_result_dot_12" class="PuSamples__Dot" /></Panel>
+                            </Panel>
+                            <Panel id="pu_lineup_result_dot_13" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_14" class="PuSamples__Dot" />
+                        </Panel>
+                        <Panel class="PuSamples__Row">
+                            <Panel id="pu_lineup_result_dot_15" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_16" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_17" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_18" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_19" class="PuSamples__Dot" />
+                        </Panel>
+                        <Panel class="PuSamples__Row">
+                            <Panel id="pu_lineup_result_dot_20" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_21" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_22" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_23" class="PuSamples__Dot" />
+                            <Panel id="pu_lineup_result_dot_24" class="PuSamples__Dot" />
                         </Panel>
                     </Panel>
                 </Panel>

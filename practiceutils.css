@@ -10,6 +10,7 @@
 @define pu-black:           #000000;
 @define pu-grey-95:         #f2f2f2;
 @define pu-grey-90:         #e6e6e6;
+@define pu-grey-68:         #adadad;
 @define pu-grey-47:         #777777;
 @define pu-gold:            #f5c841;
 @define pu-gold-light:      #ffe0a0;
@@ -2041,7 +2042,7 @@
 .PuStrafeGraph__Body { opacity-mask: url("s2r://panorama/images/masks/mvp_banner_fade-both-right-left_png.vtex"); }
 .PuToolbar__Body { flow-children: right; }
 
-/* TOOLBAR_HELP above the toolbar: as wide as the narrowest toolbar (810px), so long texts wrap instead of widening it. */
+/* TOOLBAR's help above the toolbar: as wide as the narrowest toolbar (810px), so long texts wrap instead of widening it. */
 .PuToolbar__Help
 {
     width: 810px;
@@ -2684,7 +2685,7 @@
 }
 .PuMenu--compact .PuMenu__Value { min-width: 55px; }
 
-.PuLineupResult,
+.PuLineupResult__Menu,
 .PuGrenadeHistory  { width: 270px; }
 
 .PuLineupResult .PuMenu__Title,
@@ -2715,6 +2716,80 @@
     font-size: 20px;
 }
 .PuLineupResult #pu_lineup_result_row_0 .PuMenu__Arrow { margin: 0px 12px; }
+
+/* The menu stays centred. Left of it, within the height of its body (71px): the steps' title and the angles around the lineup,
+   a dot per cell of 11px: 3px grey, a hit 5px, each with a dark 1px edge; the lineup itself in a white ring. */
+.PuLineupResult
+{
+    width: 360px;
+    flow-children: none;
+}
+.PuLineupResult__Menu
+{
+    horizontal-align: center;
+    flow-children: down;
+}
+.PuSamples
+{
+    width: 71px;
+    height: 80px;
+    margin-left: 5px;
+    vertical-align: bottom;
+    flow-children: none;
+}
+.PuSamples .PuMenu__Title
+{
+    vertical-align: bottom;
+    margin-bottom: 55px;
+}
+.PuSamples__Grid
+{
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 2px;
+    flow-children: down;
+}
+.PuSamples__Row { flow-children: right; }
+.PuSamples__Dot
+{
+    width: 5px;
+    height: 5px;
+    margin: 3px;
+    border: 1px solid pu-black-75;
+    border-radius: 3px;
+    background-color: pu-grey-68;
+}
+.PuSamples__Dot.PuHit--b0,
+.PuSamples__Dot.PuHit--b1,
+.PuSamples__Dot.PuHit--b2
+{
+    width: 7px;
+    height: 7px;
+    margin: 2px;
+    border-radius: 4px;
+}
+.PuSamples__Selected
+{
+    width: 11px;
+    height: 11px;
+    border-radius: 6px;
+    background-color: pu-black-75;
+}
+.PuSamples__Ring
+{
+    width: 9px;
+    height: 9px;
+    margin: 1px;
+    border: 1px solid pu-white;
+    border-radius: 5px;
+}
+.PuSamples__Ring .PuSamples__Dot { margin: 0px; }
+.PuSamples__Dot.PuHit--b0            { background-color: pu-zone-green; }
+.PuSamples__Dot.PuHit--b1            { background-color: pu-zone-cyan; }
+.PuSamples__Dot.PuHit--b2            { background-color: pu-zone-yellow; }
+.PuSamples__Dot.PuHit--b0.PuHit--b1  { background-color: pu-zone-orange; }
+.PuSamples__Dot.PuHit--b0.PuHit--b2  { background-color: pu-zone-magenta; }
+.PuSamples__Dot.PuHit--b1.PuHit--b2  { background-color: pu-zone-red; }
 
 /* RETHROW HISTORY top row: each part in a box of its own width (arrow 14 + 6 + grenade 100 + 4 + index 46 + 6 + arrow 14 =
    190px), so only the name changes; one dot per grenade under it, the selected one a gold dash. */

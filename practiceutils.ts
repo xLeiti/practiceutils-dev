@@ -42,9 +42,11 @@ type SpawnSquare = { spawn: Spawn, center: Vec3, hintName: string, beamNames: st
 /** The marker of a saved position: a beam triangle. `key` identifies the position by content, so the triangle outlives shifts of its number `label`. */
 type PosTriangle = { tag: string, key: string, entry: TeleportEntry, center: Vec3, label: number, beamNames: string[] };
 type Zone = { points: Vec3[], min: Vec3 | null, max: Vec3 | null };
-type Lineup = { pitch: number, yaw: number, path: Vec3[], duration: number, zoneIndex: number };
-type ScanNode = { pitch: number, yaw: number, spawn: Vec3, velocity: Vec3 };
-type ActiveProjectile = { ent: Entity, pitch: number, yaw: number, age: number, spawnGameTime: number, path: Vec3[] };
+/** One angle of a scan. `yawStep`, `pitchStep`: its place in the scan (0: furthest right / up). */
+type ScanAngle = { pitch: number, yaw: number, yawStep: number, pitchStep: number };
+type Lineup = ScanAngle & { path: Vec3[], duration: number, zoneIndex: number };
+type ScanNode = ScanAngle & { spawn: Vec3, velocity: Vec3 };
+type ActiveProjectile = { ent: Entity, angle: ScanAngle, age: number, spawnGameTime: number, path: Vec3[] };
 type PawnSnapshot = { slot: number, isBot: boolean, team: number, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, ducking: boolean, weapon: string | null };
 type ScanPreState = { trajectoryTimeSpectator: number, pawns: PawnSnapshot[] };
 type RefThrow = {
@@ -433,8 +435,8 @@ type ChangelogEntry = {
  */
 const CHANGELOG: readonly ChangelogEntry[] = [
     {
-        version: "2.0.2",
-        date: "UNRELEASED",
+        version: "2.1.0",
+        date: "28. DECEMBER 2026",
         new: [
             "Every player has their own strafe graph",
             "Low FPS mode for the strafe graph",
@@ -442,6 +444,8 @@ const CHANGELOG: readonly ChangelogEntry[] = [
             "Show custom impacts: a dot where bullets hit, green if the shot was accurate and red if not",
             "Show game decals: turn it off to hide the game's bullet holes and blood",
             "[ESC] closes the menus one by one",
+            "EXPORT TO CSAFAP: [USE] in STAND HERE's photo mode switches between first and third person",
+            "LINEUPFINDER: dots next to the scan results show if the scan steps around a lineup hit too",
         ],
         changed: [
             "Strafe graph and keypress overlay no longer cost other players FPS",
@@ -449,6 +453,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
             "The message feed is easier to read",
             "Spawn squares and position triangles work during countdowns",
             "The replay countdown holds everybody in place, not only the host",
+            "Small changes to main.cfg and practicesetup.cfg",
         ],
         fixed: [
             "Fixed strafe graph and keypress overlay glitches on some resolutions",
@@ -4004,6 +4009,8 @@ class LineupScanner {
     zones: Zone[] = LineupScanner.emptyZones();
     /** The last scan's lineups, quickest first. */
     lineups: Lineup[] = [];
+    /** The last scan's `angleStep`. */
+    scanStep = 0;
     /** Where the host stood for the reference throw: every lineup is thrown from there. */
     origin: Vec3 | null = null;
     /** The scan setup is open: the host's next grenade is the reference throw. */
@@ -4326,17 +4333,18 @@ class LineupScanner {
         const yawCount = LineupScanner.angleSteps(this.yawRange, step);
         const pitchCount = LineupScanner.angleSteps(this.pitchRange, step);
         this.lineups = [];
+        this.scanStep = step;
         this.scanQueue = [];
         this.activeProjectiles = [];
         this.scanTicksElapsed = 0;
         throwTracker.airTimes.clear();
         const throwParams = this.createThrowParams(this.scanEyePos!);
-        for (let yi = 0; yi < yawCount; yi++) {
-            const yaw = ang.yaw - this.yawRange + yi * step;
-            for (let pi = 0; pi < pitchCount; pi++) {
-                const pitch = ang.pitch - this.pitchRange + pi * step;
+        for (let yawStep = 0; yawStep < yawCount; yawStep++) {
+            const yaw = ang.yaw - this.yawRange + yawStep * step;
+            for (let pitchStep = 0; pitchStep < pitchCount; pitchStep++) {
+                const pitch = ang.pitch - this.pitchRange + pitchStep * step;
                 const r = this.buildThrow({ pitch, yaw }, throwParams);
-                this.scanQueue.push({ pitch, yaw, spawn: r.spawn, velocity: r.velocity });
+                this.scanQueue.push({ pitch, yaw, yawStep, pitchStep, spawn: r.spawn, velocity: r.velocity });
             }
         }
         this.totalScanAngles = this.scanQueue.length;
@@ -4470,14 +4478,15 @@ class LineupScanner {
             EntityUtil.fireOn(spawned, "setscale", { value: "0" });
             EntityUtil.fireOn(spawned, "Alpha", { value: "0" });
         }
-        this.activeProjectiles.push({ ent: spawned, pitch: node.pitch, yaw: node.yaw, age: 0, spawnGameTime: now, path: [] });
+        const { pitch, yaw, yawStep, pitchStep } = node;
+        this.activeProjectiles.push({ ent: spawned, angle: { pitch, yaw, yawStep, pitchStep }, age: 0, spawnGameTime: now, path: [] });
     }
 
     /** A grenade that ended in a zone is a lineup (the first zone that holds it). */
     private checkAndAddLineup(item: ActiveProjectile, pos: Vec3, now: number) {
         const zoneIndex = this.zones.findIndex(z => z.min && z.max && pos.x >= z.min.x && pos.x <= z.max.x
             && pos.y >= z.min.y && pos.y <= z.max.y && pos.z >= z.min.z && pos.z <= z.max.z);
-        if (zoneIndex !== -1) this.lineups.push({ pitch: item.pitch, yaw: item.yaw, path: [...item.path], duration: now - item.spawnGameTime, zoneIndex });
+        if (zoneIndex !== -1) this.lineups.push({ ...item.angle, path: [...item.path], duration: now - item.spawnGameTime, zoneIndex });
     }
 
     /** The host's keys during a scan: [RELOAD] aborts it, [INSPECT] shows or hides its grenades. */
@@ -8343,6 +8352,7 @@ class LineupTargetMenu extends ToolbarSubmenu {
             return;
         }
         if (!pawn.WasInputJustPressed(CSInputs.USE)) return;
+        players.closeBuyMenuForPawn(pawn);
         const zone = lineupScanner.zones[this.zoneIndex];
         if (this.row === 0) {
             // The old zone is kept until the new one is complete.
@@ -8366,7 +8376,6 @@ class LineupTargetMenu extends ToolbarSubmenu {
             this.row = 0;
             this.backup = null;
         }
-        players.closeBuyMenuForPawn(pawn);
         this.render();
     }
 }
@@ -8592,8 +8601,15 @@ class DesubtickedJumpThrow {
     }
 }
 
-/** LINEUP > RESULTS: the last scan's lineups, quickest first; [USE] puts the player on the scan spot, aiming at one. */
+/**
+ * LINEUP > RESULTS: the last scan's lineups, quickest first; [USE] puts the player on the scan spot, aiming at one. The dots
+ * left of it show how the angles around the lineup did.
+ */
 class LineupResultMenu extends ToolbarSubmenu {
+    /** The dots reach this many steps in each direction (pu_lineup_result_dot_0..24, row by row as one aims). */
+    private static readonly DOT_REACH = 2;
+    /** Each zone as flags on a dot (PuHit--b0..2: fewer panel/class pairs than a class per zone); 0: no hit. */
+    private static readonly HIT_FLAGS = [0b001, 0b010, 0b100, 0b011, 0b101, 0b110];
     private index = 0;
 
     constructor() { super("lineupResult", "pu_lineup_result", { category: "pu_category_lineup", button: "pu_button_lineup_menu" }); }
@@ -8620,6 +8636,21 @@ class LineupResultMenu extends ToolbarSubmenu {
         LineupTargetMenu.setZoneClass(layout, "pu_lineup_result_zone", lineup.zoneIndex);
         layout.SetDialogVariableString("pu_lineup_result_row_2", "lineup_result_yaw", `${lineup.yaw.toFixed(3)}°`);
         layout.SetDialogVariableString("pu_lineup_result_row_2", "lineup_result_pitch", `${lineup.pitch.toFixed(3)}°`);
+        hudLayouts.setCachedHostText(layout, "pu_lineup_result_steps", "lineup_result_steps", `${lineupScanner.scanStep.toFixed(2)}° steps`);
+        this.renderDots(layout, lineup);
+    }
+
+    /** A hit: a dot in its zone's color; no hit or not scanned: a small grey one. */
+    private renderDots(layout: HudLayout, lineup: Lineup) {
+        const reach = LineupResultMenu.DOT_REACH;
+        const width = 2 * reach + 1;
+        const flags: number[] = new Array(width * width).fill(0);
+        for (const hit of lineupScanner.lineups) {
+            const right = lineup.yawStep - hit.yawStep;
+            const down = hit.pitchStep - lineup.pitchStep;
+            if (Math.abs(right) <= reach && Math.abs(down) <= reach) flags[(down + reach) * width + right + reach] = LineupResultMenu.HIT_FLAGS[hit.zoneIndex];
+        }
+        flags.forEach((code, i) => hudLayouts.setCachedHostFlags(layout, `pu_lineup_result_dot_${i}`, "PuHit--b", code));
     }
 
     navigate(dir: number) {
@@ -9114,6 +9145,8 @@ class CsafapExportMenu extends ToolbarSubmenu {
     private zoomed = false;
     private noclipped = false;
     private ducked = false;
+    /** STAND HERE: third person, toggled by [USE] in photo mode; stays until the row is left. */
+    private thirdPerson = false;
     /** Changes with every set-up and its end: a delayed step of an older set-up does nothing. */
     private setupToken = 0;
     /** The menu is open: the PIP preview and the game's grenade trails are off (`syncGameVisuals`). */
@@ -9280,9 +9313,10 @@ class CsafapExportMenu extends ToolbarSubmenu {
         this.index = i;
     }
 
-    /** Leaving the selected step: its set-up ends, the reason of a rejected throw goes. */
+    /** Leaving the selected step: its set-up and third person end, the reason of a rejected throw goes. */
     private leaveStep() {
         this.endSetup();
+        if (this.thirdPerson) this.setThirdPerson(false);
         this.rejected = "";
     }
 
@@ -9299,11 +9333,15 @@ class CsafapExportMenu extends ToolbarSubmenu {
 
     /**
      * [RELOAD] returns, or cancels a picture that runs (the failed sound, the row stays); [USE] and [INSPECT]: see `hint`.
-     * [INSPECT] in a photo mode with CROSSHAIR(_ZOOM) toggles its color red.
+     * [INSPECT] in a photo mode with CROSSHAIR(_ZOOM) toggles its color red, [USE] in STAND HERE's toggles third person.
      */
     input(pawn: CSPlayerPawn) {
         if (this.phase === "idle") { this.handleKeys(pawn, () => this.use(pawn), () => this.inspect()); return; }
         if (this.ownCrosshair && pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) this.toggleRedCrosshair();
+        if (CSAFAP_STEPS[this.index].key === "stand" && pawn.WasInputJustPressed(CSInputs.USE)) {
+            this.setThirdPerson(!this.thirdPerson);
+            players.closeBuyMenuForPawn(pawn);
+        }
         if (!pawn.WasInputJustPressed(CSInputs.RELOAD)) return;
         this.failPicture();
         players.closeBuyMenuForPawn(pawn);
@@ -9442,6 +9480,13 @@ class CsafapExportMenu extends ToolbarSubmenu {
     private setDuck(on: boolean) {
         this.ducked = on;
         ConsoleUtil.hostCommand(on ? "+duck" : "-duck");
+    }
+
+    /** Third person without the crosshair, or first person with it. */
+    private setThirdPerson(on: boolean) {
+        this.thirdPerson = on;
+        ConsoleUtil.hostCommand(on ? "thirdperson" : "firstperson");
+        ConsoleUtil.hostCommand(`crosshair ${on ? 0 : 1}`);
     }
 
     /**
@@ -10734,8 +10779,10 @@ class OverlayMover {
 
     /** From the menu input dispatch while an overlay is placed: [USE] keeps the position, [RELOAD] puts the old one back. */
     handleInput(pawn: CSPlayerPawn) {
-        if (pawn.WasInputJustPressed(CSInputs.USE)) this.finish(true, true);
-        else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) this.finish(false, true);
+        if (pawn.WasInputJustPressed(CSInputs.USE)) {
+            this.finish(true, true);
+            players.closeBuyMenuForPawn(pawn);
+        } else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) this.finish(false, true);
     }
 
     /** Script shutdown / closing every menu: the old position back, without reopening the settings window. */
